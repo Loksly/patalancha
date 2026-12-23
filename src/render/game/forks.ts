@@ -40,13 +40,15 @@ function icon(g: Ctx, name: SignIcon, ink: string): void {
       dot(g, x - r * 0.3, y - r * 0.3, r * 0.28, '#fff');
     }
   } else if (name === 'brush') {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      g.lineCap = 'round';
-      g.strokeStyle = ink; g.lineWidth = 17; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 50, Math.sin(a) * 50); g.stroke();
+    // A scrubbing brush: wooden back, grip on top, a comb of bristles underneath.
+    g.lineCap = 'round';
+    for (let x = -42; x <= 42; x += 17) {
+      g.strokeStyle = ink; g.lineWidth = 17; g.beginPath(); g.moveTo(x, 0); g.lineTo(x * 1.12, 44); g.stroke();
       g.strokeStyle = '#fff'; g.lineWidth = 8; g.stroke();
     }
-    path(g, '#ffb020', ink, 8, () => g.arc(0, 0, 21, 0, 7));
+    path(g, '#ffb020', ink, 9, () => g.roundRect(-52, -20, 104, 30, 14));
+    g.strokeStyle = ink; g.lineWidth = 24; g.beginPath(); g.moveTo(-28, -20); g.bezierCurveTo(-28, -58, 28, -58, 28, -20); g.stroke();
+    g.strokeStyle = '#ffb020'; g.lineWidth = 11; g.stroke();
   } else {
     g.font = '128px "Lilita One", system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
