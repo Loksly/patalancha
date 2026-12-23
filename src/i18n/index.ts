@@ -14,6 +14,25 @@ const es = {
   'tip.avalanche': 'Medidor lleno: ¡Avalancha!', 'tip.pairs': 'De cada pareja solo cuenta una', 'tip.red': 'Las rojas quitan patos',
   'tip.brute': '¡Dispara al Grandullón hasta encogerlo!', 'tip.upgrade': 'Las puertas doradas mejoran tus patos',
   'tip.formation': 'Puedes cambiar de formación', 'tip.drain': 'En fila esquivas mejor los remolinos', 'tip.line': 'En línea cubres todo el canal',
+  map: 'Mapa', wardrobe: 'Armario', records: 'Récords', settings: 'Ajustes', about: 'Acerca de', back: 'Atrás', soon: 'Pronto', river: 'Río sin fin', daily: 'La ola del día',
+  who: '¿Quién juega?', player: 'Patito {n}', newPlayer: 'Nuevo', name: 'Nombre', locked: 'Bloqueado', best: 'Récord', newRecord: '¡Nuevo récord!',
+  starsAt: '★★ con {a} patos · ★★★ con {b}', tactics: 'Tácticas', tacticsLater: 'Las tácticas se abren al llegar al nivel 3', tacticSlots: 'Elige {n}', noRecords: 'Aún no hay récords',
+  skins: 'Patos', trails: 'Estelas', wear: 'Puesto', price: '{n} perlas', needPearls: 'Te faltan {n} perlas',
+  music: 'Música', sound: 'Efectos', vibration: 'Vibración', quality: 'Calidad', language: 'Idioma', motion: 'Movimiento', auto: 'Auto', low: 'Baja', medium: 'Media', high: 'Alta',
+  reduced: 'Reducido', full: 'Completo', on: 'Sí', off: 'No', louder: 'Subir', quieter: 'Bajar',
+  profile: 'Jugador', remove: 'Borrar jugador', confirmRemove: '¿Seguro? Toca otra vez', exportSave: 'Exportar partidas', importSave: 'Importar partidas', imported: 'Partidas importadas', importFailed: 'Ese archivo no es una partida de Patalancha',
+  recovered: 'La partida guardada estaba dañada: empezamos de cero (queda una copia)', update: 'Hay una versión nueva', updateNow: 'Actualizar',
+  aboutText: 'Un juego libre, sin anuncios, sin compras y sin conexión. No envía nada a ningún sitio.', license: 'Licencia MIT. Con three.js (MIT) y las fuentes Lilita One y Baloo 2 (OFL).', source: 'Código fuente', version: 'Versión {v}',
+  'skin.classic': 'Clásico', 'skin.pirate': 'Pirata', 'skin.ninja': 'Ninja', 'skin.chef': 'Chef', 'skin.viking': 'Vikingo', 'skin.astronaut': 'Astronauta', 'skin.punk': 'Punki', 'skin.wizard': 'Mago', 'skin.flamenco': 'Flamenco', 'skin.robot': 'Robot', 'skin.unicorn': 'Unicornio', 'skin.disco': 'Disco',
+  'trail.water': 'Agua', 'trail.rainbow': 'Arcoíris', 'trail.confetti': 'Confeti', 'trail.lava': 'Lava', 'trail.neon': 'Neón',
+  'tactic.early': 'Madrugadores', 'tactic.early.pro': 'Empiezas con +10 patos', 'tactic.early.con': '−10 % de cadencia',
+  'tactic.aim': 'Buena puntería', 'tactic.aim.pro': '+30 % de alcance', 'tactic.aim.con': '−15 % de cadencia',
+  'tactic.fizz': 'Efervescencia', 'tactic.fizz.pro': 'Bombas un 40 % más grandes', 'tactic.fizz.con': 'También para tus patos',
+  'tactic.interest': 'Interés compuesto', 'tactic.interest.pro': 'Las + dan +1 por cada 20 patos', 'tactic.interest.con': 'Las × dan 1 menos por cada 10',
+  'tactic.kamikaze': 'Patos kamikaze', 'tactic.kamikaze.pro': 'El pato que cae explota', 'tactic.kamikaze.con': 'Los paraguas no funcionan',
+  'tactic.grip': 'Bien agarrados', 'tactic.grip.pro': 'Remolinos y cepillos hacen la mitad', 'tactic.grip.con': 'Te mueves un 15 % más lento',
+  'tactic.lazy': 'Ola perezosa', 'tactic.lazy.pro': 'La Avalancha hace el doble', 'tactic.lazy.con': 'Cuesta un 50 % más',
+  'tactic.magnet': 'Imán de perlas', 'tactic.magnet.pro': '+50 % de perlas y las atrae', 'tactic.magnet.con': '+10 % de Mugre',
 };
 export type Key = keyof typeof es;
 
@@ -32,12 +51,31 @@ const en: Record<Key, string> = {
   'tip.avalanche': 'Meter full: Avalanche!', 'tip.pairs': 'Only one gate of a pair counts', 'tip.red': 'Red gates take ducks away',
   'tip.brute': 'Keep shooting the big one to shrink it!', 'tip.upgrade': 'Golden gates upgrade your ducks',
   'tip.formation': 'You can change formation', 'tip.drain': 'A file slips past whirlpools', 'tip.line': 'A line covers the whole channel',
+  map: 'Map', wardrobe: 'Wardrobe', records: 'Records', settings: 'Settings', about: 'About', back: 'Back', soon: 'Soon', river: 'Endless river', daily: 'Wave of the day',
+  who: 'Who is playing?', player: 'Duckling {n}', newPlayer: 'New', name: 'Name', locked: 'Locked', best: 'Best', newRecord: 'New record!',
+  starsAt: '★★ with {a} ducks · ★★★ with {b}', tactics: 'Tactics', tacticsLater: 'Tactics open when you reach level 3', tacticSlots: 'Pick {n}', noRecords: 'No records yet',
+  skins: 'Ducks', trails: 'Trails', wear: 'Wearing', price: '{n} pearls', needPearls: '{n} more pearls needed',
+  music: 'Music', sound: 'Effects', vibration: 'Vibration', quality: 'Quality', language: 'Language', motion: 'Motion', auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High',
+  reduced: 'Reduced', full: 'Full', on: 'On', off: 'Off', louder: 'Louder', quieter: 'Quieter',
+  profile: 'Player', remove: 'Delete player', confirmRemove: 'Sure? Tap again', exportSave: 'Export saves', importSave: 'Import saves', imported: 'Saves imported', importFailed: 'That file is not a Patalancha save',
+  recovered: 'The saved game was damaged: starting over (a copy was kept)', update: 'A new version is ready', updateNow: 'Update',
+  aboutText: 'A free game: no ads, no purchases, works offline. Nothing is ever sent anywhere.', license: 'MIT licence. Uses three.js (MIT) and the Lilita One and Baloo 2 fonts (OFL).', source: 'Source code', version: 'Version {v}',
+  'skin.classic': 'Classic', 'skin.pirate': 'Pirate', 'skin.ninja': 'Ninja', 'skin.chef': 'Chef', 'skin.viking': 'Viking', 'skin.astronaut': 'Astronaut', 'skin.punk': 'Punk', 'skin.wizard': 'Wizard', 'skin.flamenco': 'Flamenco', 'skin.robot': 'Robot', 'skin.unicorn': 'Unicorn', 'skin.disco': 'Disco',
+  'trail.water': 'Water', 'trail.rainbow': 'Rainbow', 'trail.confetti': 'Confetti', 'trail.lava': 'Lava', 'trail.neon': 'Neon',
+  'tactic.early': 'Early birds', 'tactic.early.pro': 'Start with +10 ducks', 'tactic.early.con': '−10% fire rate',
+  'tactic.aim': 'Sharp shooters', 'tactic.aim.pro': '+30% range', 'tactic.aim.con': '−15% fire rate',
+  'tactic.fizz': 'Extra fizz', 'tactic.fizz.pro': 'Bath bombs 40% bigger', 'tactic.fizz.con': 'For your ducks too',
+  'tactic.interest': 'Compound interest', 'tactic.interest.pro': '+ gates give +1 per 20 ducks', 'tactic.interest.con': '× gates give 1 less per 10',
+  'tactic.kamikaze': 'Kamikaze ducks', 'tactic.kamikaze.pro': 'A falling duck explodes', 'tactic.kamikaze.con': 'Umbrellas stop working',
+  'tactic.grip': 'Good grip', 'tactic.grip.pro': 'Whirlpools and brushes hurt half', 'tactic.grip.con': 'You steer 15% slower',
+  'tactic.lazy': 'Lazy wave', 'tactic.lazy.pro': 'The Avalanche hits twice as hard', 'tactic.lazy.con': 'It costs 50% more',
+  'tactic.magnet': 'Pearl magnet', 'tactic.magnet.pro': '+50% pearls, and they come to you', 'tactic.magnet.con': '+10% Grime',
 };
-
 const tables = { es, en };
 export type Lang = keyof typeof tables;
-export let lang: Lang = typeof navigator !== 'undefined' && navigator.language?.startsWith('es') ? 'es' : 'en';
-export const setLang = (l: Lang): void => { lang = l; };
+export const deviceLang = (): Lang => (typeof navigator !== 'undefined' && navigator.language?.startsWith('es') ? 'es' : 'en');
+export let lang: Lang = deviceLang();
+export const setLang = (l: Lang | 'auto'): void => { lang = l === 'auto' ? deviceLang() : l; };
 export function t(key: Key | string, vars: Record<string, string | number> = {}): string {
   let s: string = (tables[lang] as Record<string, string>)[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));

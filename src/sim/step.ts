@@ -82,4 +82,6 @@ export function step(g: Game, input: Input): void {
 }
 
 export const finalScore = (g: Game): number => Math.round(g.score * DIFFICULTY[g.difficulty].score);
-export const earnedPearls = (g: Game): number => g.pearlCount + 10 * g.stars + Math.floor(finalScore(g) / 1000);
+/** Pearls picked up, plus ten for each star not earned before, plus one per thousand points. */
+export const earnedPearls = (g: Game, starsBefore = 0): number =>
+  Math.round(g.pearlCount * g.mods.pearls) + 10 * Math.max(0, g.stars - starsBefore) + Math.floor(finalScore(g) / 1000);

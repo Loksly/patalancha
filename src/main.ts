@@ -4,13 +4,10 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-ext-800.css';
 import './ui/style.css';
 import { App } from './app';
-import { lang, setLang } from './i18n';
 import type { Quality } from './render/stage';
 import type { BotKind, Difficulty } from './sim';
 
 const q = new URLSearchParams(location.search);
-if (import.meta.env.DEV && q.get('lang')) setLang(q.get('lang') as 'es' | 'en');
-document.documentElement.lang = lang;
 // Canvas labels need the fonts before the first gate is painted.
 await Promise.all(['40px "Lilita One"', '800 20px "Baloo 2"'].map((f) => document.fonts.load(f))).catch(() => {});
 
@@ -18,6 +15,8 @@ const app = new App(document.querySelector('canvas')!, document.querySelector('#
 
 if (import.meta.env.DEV) {
   await app.booted;
+  // Nothing may still be compiling or warming up when a moment is frozen for a picture.
+  await app.prepared;
   // ?level=3&bot=expert&t=12[&after=2][&freeze][&difficulty=splash] jumps straight to a moment of play.
   const name = q.get('level');
   const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;

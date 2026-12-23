@@ -72,6 +72,10 @@ export class Herd {
     c[this.n * 3] = c[this.n * 3 + 1] = c[this.n * 3 + 2] = shade;
     this.n++;
   }
+  /** Colour the instance just put (it multiplies the model's own colours). */
+  tint(r: number, g: number, b: number): void {
+    if (this.n) (this.mesh.instanceColor!.array as Float32Array).set([r, g, b], (this.n - 1) * 3);
+  }
   commit(): void {
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;

@@ -1,0 +1,64 @@
+/** What every screen is built from. */
+import type { Level } from '../../sim/types';
+import type { SkinId, Store, TrailId } from '../../store';
+import { t } from '../../i18n';
+import { h } from '../dom';
+
+export type ScreenName = 'who' | 'home' | 'map' | 'prep' | 'wardrobe' | 'records' | 'settings' | 'about' | 'pause' | 'result';
+
+export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean }
+
+export interface AppActions {
+  /** Go to a level: through the preparation screen when there is something to prepare. */
+  choose: (level: number) => void;
+  play: (level: number) => void;
+  resume: () => void;
+  retry: () => void;
+  menu: () => void;
+  /** A setting or the active profile changed. */
+  apply: () => void;
+  /** What the wardrobe shows on the duck; null leaves it. */
+  preview: (look: { skin: SkinId; trail: TrailId } | null) => void;
+}
+
+export interface Ctx {
+  store: Store;
+  levels: Level[];
+  actions: AppActions;
+  go: (name: ScreenName, arg?: number) => void;
+  refresh: () => void;
+}
+
+export interface View {
+  cls: string;
+  nodes: Node[];
+  /** Where Escape and the back button lead. */
+  back?: ScreenName | (() => void);
+  dispose?: () => void;
+}
+
+export function button(label: string | Node, cls: string, onclick: () => void, attrs: Record<string, unknown> = {}): HTMLButtonElement {
+  return h('button', { class: `btn ${cls}`, type: 'button', onclick, ...attrs }, label);
+}
+
+export const main = <T extends HTMLElement>(el: T): T => { el.dataset.main = ''; return el; };
+
+/** Title row with the way back, and whatever belongs at the right end of it. */
+export function header(title: string, onBack: () => void, right?: Node): HTMLElement {
+  return h('header', {}, button('‹', 'back', onBack, { 'aria-label': t('back') }), h('h2', {}, title), right ?? h('span', { class: 'spacer' }));
+}
+
+export const pearls = (n: number): HTMLElement => h('span', { class: 'balance', 'aria-label': `${n} ${t('pearls')}` }, h('i', { class: 'pearl-icon' }), String(n));
+
+export const starsText = (n: number): string => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+export const playerName = (ctx: Ctx, id: string): string => {
+  const i = ctx.store.data.profiles.findIndex((p) => p.id === id), p = ctx.store.data.profiles[i];
+  return p?.name || t('player', { n: i + 1 });
+};
+
+/** A row of exclusive choices. */
+export function choice<T extends string | boolean>(label: string, options: [T, string][], value: T, pick: (v: T) => void): HTMLElement {
+  return h('div', { class: 'row', role: 'group', 'aria-label': label }, h('span', { class: 'label' }, label), h('div', { class: 'choices' },
+    ...options.map(([v, text]) => button(text, `small${v === value ? ' on' : ''}`, () => pick(v), { 'aria-pressed': String(v === value), 'data-key': `${label}:${String(v)}` }))));
+}

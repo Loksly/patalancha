@@ -16,6 +16,8 @@ import { Debris } from './debris';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
+import type { TrailId } from '../../store/catalog';
+import { dropColor, wakeColor } from '../trails';
 import { bombPalette, Things } from './things';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xaab3c2), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
@@ -38,6 +40,12 @@ export class GameView {
   private readonly far: Herd[];
   private readonly brutes: Herd;
   private readonly drops: Herd;
+  /** The one big duck of the wardrobe. */
+  private readonly model: Herd;
+  private readonly ducksBySkin = new Map<SkinId, BufferGeometry>();
+  private skin: SkinId = 'classic';
+  private trail: TrailId = 'water';
+  private shown: { skin: SkinId; trail: TrailId } | null = null;
   private readonly wave = waveMesh(9.6);
   private readonly scenery: Scenery;
   private readonly things: Things;
@@ -66,7 +74,7 @@ export class GameView {
   hitStop = 0;
   reducedMotion = false;
 
-  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality: Quality, mate: SkinId = 'pirate') {
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality: Quality, mate: SkinId = 'classic') {
     this.stage = new Stage(canvas, BATHROOM, quality);
     this.stage.gl.info.autoReset = false;
     this.labels = new Labels(overlay);
@@ -75,7 +83,9 @@ export class GameView {
     // What the menu does not show is sculpted afterwards.
     const later = (make: () => BufferGeometry, cap: number, shadows = true) => this.forge.later(herd(new BufferGeometry(), cap, shadows), make);
     this.ducks = herd(duckGeometry('classic'), 460);
-    this.mates = herd(duckGeometry(mate), 140);
+    this.skin = mate;
+    this.mates = herd(this.duck(mate), 140);
+    this.model = herd(this.duck('classic'), 1);
     this.crowns = new Herd(crownGeometry(), toyMaterial({ metalness: 0.55, roughness: 0.2, rim: 0.35, bleed: 0.08 }), 110, false);
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(() => roleGeometry(r), 3));
     this.near = KINDS.map((k, i) => later(() => grimeGeometry(k, 'game'), i ? 320 : 900));
@@ -88,17 +98,42 @@ export class GameView {
     this.cascade = new Cascade(this.rubber, this.forge);
     this.stage.scene.add(
       this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave,
-      ...[this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops].map((h) => h.mesh),
+      ...this.herds().map((h) => h.mesh),
     );
+  }
+
+  private herds(): Herd[] {
+    return [this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
+  }
+
+  /** Skins are sculpted the first time somebody wears or looks at them. */
+  private duck(skin: SkinId): BufferGeometry {
+    let g = this.ducksBySkin.get(skin);
+    if (!g) this.ducksBySkin.set(skin, g = duckGeometry(skin));
+    return g;
+  }
+
+  setLook(skin: SkinId, trail: TrailId): void {
+    this.trail = trail;
+    if (skin === this.skin) return;
+    this.skin = skin;
+    this.mates.shape(this.duck(skin));
+  }
+
+  /** Put one duck centre stage for the wardrobe, or go back to the flock. */
+  preview(look: { skin: SkinId; trail: TrailId } | null): void {
+    if (look && look.skin !== this.shown?.skin) this.model.shape(this.duck(look.skin));
+    this.shown = look;
+    if (!look) this.stage.camera.clearViewOffset();
   }
 
   /** False until the shaders of the menu are built; drawing earlier would stall on them. */
   ready = false;
   /** Compile what the menu shows, then sculpt the rest in idle time and get it all to the GPU. */
-  prepare(): void {
-    void this.stage.compile().then(() => {
+  prepare(): Promise<void> {
+    return this.stage.compile().then(() => {
       this.ready = true;
-      this.forge.work(() => void this.stage.compile().then(() => this.stage.warm()));
+      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => { this.stage.warm(); done(); })));
     });
   }
   get gpuMs(): number { return this.stage.timer.ms; }
@@ -265,14 +300,17 @@ export class GameView {
     }
     this.debris.update(dt);
 
-    for (const h of [this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops]) h.begin();
-    if (!this.cascade.active) this.drawFlock(game, alpha, s);
+    for (const h of this.herds()) h.begin();
+    if (this.shown) this.drawModel(s);
+    else {
+      if (!this.cascade.active) this.drawFlock(game, alpha, s);
+      this.drawDrops(game, alpha);
+    }
     this.drawGrime(game, alpha, fx, s);
-    this.drawDrops(game, alpha);
     this.drawDebris();
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates);
-    for (const h of [this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops]) {
+    for (const h of this.herds()) {
       h.commit();
       h.mesh.visible = h.mesh.count > 0;
     }
@@ -289,6 +327,7 @@ export class GameView {
     this.stage.frame(-s - rel, this.camX, trauma, time, showcase ? 0.72 : this.zoom);
     this.look.set(this.camX * 0.2, 0, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
+    if (this.shown) this.closeUp(s);
     camera.updateMatrixWorld();
     if (this.cascade.active) this.cascade.aim(camera);
 
@@ -296,7 +335,7 @@ export class GameView {
     if (game.level.id === 0) this.things.group.visible = false;
     this.scenery.update(s, time, game.level.length - 4);
     this.things.draw(game, s, time, dt, this.labels, camera);
-    this.tags(game, fx, s);
+    if (!this.shown) this.tags(game, fx, s);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
     if (render) { this.stage.gl.info.reset(); this.stage.render(-s, dt); }
@@ -340,6 +379,8 @@ export class GameView {
       herd.put(x, bob * 0.045 + jump, z, yaw, Math.cos(time * 5 + id) * 0.07, lean + bob * 0.04, size, size * squash, this.reducedMotion ? 0 : Math.max(0, flash) * 0.8);
       if (tier === 2) this.crowns.put(x, bob * 0.045 + jump, z, yaw, 0, lean, size, size * squash);
       if (moving && (i + this.frameCount) % 3 === 0) field.foam(x, z + size * 0.6, size * 0.55, 0.075);
+      const dye = moving && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
+      if (dye) field.dye(x, z + size * 0.8, size * 0.7, dye, 0.35);
     }
   }
 
@@ -376,7 +417,32 @@ export class GameView {
     for (let i = 0; i < u.alive.length; i++) {
       if (!u.alive[i]) continue;
       this.drops.put(u.x[i]!, 0.7, -(u.ps[i]! + (u.s[i]! - u.ps[i]!) * alpha), 0, 0, 0, size, size);
+      const c = dropColor(this.trail, i, this.time);
+      this.drops.tint(c.r, c.g, c.b);
     }
+  }
+
+  private drawModel(s: number): void {
+    const t = this.time, bob = Math.sin(t * 2.2), { trail } = this.shown!;
+    this.model.put(0, 0.05 + bob * 0.06, -s, t * 0.9, Math.sin(t * 1.7) * 0.05, 0, 1.9, 1.9 * (1 + bob * 0.03));
+    // A spray of the trail around it, so both can be judged together.
+    for (let i = 0; i < 14; i++) {
+      const u = (t * 0.55 + i / 14) % 1, a = i * 2.4 + t * 0.4, r = 1.2 + u * 1.3;
+      this.drops.put(Math.cos(a) * r, 0.4 + Math.sin(u * Math.PI) * 1.1, -s + Math.sin(a) * r, 0, 0, 0, 0.16 * (1 - u * 0.5));
+      const c = dropColor(trail, i, t);
+      this.drops.tint(c.r, c.g, c.b);
+    }
+    const dye = wakeColor(trail, this.frameCount >> 3, t);
+    if (dye && this.frameCount % 4 === 0) this.stage.field.dye(Math.cos(t * 2) * 1.4, -s + Math.sin(t * 2) * 1.4, 0.8, dye, 0.5);
+  }
+
+  /** Camera on the wardrobe duck, shifted to the part of the screen the drawer leaves free. */
+  private closeUp(s: number): void {
+    const camera = this.stage.camera, portrait = camera.aspect < 0.9, w = this.width, h = this.height;
+    camera.fov = 40;
+    camera.position.set(0, 4.2, -s + (portrait ? 10.5 : 8));
+    camera.lookAt(0, 0.9, -s);
+    camera.setViewOffset(w, h, portrait ? 0 : w * 0.24, portrait ? h * 0.22 : 0, w, h);
   }
 
   private drawDebris(): void {

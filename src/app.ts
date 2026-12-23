@@ -2,16 +2,22 @@
 import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
-import { t } from './i18n';
+import { setLang, t, lang } from './i18n';
 import { GameView } from './render/game/view';
 import type { Quality } from './render/stage';
+import { tacticModifiers, tacticSlots } from './sim/tactics';
+import { keepStorage, Store, type SkinId, type TrailId } from './store';
 import { createBot, createGame, DT, earnedPearls, finalScore, step, type Bot, type BotKind, type Difficulty, type Game, type Level } from './sim';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
+import { move, press } from './ui/nav';
 import { Screens } from './ui/screens';
 
 const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
 type Mode = 'menu' | 'play' | 'pause' | 'result';
+
+/** Reading the property itself can throw where storage is blocked. */
+const storage = (): Storage | null => { try { return localStorage; } catch { return null; } };
 
 export class App {
   private mode: Mode = 'menu';
@@ -19,13 +25,15 @@ export class App {
   private bot?: Bot;
   private view!: GameView;
   private readonly controls: Controls;
-  private readonly hud: Hud;
+  private hud!: Hud;
   private readonly screens: Screens;
-  private readonly quality: AutoQuality;
-  private readonly skip = h('div', { class: 'skip', hidden: '' }, t('skip'));
-  private difficulty: Difficulty = 'normal';
-  private unlocked = 1;
-  private readonly stars = new Map<number, number>();
+  private quality!: AutoQuality;
+  private qualityPref = '';
+  private hudLang = '';
+  private readonly skip = h('div', { class: 'skip', hidden: '' });
+  private readonly toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite', hidden: '' });
+  readonly store = new Store(storage());
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
   private acc = 0;
   private hold = 0;
   private last = 0;
@@ -33,39 +41,90 @@ export class App {
 
   /** Resolves once the 3D view exists. The menu is on screen before that. */
   readonly booted: Promise<void>;
+  /** Resolves once every model is sculpted and on the GPU. */
+  prepared: Promise<void> = Promise.resolve();
 
-  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality?: Quality) {
-    this.quality = new AutoQuality(() => this.applyQuality(), quality ?? deviceQuality(), !!quality, devicePixelRatio || 1);
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, private readonly forced?: Quality) {
     this.controls = new Controls(canvas);
-    this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
     this.screens = new Screens({
-      play: (id) => this.play(id),
-      resume: () => this.resume(),
-      retry: () => this.play(this.game.level.id),
-      next: () => this.play(this.game.level.id + 1),
-      menu: () => this.menu(),
-      difficulty: (d) => { this.difficulty = d; },
-    }, LEVELS);
-    document.body.append(this.hud.root, this.skip, this.screens.root);
-    this.controls.onPause = () => (this.mode === 'play' ? this.pause() : this.mode === 'pause' ? this.resume() : undefined);
+      store: this.store,
+      levels: LEVELS,
+      actions: {
+        choose: (id) => this.choose(id),
+        play: (id) => this.play(id),
+        resume: () => this.resume(),
+        retry: () => this.play(this.game.level.id),
+        menu: () => this.menu(),
+        apply: () => this.apply(),
+        preview: (look) => this.preview(look),
+      },
+    });
+    document.body.append(this.skip, this.screens.root, this.toast);
+    this.controls.onPause = () => (this.mode === 'play' ? this.pause() : this.mode === 'pause' ? this.resume() : this.screens.back());
     this.controls.onAny = () => { if (this.mode === 'play' && this.view.cascading) this.view.skipCascade(); };
+    this.controls.onMove = move;
+    this.controls.onConfirm = press;
+    this.controls.onBack = () => this.screens.back();
     addEventListener('resize', () => this.resize());
+    this.motion.addEventListener('change', () => this.apply());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause(); });
     this.game = createGame(LEVELS[0]!);
+    this.apply();
     this.setMode('menu');
-    this.screens.start(this.unlocked, this.difficulty, (id) => this.stars.get(id) ?? 0);
+    this.screens.show(this.store.data.profiles.length > 1 ? 'who' : 'home');
+    if (this.store.recovered) this.say(t('recovered'));
     // Building the view blocks for a while: let the menu reach the screen first.
     this.booted = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
-      this.view = new GameView(canvas, overlay, this.quality.level);
-      this.view.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.view = new GameView(canvas, overlay, this.quality.level, this.store.profile.skin);
+      this.apply();
       this.resize();
-      this.menu();
-      this.view.prepare();
+      this.loadShowcase();
+      this.prepared = this.view.prepare();
+      if (this.screens.name === 'wardrobe') this.screens.refresh();
       done();
     }, 0))));
   }
 
+  say(text: string): void {
+    this.toast.textContent = text;
+    this.toast.hidden = false;
+    setTimeout(() => { this.toast.hidden = true; }, 6000);
+  }
+
+  /** Put the active profile's settings and look into effect. */
+  private apply(): void {
+    const p = this.store.profile, s = p.settings;
+    setLang(s.lang);
+    document.documentElement.lang = lang;
+    if (this.hudLang !== lang) {
+      this.hudLang = lang;
+      const shown = this.hud && !this.hud.root.hidden;
+      this.hud?.root.remove();
+      this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
+      this.hud.show(shown);
+      this.screens.root.before(this.hud.root);
+      this.skip.textContent = t('skip');
+    }
+    const reduced = s.motion === 'reduced' || (s.motion === 'auto' && this.motion.matches);
+    document.body.classList.toggle('calm', reduced);
+    const pref = this.forced ?? s.quality;
+    if (pref !== this.qualityPref) {
+      this.qualityPref = pref;
+      this.quality = new AutoQuality(() => this.applyQuality(), pref === 'auto' ? deviceQuality() : pref, pref !== 'auto', devicePixelRatio || 1);
+      if (this.view) this.applyQuality();
+    }
+    if (!this.view) return;
+    this.view.reducedMotion = reduced;
+    this.view.setLook(p.skin, p.trail);
+  }
+
+  private preview(look: { skin: SkinId; trail: TrailId } | null): void {
+    this.view?.preview(look);
+    if (!look) this.view?.setLook(this.store.profile.skin, this.store.profile.trail);
+  }
+
   private applyQuality(): void {
+    if (!this.view) return;
     this.view.setQuality(this.quality.level);
     this.resize();
   }
@@ -79,7 +138,10 @@ export class App {
   }
 
   private load(level: number | Level): void {
-    this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level, { difficulty: this.difficulty });
+    const p = this.store.profile, showcase = level === SHOWCASE;
+    const chosen = showcase ? [] : p.tactics.slice(0, tacticSlots(p.unlocked));
+    this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
+      { difficulty: showcase ? 'normal' : p.difficulty, modifiers: tacticModifiers(chosen) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
     this.view.load(this.game);
@@ -88,6 +150,8 @@ export class App {
     this.acc = this.hold = this.endWait = 0;
     this.bot = undefined;
   }
+
+  private loadShowcase(): void { this.load(SHOWCASE); }
 
   private setMode(mode: Mode): void {
     this.mode = mode;
@@ -99,9 +163,15 @@ export class App {
   }
 
   menu(): void {
-    this.load(SHOWCASE);
+    this.loadShowcase();
     this.setMode('menu');
-    this.screens.start(this.unlocked, this.difficulty, (id) => this.stars.get(id) ?? 0);
+    this.screens.show('home');
+  }
+
+  /** Before tactics exist there is nothing to prepare: straight into the water. */
+  choose(id: number): void {
+    if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', id);
+    else this.play(id);
   }
 
   play(id: number): void {
@@ -114,7 +184,7 @@ export class App {
   pause(): void {
     if (this.mode !== 'play' || this.game.phase !== 'play') return;
     this.setMode('pause');
-    this.screens.pause();
+    this.screens.show('pause');
   }
 
   resume(): void {
@@ -123,13 +193,13 @@ export class App {
   }
 
   private finish(): void {
-    const g = this.game, won = g.phase === 'won';
-    if (won) {
-      this.unlocked = Math.max(this.unlocked, g.level.id + 1);
-      this.stars.set(g.level.id, Math.max(g.stars, this.stars.get(g.level.id) ?? 0));
-    }
+    const g = this.game, won = g.phase === 'won', id = g.level.id, p = this.store.profile;
+    const first = !Object.keys(p.stars).length;
+    const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
+    const record = this.store.finish({ level: id, won, stars: g.stars, score, pearls });
+    if (won && first) keepStorage();
     this.setMode('result');
-    this.screens.result({ won, stars: g.stars, score: finalScore(g), pearls: earnedPearls(g), ducks: g.flock.n, hasNext: !!levelById(g.level.id + 1) });
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record });
   }
 
   private tick(): void {
@@ -193,7 +263,7 @@ export class App {
 
   /** Development only: play `level` with a bot up to second `seconds`, deterministically. */
   fastForward(level: number | Level, kind: BotKind, seconds: number, extra = 0, difficulty: Difficulty = 'normal'): void {
-    this.difficulty = difficulty;
+    this.store.profile.difficulty = difficulty;
     this.play(typeof level === 'number' ? level : level.id);
     if (typeof level !== 'number') { this.load(level); this.setMode('play'); }
     this.bot = createBot(kind);

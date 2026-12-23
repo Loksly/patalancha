@@ -1,5 +1,8 @@
 /** Touch, mouse, keyboard and gamepad, boiled down to the sim input. Dragging is relative and 1:1 with the channel. */
 import { lateralLimit, type Formation, type Game, type Input } from '../sim';
+import type { Direction } from '../ui/nav';
+
+const ARROWS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 export class Controls {
   private target = 0;
@@ -14,6 +17,12 @@ export class Controls {
   enabled = false;
   onPause = (): void => {};
   onAny = (): void => {};
+  /** Menu navigation, while the game is not taking input. */
+  onMove = (_direction: Direction): void => {};
+  onConfirm = (): void => {};
+  onBack = (): void => {};
+  private held = '';
+  private repeat = 0;
 
   constructor(surface: HTMLElement) {
     surface.addEventListener('pointerdown', (e) => {
@@ -34,8 +43,14 @@ export class Controls {
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.onPause(); return; }
-      if (!this.enabled) return;
+      // Typing a name is not playing.
+      const typing = e.target instanceof HTMLInputElement;
+      if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) { if (!e.repeat) this.onPause(); return; }
+      if (!this.enabled) {
+        const arrow = ARROWS[e.code];
+        if (arrow && !(typing && (arrow === 'left' || arrow === 'right'))) { e.preventDefault(); this.onMove(arrow); }
+        return;
+      }
       this.onAny();
       // Space on a focused HUD button would press it as well.
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -83,14 +98,18 @@ export class Controls {
         return edge;
       };
       if (pressed(9)) this.onPause();
-      const a = pressed(0), prev = pressed(14) || pressed(12), next = pressed(15) || pressed(13);
-      if (a) { this.onAny(); if (this.enabled) this.avalanche = true; }
-      // In menus the pad walks the buttons and presses the focused one.
-      if (!this.enabled) {
-        const buttons = [...document.querySelectorAll<HTMLButtonElement>('.screen button')];
-        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        if ((prev || next) && buttons.length) buttons[(at + (next ? 1 : buttons.length - 1)) % buttons.length]!.focus();
-        else if (a && at >= 0) buttons[at]!.click();
+      const a = pressed(0), b = pressed(1);
+      if (a) this.onAny();
+      if (this.enabled) { if (a) this.avalanche = true; }
+      else {
+        const stickY = pad.axes[1] ?? 0, held = (i: number) => !!pad.buttons[i]?.pressed;
+        const way: Direction | '' = held(12) || stickY < -0.6 ? 'up' : held(13) || stickY > 0.6 ? 'down' : held(14) || stick < -0.6 ? 'left' : held(15) || stick > 0.6 ? 'right' : '';
+        // One step per push, then repeating while held.
+        this.repeat -= dt;
+        if (way && (way !== this.held || this.repeat <= 0)) { this.onMove(way); this.repeat = way === this.held ? 0.13 : 0.4; }
+        this.held = way;
+        if (a) this.onConfirm();
+        if (b) this.onBack();
       }
       if (pressed(4)) this.cycle = -1;
       if (pressed(5)) this.cycle = 1;
