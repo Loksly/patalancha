@@ -533,8 +533,8 @@ export class GameView {
       const at = this.boss.target;
       this.labels.tag('weak', '×2', 'weak', at.x, at.y + 1.5, at.z, camera);
     }
-    // Ahead of the flock, unless that is where the boss's face is.
-    const over = this.facing > 0.5 ? f.halfD + 0.4 : -f.halfD - 0.9;
+    // Ahead of the flock, except on a wide screen facing a boss: there it would cover the face.
+    const over = this.facing > 0.5 && camera.aspect >= 0.9 ? f.halfD + 0.4 : -f.halfD - 0.9;
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
