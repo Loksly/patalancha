@@ -104,6 +104,13 @@ export function explode(g: Game, x: number, s: number, radius: number, damage: n
   }
 }
 
+export const KAMIKAZE_RADIUS = 1, KAMIKAZE_DAMAGE = 2;
+
+export function popKamikazes(g: Game): void {
+  for (let i = 0; i < g.pops.length; i += 2) explode(g, g.pops[i]!, g.pops[i + 1]!, KAMIKAZE_RADIUS, KAMIKAZE_DAMAGE, 0);
+  g.pops.length = 0;
+}
+
 /** Sublinear firepower: a huge flock shoots more, but never so much that hordes stop mattering. */
 export const fireRate = (n: number): number => (n <= 30 ? n : 30 * Math.pow(n / 30, 0.55)) * FIRE_RATE;
 

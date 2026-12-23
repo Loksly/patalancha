@@ -201,6 +201,8 @@ export class GameView {
         else this.flashes.set(e.id, 1);
         break;
       case Ev.Blast: {
+        // A kamikaze duck is a small pop, not a bath bomb: dozens can go off at once.
+        if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         const block = game.blocks.findIndex((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01);
         if (block >= 0) palette = bombPalette(block);

@@ -1,6 +1,6 @@
 /** One fixed step of the game. Pure: the same state and input always give the same result. */
 import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
-import { contact, moveBullets, moveWave, shoot, startAvalanche } from './combat';
+import { contact, moveBullets, moveWave, popKamikazes, shoot, startAvalanche } from './combat';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
 import { DIFFICULTY, type Game } from './state';
@@ -49,6 +49,7 @@ export function step(g: Game, input: Input): void {
   contact(g);
   updateHazards(g);
   specialists(g);
+  popKamikazes(g);
   // Boxes broken this step hand out their prize.
   for (let k = 0, n = g.events.length; k < n; k++) {
     const ev = g.events.list[k]!;

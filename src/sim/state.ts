@@ -38,6 +38,8 @@ export interface Game {
   /** Items not yet materialised (hordes and brutes), sorted by s. */
   pending: Item[]; cursor: number;
   brutes: number[];
+  /** Where kamikaze ducks fell this step, as x, s pairs: they blow up once everything has been hurt. */
+  pops: number[];
   score: number; combo: number; comboTime: number; chain: number; chainTime: number;
   charge: number; uses: number; wave: number; waveFrom: number;
   /** Enemies already swept by the current wave. */
@@ -57,7 +59,7 @@ export function createGame(level: Level, o: Options = {}): Game {
       rate: 1, range: 1, damage: 0, pierce: 0, shields: [], shieldWait: 0, firemen: [],
     },
     bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
-    gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [],
+    gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [],
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
     kills: 0, pearlCount: 0, stars: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),

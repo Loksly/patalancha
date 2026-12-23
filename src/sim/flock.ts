@@ -112,6 +112,8 @@ export function damageBody(g: Game, i: number, dmg: number, cause: Cause): numbe
   if (b.hp[i]! <= 0) {
     const role = b.role[i]!;
     g.events.push(Ev.DuckLost, b.x[i]!, b.s[i]!, b.tier[i]!, cause, role);
+    // Not here: the blast would change the lists that whoever is hurting is walking through.
+    if (g.mods.kamikaze && cause !== Cause.Gate) g.pops.push(b.x[i]!, b.s[i]!);
     if (role === 2) f.shields.pop();
     if (role === 1) f.firemen.pop();
     b.remove(i);

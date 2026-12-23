@@ -1,5 +1,7 @@
 /** The balance invariants of the design, shared by `npm run balance` and the tests. */
 import { createBot, createGame, finalScore, step, DT, type BotKind, type Game, type Level } from '../sim';
+import type { Modifiers } from '../sim/modifiers';
+import { TACTICS, tacticModifiers, type TacticId } from '../sim/tactics';
 
 export interface Run {
   won: boolean; ducks: number; seconds: number; score: number; reached: number; peak: number;
@@ -36,8 +38,8 @@ function busy(g: Game): boolean {
   return g.level.length - s < BUSY;
 }
 
-export function playLevel(level: Level, kind: BotKind, seed = 1): Run {
-  const g = createGame(level), bot = createBot(kind, seed);
+export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers): Run {
+  const g = createGame(level, { modifiers }), bot = createBot(kind, seed);
   let peak = g.flock.n, tide = 0, lull = 0, quiet = 0;
   while (g.phase === 'play' && g.ticks < 60 * 240) {
     step(g, bot(g));
@@ -75,4 +77,23 @@ export function report(level: Level, play = playLevel): { line: string; failures
   const fmt = (r: Run) => `${r.won ? 'won ' : 'lost'} ${String(r.ducks).padStart(4)} ducks ${r.seconds.toFixed(0).padStart(3)}s ${(r.reached * 100).toFixed(0).padStart(3)}% peak ${r.peak} tide ${r.tide} lull ${r.lull.toFixed(1)}`;
   const line = `L${level.id}  expert ${fmt(expert)} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}`;
   return { line, failures };
+}
+
+/** No tactic may be the obvious pick: the most one can improve the expert's flock, on average. */
+export const MAX_TACTIC_GAIN = 1.35;
+
+/** Ducks the expert finishes with under one tactic, relative to none, averaged over `levels`. */
+export function tacticGain(levels: readonly Level[], id: TacticId, plain: readonly Run[]): number {
+  let sum = 0;
+  levels.forEach((level, i) => { sum += playLevel(level, 'expert', 1, tacticModifiers([id])).ducks / Math.max(1, plain[i]!.ducks); });
+  return sum / levels.length;
+}
+
+export function tacticReport(levels: readonly Level[]): { line: string; failures: string[] } {
+  const plain = levels.map((level) => playLevel(level, 'expert'));
+  const gains = TACTICS.map((id) => [id, tacticGain(levels, id, plain)] as const);
+  return {
+    line: `tactics (expert's ducks against no tactic): ${gains.map(([id, g]) => `${id} ${g.toFixed(2)}`).join('  ')}`,
+    failures: gains.filter(([, g]) => g > MAX_TACTIC_GAIN).map(([id, g]) => `tactic ${id} improves the expert by ${((g - 1) * 100).toFixed(0)} %`),
+  };
 }
