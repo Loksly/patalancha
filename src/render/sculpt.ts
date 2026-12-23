@@ -1,0 +1,183 @@
+/**
+ * Procedural sculpting: models are described as signed distance fields, so shapes melt into each other
+ * like moulded rubber instead of looking like stuck-together spheres. The same sculpture can be meshed
+ * at any resolution (hero, game, far away) and gets ambient occlusion baked into its vertex colours.
+ */
+import { BufferAttribute, BufferGeometry, Color, Matrix4 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export type Sdf = (x: number, y: number, z: number) => number;
+export type Paint = (x: number, y: number, z: number, out: Color) => void;
+
+export const smin = (a: number, b: number, k: number): number => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+};
+export const smax = (a: number, b: number, k: number): number => -smin(-a, -b, k);
+
+export const sphere = (cx: number, cy: number, cz: number, r: number): Sdf => (x, y, z) =>
+  Math.hypot(x - cx, y - cy, z - cz) - r;
+
+/** Ellipsoid, optionally tilted around X (pitch) and Z (roll). */
+export const ellipsoid = (
+  cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, pitch = 0, roll = 0,
+): Sdf => {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  return (x, y, z) => {
+    let px = x - cx, py = y - cy, pz = z - cz;
+    let t = py * cp + pz * sp; pz = -py * sp + pz * cp; py = t;
+    t = px * cr + py * sr; py = -px * sr + py * cr; px = t;
+    const k0 = Math.hypot(px / rx, py / ry, pz / rz);
+    const k1 = Math.hypot(px / (rx * rx), py / (ry * ry), pz / (rz * rz));
+    return k1 < 1e-9 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+  };
+};
+
+/** Tapered capsule from a (radius ra) to b (radius rb). */
+export const capsule = (
+  a: [number, number, number], b: [number, number, number], ra: number, rb = ra,
+): Sdf => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const len2 = dx * dx + dy * dy + dz * dz;
+  return (x, y, z) => {
+    const h = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / len2));
+    return Math.hypot(x - a[0] - dx * h, y - a[1] - dy * h, z - a[2] - dz * h) - (ra + (rb - ra) * h);
+  };
+};
+
+export const roundBox = (
+  cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number,
+): Sdf => (x, y, z) => {
+  const qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+};
+
+export const blend = (k: number, ...parts: Sdf[]): Sdf => (x, y, z) => {
+  let d = parts[0]!(x, y, z);
+  for (let i = 1; i < parts.length; i++) d = smin(d, parts[i]!(x, y, z), k);
+  return d;
+};
+/** Melts `b` into `a` with its own softness: small k leaves a crease, large k a smooth neck. */
+export const join = (a: Sdf, b: Sdf, k: number): Sdf => (x, y, z) => smin(a(x, y, z), b(x, y, z), k);
+export const carve = (a: Sdf, b: Sdf, k: number): Sdf => (x, y, z) => smax(a(x, y, z), -b(x, y, z), k);
+export const flatBottom = (a: Sdf, y0: number, k: number): Sdf => (x, y, z) => smax(a(x, y, z), y0 - y, k);
+export const mirrorX = (a: Sdf): Sdf => (x, y, z) => a(Math.abs(x), y, z);
+
+export interface SculptOptions {
+  /** Half extents box to search: [minX, minY, minZ, maxX, maxY, maxZ]. */
+  bounds: [number, number, number, number, number, number];
+  /** Cell size: smaller means more triangles. */
+  cell: number;
+  color?: number | Paint;
+  /** Strength of the baked ambient occlusion, 0..1. */
+  ao?: number;
+  /** Occlusion sampling distance. */
+  aoDistance?: number;
+}
+
+/** Meshes an SDF with surface nets, then snaps every vertex to the true surface for clean curves. */
+export function sculpt(sdf: Sdf, o: SculptOptions): BufferGeometry {
+  const [x0, y0, z0, x1, y1, z1] = o.bounds;
+  const c = o.cell;
+  const nx = Math.ceil((x1 - x0) / c) + 1, ny = Math.ceil((y1 - y0) / c) + 1, nz = Math.ceil((z1 - z0) / c) + 1;
+  const field = new Float32Array(nx * ny * nz);
+  const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
+    field[at(i, j, k)] = sdf(x0 + i * c, y0 + j * c, z0 + k * c);
+
+  const vert = new Int32Array(field.length).fill(-1);
+  const pos: number[] = [];
+  const g = [0, 0, 0];
+  const grad = (x: number, y: number, z: number) => {
+    const e = 0.004;
+    g[0] = sdf(x + e, y, z) - sdf(x - e, y, z);
+    g[1] = sdf(x, y + e, z) - sdf(x, y - e, z);
+    g[2] = sdf(x, y, z + e) - sdf(x, y, z - e);
+    const l = Math.hypot(g[0]!, g[1]!, g[2]!) || 1;
+    g[0]! /= l; g[1]! /= l; g[2]! /= l;
+  };
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (let axis = 0; axis < 3; axis++) for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) {
+      const a = [i, j, k], b = [i, j, k];
+      const p = (axis + 1) % 3, q = (axis + 2) % 3;
+      a[p]! += u; b[p]! += u; a[q]! += v; b[q]! += v; b[axis]! += 1;
+      const da = field[at(a[0]!, a[1]!, a[2]!)]!, db = field[at(b[0]!, b[1]!, b[2]!)]!;
+      if (da < 0 === db < 0) continue;
+      const t = da / (da - db);
+      sx += a[0]! + (b[0]! - a[0]!) * t; sy += a[1]! + (b[1]! - a[1]!) * t; sz += a[2]! + (b[2]! - a[2]!) * t; n++;
+    }
+    if (!n) continue;
+    let x = x0 + (sx / n) * c, y = y0 + (sy / n) * c, z = z0 + (sz / n) * c;
+    for (let s = 0; s < 3; s++) {
+      const d = Math.max(-c, Math.min(c, sdf(x, y, z)));
+      grad(x, y, z);
+      x -= g[0]! * d * 0.8; y -= g[1]! * d * 0.8; z -= g[2]! * d * 0.8;
+    }
+    vert[at(i, j, k)] = pos.length / 3;
+    pos.push(x, y, z);
+  }
+
+  const index: number[] = [];
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const inside = field[at(i, j, k)]! < 0;
+    const quad = (a: number, b: number, d: number, e: number, flip: boolean) => {
+      if (a < 0 || b < 0 || d < 0 || e < 0) return;
+      if (flip) index.push(a, d, b, a, e, d); else index.push(a, b, d, a, d, e);
+    };
+    if (inside !== field[at(i + 1, j, k)]! < 0)
+      quad(vert[at(i, j - 1, k - 1)]!, vert[at(i, j, k - 1)]!, vert[at(i, j, k)]!, vert[at(i, j - 1, k)]!, !inside);
+    if (inside !== field[at(i, j + 1, k)]! < 0)
+      quad(vert[at(i - 1, j, k - 1)]!, vert[at(i - 1, j, k)]!, vert[at(i, j, k)]!, vert[at(i, j, k - 1)]!, !inside);
+    if (inside !== field[at(i, j, k + 1)]! < 0)
+      quad(vert[at(i - 1, j - 1, k)]!, vert[at(i, j - 1, k)]!, vert[at(i, j, k)]!, vert[at(i - 1, j, k)]!, !inside);
+  }
+
+  const n = pos.length / 3;
+  const normal = new Float32Array(n * 3), color = new Float32Array(n * 3);
+  const paint: Paint = typeof o.color === 'function' ? o.color : (_x, _y, _z, out) => out.set((o.color as number) ?? 0xffffff);
+  const ao = o.ao ?? 0.55, reach = o.aoDistance ?? 0.16;
+  const col = new Color();
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!;
+    grad(x, y, z);
+    normal[i * 3] = g[0]!; normal[i * 3 + 1] = g[1]!; normal[i * 3 + 2] = g[2]!;
+    let occ = 0;
+    for (let s = 1; s <= 4; s++) {
+      const h = (reach * s) / 2;
+      occ += Math.max(0, h - sdf(x + g[0]! * h, y + g[1]! * h, z + g[2]! * h)) / h / s;
+    }
+    const shade = 1 - ao * Math.min(1, occ);
+    paint(x, y, z, col);
+    // Occluded rubber shifts towards its own hue instead of going grey.
+    color[i * 3] = col.r * Math.pow(shade, 0.8);
+    color[i * 3 + 1] = col.g * shade;
+    color[i * 3 + 2] = col.b * Math.pow(shade, 1.1);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new BufferAttribute(normal, 3));
+  geo.setAttribute('color', new BufferAttribute(color, 3));
+  geo.setIndex(index);
+  return geo;
+}
+
+/** Gives any three.js primitive a flat vertex colour so it can be merged into a sculpture. */
+export function tinted(geo: BufferGeometry, color: number, m?: Matrix4): BufferGeometry {
+  const c = new Color(color);
+  const n = geo.getAttribute('position').count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new BufferAttribute(arr, 3));
+  geo.deleteAttribute('uv');
+  if (!geo.index) geo.setIndex([...Array(n).keys()]);
+  if (m) geo.applyMatrix4(m);
+  return geo;
+}
+
+export function fuse(...parts: BufferGeometry[]): BufferGeometry {
+  const out = mergeGeometries(parts, false);
+  if (!out) throw new Error('sculpt parts have different attributes');
+  for (const p of parts) p.dispose();
+  return out;
+}

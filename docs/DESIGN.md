@@ -1,0 +1,256 @@
+# Patalancha — documento de diseño
+
+> **pato + avalancha.** Una bandada de patitos de goma baja por un tobogán de agua y crece hasta ser imparable. Enfrente, la Mugre.
+
+Los anuncios enseñan un juego que luego no existe. Este sí: ese juego, jugable de verdad, libre, sin anuncios, sin compras y sin conexión.
+
+| Batalla (vertical) | Jefes |
+|---|---|
+| ![](img/lookdev-battle.jpg) | ![](img/lookdev-bosses.jpg) |
+
+![](img/lookdev-landscape.jpg)
+
+Estas imágenes no son bocetos: salen de `lookdev.html` (`npm run dev` → `/lookdev.html?shot=battle|skins|family|bosses`), con los módulos de `src/render/` que usa el juego. **Son el listón visual: el juego terminado tiene que verse igual o mejor.**
+
+## 1. Pilares
+
+1. **El anuncio, pero de verdad.** El nivel 1 es la escena del anuncio: fila de puertas `+1` a un lado, la horda al otro, y tú eliges cuánto apurar.
+2. **Decidir, no sumar.** Una puerta `×2` contra una `+10` no es una decisión. Cada elección cuesta algo: tiempo, posición, disparos o patos.
+3. **Todo revienta en espuma.** Cada acción tiene respuesta visual, sonora y táctil. Nadie sangra: la Mugre se deshace en burbujas y los patos caídos salen volando con un «¡cuac!».
+4. **Nada que comprar, mirar ni enviar.** Ni una petición de red tras cargar. Todo se desbloquea jugando.
+
+Público: de 5 a 99 años. Partidas de 40 a 75 s. Un pulgar basta.
+
+## 2. Cómo se juega
+
+La bandada avanza sola a 7 u/s y dispara sola. El jugador controla **tres cosas**:
+
+| Acción | Táctil | Teclado | Mando | Ratón |
+|---|---|---|---|---|
+| Mover a los lados | arrastrar en cualquier punto (relativo, 1:1 con el canal) | ←/→ o A/D | stick izq. / cruceta | mover con botón pulsado |
+| Formación | botones abajo a la izquierda | 1 / 2 / 3 (Q/E rota) | LB / RB | botones |
+| ¡Avalancha! | botón grande abajo a la derecha | Espacio | A | botón |
+| Pausa | botón arriba a la derecha | Esc / P | Start | botón |
+
+### 2.1 Formaciones: la estrategia en vivo
+
+| Formación | Forma | A favor | En contra |
+|---|---|---|---|
+| **Cuña** | redonda | equilibrada | — |
+| **Línea** | ancho ×1,9, fondo ×0,5 | cubre el canal: más blancos a la vez, recoge más perlas | choca con todo; remolinos y cepillos hacen estragos |
+| **Fila** | ancho ×0,45, fondo ×2 | cabe entre obstáculos, se mueve un 30 % más rápido, sus gotas atraviesan 1 enemigo más | si la horda llega, solo pelea la cabeza |
+
+Cambiar tarda 0,35 s en recolocarse y tiene 0,6 s de recarga.
+
+### 2.2 La cuenta y la fusión
+
+- `N` es la suma de vida de la bandada. Hay cuerpos de tres tamaños: pato (1), **patazo** (10) y **patosaurio** (100).
+- Con más de 120 patos pequeños se fusionan de 10 en 10 en un patazo («¡plop!» y destello). Con más de 20 patazos, 10 forman un patosaurio. Tope: 9.999.
+- Un cuerpo grande herido pierde vida; si no queda ninguno pequeño y llega al 50 %, se deshace en pequeños.
+- Así hay como mucho ~150 cuerpos y el rendimiento no depende de `N`.
+
+### 2.3 Puertas (películas de jabón)
+
+Deciden por el **centro** de la bandada. En una pareja solo cuenta una.
+
+| Tipo | Ejemplo | Regla |
+|---|---|---|
+| Suma / multiplica | `+12`, `×2` | azul |
+| Resta / divide | `−20`, `÷2` | roja |
+| **Cargable** | `−15 → +30` | cada gota que recibe sube el número (1 por cada `per` impactos). Cambia de rojo a azul al cruzar el 0. Dispararle es no disparar a la horda |
+| **Móvil** | `×3` que va y viene | sinusoide: `amp`, `period` |
+| **Mejora** | 💧 cadencia +20 %, 🎯 alcance +20 %, 💥 daño +1, ➹ atravesar +1 | dorada; dura todo el nivel |
+| **Oficio** | bombero, paraguas, silbato | dorada; ver abajo |
+
+**Oficios** (máx. 3 de cada uno; van en cabeza y se distinguen por su accesorio):
+- **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u.
+- **Paraguas:** absorbe 15 de daño; se regenera tras 4 s sin recibir golpes.
+- **Silbato:** frena un 25 % a los enemigos a menos de 8 u (dos: 40 %, tres: 50 %).
+
+### 2.4 Cosas en el canal
+
+| Cosa | Regla |
+|---|---|
+| **Bomba de baño** | vida escrita encima. Al romperla: radio 4, daño 40 a la Mugre y **1 de cada 4 patos** dentro del radio sale volando. Encadena con otras |
+| **Remolino** (sumidero) | atrae hacia su centro en 3 u; el centro (0,7 u) se traga patos |
+| **Cepillo giratorio** | gira; quita 1 de vida cada 0,1 s a cada cuerpo que toca |
+| **Pastilla de jabón** | bloque que tapa parte del canal; se rompe a disparos |
+| **Caja de juguetes** | se rompe a disparos y suelta patos, perlas o una mejora |
+| **Compuerta** | retiene a una horda hasta que la bandada llega a `openAt` |
+| **Perlas** | la moneda. Se recogen al pasar |
+
+### 2.5 ¡Avalancha!
+
+El medidor se llena con la vida de la Mugre eliminada (base 100, +15 por cada uso). Al soltarla, una ola de espuma de lado a lado barre 30 u por delante: daño 30, empuja, revienta bombas y carga puertas. La bandada es invulnerable 1,5 s. Guardarla para el momento justo es media partida.
+
+### 2.6 Tácticas: la estrategia antes de jugar
+
+Se eligen antes del nivel. Primer hueco desde el nivel 3; segundo desde el 9. Todas tienen contrapartida:
+
+| Táctica | A favor | En contra |
+|---|---|---|
+| Madrugadores | empiezas con +10 patos | −10 % de cadencia |
+| Buena puntería | +30 % de alcance | −15 % de cadencia |
+| Efervescencia | bombas de baño +40 % de radio | también para tus patos |
+| Interés compuesto | las puertas `+` dan +1 por cada 20 patos | las `×` dan un pato menos por cada 10 |
+| Patos kamikaze | el pato que cae explota (radio 1, daño 2) | los paraguas no funcionan |
+| Bien agarrados | remolinos y cepillos hacen la mitad | te mueves un 15 % más lento |
+| Ola perezosa | la Avalancha hace el doble | cuesta un 50 % más |
+| Imán de perlas | +50 % de perlas, radio 3 u | la Mugre tiene +10 % de vida |
+
+### 2.7 Final de nivel, estrellas y puntuación
+
+La bandada salta por una **cascada** a una bañera de cristal: cuantos más patos, más sube el agua hasta las marcas de 1, 2 y 3 estrellas. Es la recompensa visual: 3–5 s, saltable con un toque.
+
+- **Estrella 1:** llegar. **2 y 3:** patos finales ≥ `stars[0]` y `stars[1]` (los calcula el script de equilibrio, §6).
+- **Puntos:** vida eliminada × 10 × combo; puerta buena +50; pato superviviente ×25; explosión múltiple `5·n²` (tope 2.000). Total × dificultad (0,7 / 1 / 1,5).
+- **Combo:** sube 0,1 por enemigo hasta ×5; decae a los 1,5 s sin eliminar.
+- **Perlas:** las recogidas + 10 por estrella nueva + puntos / 1.000.
+
+**Dificultad** (por perfil): **Chapoteo** (Mugre ×0,7 y siempre queda al menos un pato: imposible perder; para peques), **Normal** y **Tormenta** (×1,4).
+
+## 3. La Mugre
+
+![](img/lookdev-grime.jpg)
+
+Duerme hasta estar a 34 u; entonces avanza, y a menos de 10 u corrige hacia la bandada. **Al tocarse, vida contra vida, 1 a 1.**
+
+| Id | Nombre | Vida | Vel. | Detalle |
+|---|---|---|---|---|
+| `gunk` | Pringue | 1 | 2,2 | va en masa |
+| `fluff` | Pelusa | 1 | 5 | zigzag; llega antes que los demás |
+| `crust` | Costra | 12 | 1,4 | las gotas le hacen la mitad (mín. 0,5); bombas y avalancha, el doble |
+| `mold` | Moho | 6 | 1,8 | al morir suelta 3 Pringues |
+| `brute` | **Grandullón** | 60–900 | 1,2 | Pringue a escala 3–5 con la vida escrita. **Encoge al recibir daño** (escala ∝ ∛vida) y acelera hasta 2,4. En contacto muerde: 40 de vida por segundo, de ida y vuelta |
+
+### Jefes
+
+Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de esquivar y apuntar. Barra de vida arriba. **Todo ataque se anuncia 0,9 s antes** con una sombra o dibujo en el agua. Al bajar al 50 % cambian de fase. La muerte es la explosión más grande del mundo: cámara lenta 0,6 s, cadena de 5 bombas y lluvia de perlas. Entre ataques entran puertas y Pringues para rehacer la bandada.
+
+| Mundo | Jefe | Ataques | Punto débil | Fase 2 |
+|---|---|---|---|---|
+| 1 Bañera | **Don Tapón** | *Cadenazo*: barre medio canal. *Sumidero*: remolino que arrastra (toca Fila) | la anilla, tras el cadenazo (daño ×2, 2 s) | dos remolinos a la vez |
+| 2 Cocina | **Chef Grasa** | *Tapa*: bloquea los disparos del lado que cubre. *Aceitazo*: manchas que resbalan. *Tenedor*: pincha una columna | el lado sin tapa | se parte en dos mitades que se alternan |
+| 3 Piscina | **Pelukraken** | *Tentáculo*: aplasta un carril de 3. *Enredo*: pelo que frena la bandada 2 s | los tentáculos clavados (15 % de su vida cada uno) | dos tentáculos seguidos |
+| 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
+
+## 4. Mundos, niveles y modos
+
+Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su decorado. Mismo código, ambiente muy distinto.
+
+| | Mundo | Ambiente | Agua / borde | Decorado |
+|---|---|---|---|---|
+| 1 | **La Bañera** | mañana luminosa | turquesa / flotador blanco y rojo | jabones, botes, esponjas, flotadores, montes de espuma |
+| 2 | **La Cocina** | atardecer cálido de cobre | verde menta jabonosa / limón y blanco | torres de platos, tazas, limones, estropajos, cucharones |
+| 3 | **La Piscina** | noche de neón | azul eléctrico que brilla / cian y magenta emisivos | flamencos y rosquillas hinchables, palmeras, guirnaldas de luces |
+| 4 | **La Alcantarilla** | caramelo tóxico, nunca feo | lima fosforito / morado y negro | tuberías con chorros, setas que brillan, patitos perdidos, ojos que parpadean |
+
+**6 niveles por mundo = 24.** Cada nivel presenta una idea y el siguiente la combina:
+
+| N.º | Idea nueva | | N.º | Idea nueva |
+|---|---|---|---|---|
+| 1 | el anuncio: `+1` contra la horda tras la compuerta | | 13 | puertas móviles |
+| 2 | bombas de baño | | 14 | silbato |
+| 3 | parejas de puertas; primera táctica | | 15 | remolinos encadenados |
+| 4 | Grandullón | | 16 | dos Grandullones y poco sitio |
+| 5 | formaciones: remolinos | | 17 | todo de noche: solo iluminan bombas y puertas |
+| 6 | **Don Tapón** | | 18 | **Pelukraken** |
+| 7 | Costras: las gotas no bastan | | 19 | Moho |
+| 8 | puertas cargables | | 20 | laberinto de jabón |
+| 9 | cepillos; segunda táctica | | 21 | hordas de más de 700 |
+| 10 | bombero | | 22 | puertas malas que hay que convertir |
+| 11 | Pelusas | | 23 | «Todo a la vez» |
+| 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
+
+**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día y la racha).
+
+### Formato de nivel
+
+```ts
+interface Level { id: number; world: 1|2|3|4; start: number; length: number; stars: [number, number]; seed: number; items: Item[]; boss?: BossId; dark?: boolean }
+type Item =
+  | { t: 'gate'; s: number; x: number; w: number; op: Op; pair?: number; charge?: { per: number; max: number }; move?: { amp: number; period: number } }
+  | { t: 'horde'; s: number; x: number; w: number; n: number; kind: GrimeKind; mix?: Partial<Record<GrimeKind, number>>; door?: { openAt: number } }
+  | { t: 'brute'; s: number; x: number; hp: number }
+  | { t: 'bomb' | 'soap' | 'box'; s: number; x: number; hp: number; prize?: Prize }
+  | { t: 'drain' | 'brush'; s: number; x: number; r?: number }
+  | { t: 'pearls'; s: number; x: number; n: number; path: 'line' | 'wave' | 'arc' };
+```
+`s` es la distancia recorrida; el mundo 3D usa `z = −s`. Hay ayudas (`gateRow`, `gatePair`…) para escribir niveles cortos.
+
+## 5. Progreso y personalización
+
+- **Perfiles:** hasta 6 por dispositivo (nombre, pato, dificultad, progreso, ajustes). Pantalla «¿Quién juega?» al abrir si hay más de uno.
+- **Aspectos** (12, solo estéticos): clásico (gratis), pirata, ninja, astronauta, vikingo, mago, chef, punki, flamenco, robot, unicornio y disco. De 60 a 600 perlas. La bandada lleva 1 de cada 5 patos disfrazado y la capitana siempre.
+- **Estelas** (5): agua, arcoíris, confeti, lava y neón: cambian gotas y estela.
+- **Récords:** por nivel, río y ola del día, comparando los perfiles del dispositivo.
+- **Medallas** (12): «Sin mojarse» (acabar sin perder un pato), «Dominó» (4 bombas en cadena), «Patosaurio»…
+- **Guardado:** `localStorage`, clave `patalancha`, `{ v: 1, active, profiles[] }`. Migraciones por versión; si el JSON está corrupto se aparta a `patalancha.corrupt` y se empieza de cero avisando. Exportar e importar a archivo `.json` (validado campo a campo). `navigator.storage.persist()` tras el primer nivel superado.
+
+## 6. Arquitectura
+
+```
+src/sim/      Reglas puras: sin DOM, sin three, sin Math.random ni Date. Paso fijo de 60 Hz, semilla propia.
+src/levels/   Datos de los 24 niveles, generador del río.
+src/render/   Lee el estado y los eventos de la simulación y los dibuja. Nunca decide nada.
+src/audio/    Sonidos y música sintetizados con WebAudio. Cero archivos.
+src/ui/       DOM + CSS encima del lienzo. Sin framework.
+src/store/    Perfiles y guardado.   src/i18n/  es, en.   src/app.ts  Une todo.
+```
+
+- **Simulación:** `step(state, input)`; `state.events` es una cola tipada (`kill`, `gate`, `blast`, `merge`, `duckLost`, `bossAttack`…) que consumen render, audio y vibración. Enemigos y gotas en `Float32Array` con lista de libres (1.500 y 600) y rejilla espacial de 1 u. Sin asignar memoria en cada paso.
+- **Render:** interpola entre dos pasos. La parada de impacto (40–60 ms) y la cámara lenta alteran cuántos pasos se dan por fotograma, nunca el paso.
+- **Dependencias en producción:** `three` y las dos fuentes. Nada más. Texto de la interfaz en `Baloo 2`, títulos y números en `Lilita One` (OFL).
+- **PWA:** manifiesto, iconos generados desde el propio pato (192, 512, *maskable*, apple-touch), service worker propio con lista de precarga generada en la compilación; navegación con red primero y caché de respaldo, recursos con hash desde caché. Aviso «Hay versión nueva» sin recargar en mitad de una partida. Rutas relativas: funciona en `usuario.github.io/patalancha/`.
+- **CSP** en `index.html`: `default-src 'self'`, sin orígenes externos ni `unsafe-eval`.
+
+### Equilibrio comprobado por robots
+
+`npm run balance` juega cada nivel sin gráficos con tres robots: **experto** (mira 25 u por delante, elige la mejor puerta, esquiva y guarda la avalancha), **torpe** (elige al azar) y **quieto**. Forma parte de las pruebas:
+
+- el experto gana los 24 niveles en Normal sin tácticas;
+- el quieto no gana ninguno a partir del 3;
+- a partir del 7, el torpe pierde o acaba con menos del 60 % de los patos del experto (**elegir importa**);
+- duración entre 40 y 75 s (jefes, hasta 110 s);
+- estrellas: `stars[0]` = 45 % y `stars[1]` = 80 % de los patos finales del experto.
+
+## 7. Imagen
+
+Dirección: **juguete brillante a la luz de la mañana.** Goma pulida, agua con cuerpo, colores limpios. Los módulos de `src/render/` ya lo resuelven: usarlos, no sustituirlos.
+
+- `sculpt.ts` modela con campos de distancia (formas que se funden) y hornea la oclusión en el color. Todo modelo nuevo se hace así: **ni esferas pegadas ni cajas grises**.
+- `WaterField` guarda espuma y tinte: las estelas perduran y **las bombas de baño tiñen el agua**. Es la firma visual del juego.
+- Contraste fijo: patos amarillos, bueno azul, malo rojo, Mugre morada, premio dorado. Bueno y malo se distinguen también por signo e icono, no solo por color.
+- Los rivales miran a cámara; los patos van de espaldas, así que de vez en cuando uno se gira a mirarte, y todos lo hacen al ganar.
+
+**Jugosidad obligatoria:** estirar y aplastar al nadar, saltar y recibir; enemigos despedidos dando vueltas en las explosiones; números que saltan al cruzar puertas; el contador late al cambiar; temblor de cámara por trauma²; destello blanco al recibir daño; puertas que revientan en pompas; la bandada se inclina al girar; la cámara se abre cuando `N` crece.
+
+**Calidad adaptable:** baja / media / alta / automática. Automática arranca según el dispositivo y mide: si el p95 de 2 s pasa de 20 ms baja primero la resolución (hasta 0,75×) y después el nivel. Presupuesto con 700 enemigos: 60 fps en alta con Intel UHD a 412×915×2 y en media con un móvil de gama media; menos de 80 llamadas de dibujo; JavaScript inicial por debajo de 300 KB comprimido. Modelos `game` para lo cercano y `far` a más de 25 u; los jefes tardan hasta 1,3 s en esculpirse, así que se generan en un *worker* o durante la carga del nivel, nunca en mitad de la partida.
+
+## 8. Sonido
+
+Todo sintetizado. **Cuac** (diente de sierra con dos formantes que caen, tono al azar ±15 %, máx. 6 voces), **plop** de la Mugre (sube de tono con el combo, en pentatónica), **puerta** (arpegio hacia arriba o hacia abajo), **bomba** (golpe grave, ruido filtrado y efervescencia), **fusión**, **perla** y **avalancha**. Música generativa por mundo (marimba y ukelele, bajo y percusión) con capas que entran según la intensidad. Volúmenes de música y efectos por separado; se calla al ocultar la pestaña. Vibración donde exista.
+
+## 9. Interfaz
+
+Botones gordos «hinchables» con borde inferior y rebote al pulsar; mínimo 48 px; respeta los márgenes seguros. Detrás del menú nada tu bandada en 3D, en vivo.
+
+Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récords, Ajustes) · Mapa (los 24 niveles a lo largo de un canal que serpentea) · Preparación (tácticas y récord) · **HUD** (contador grande sobre la bandada, avance, puntos y combo, formación, avalancha, pausa) · Pausa · Resultado (estrellas, puntos que cuentan, perlas, «Siguiente») · Armario con el pato girando · Récords · Ajustes · Acerca de.
+
+- Vertical: HUD arriba y abajo. Apaisado y PC: a los lados, nunca tapando el canal.
+- El tutorial son tres carteles dentro del nivel 1 y uno por cada elemento nuevo. Nada de ventanas.
+- Accesibilidad: foco visible y menús por teclado, `prefers-reduced-motion` (sin temblor, destellos ni cámara lenta), textos con contraste AA, `aria-live` para resultados.
+- Idiomas: español e inglés, según el navegador; se puede cambiar. Ningún texto fuera de `src/i18n/`.
+
+## 10. Fases
+
+| Fase | Contenido | Se acepta cuando |
+|---|---|---|
+| **1. Jugable** | simulación, render del juego, controles, HUD, niveles 1–5, robots | se juega de principio a fin en móvil, tableta y PC; pruebas y equilibrio en verde; se ve como el look-dev |
+| **2. Completo** | perfiles, guardado, todas las pantallas, aspectos, estelas, tácticas, sonido, i18n, PWA | sin conexión funciona entero; instalar y actualizar comprobados |
+| **3. Mundos** | mundos 2–4, jefes, 24 niveles, río, ola del día, medallas | el script de equilibrio pasa en los 24 |
+| **4. Pulido** | rendimiento, accesibilidad, README, licencia, CI y publicación en GitHub Pages | presupuesto de §7 cumplido; prueba de humo en navegador en CI |
+
+## 11. Fuera de alcance
+
+Multijugador, cuentas, clasificación en línea, servidor, telemetría de cualquier tipo y pagos. No es que falten: es que no van.
