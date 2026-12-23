@@ -163,7 +163,7 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
         // Capped so a slow crowd never fills whole cells and turns into blocky white patches.
         float cellFoam = smoothstep(l1 * .75 + .05, l1 * .75 + .3, min(wField.a, .64));
         wFoam = clamp(max(cellFoam, lip * smoothstep(.15, .5, lip + .4 - l2 * .5)), 0., 1.);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .99, 1.), wFoam * .92);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .9, .97), wFoam * .88);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .75, wFoam);')
       .replace('#include <normal_fragment_maps>', `
         vec2 n1 = wNoise(wuv * .16 - drift * .1) + wNoise(wuv * .31 + drift * .05 + .5) * .7;

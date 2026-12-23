@@ -1,5 +1,5 @@
 /** Ties it all together: screens, the fixed-step loop and what the view shows. */
-import { AutoQuality } from './game/quality';
+import { AutoQuality, deviceQuality, pixelRatio } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { t } from './i18n';
@@ -32,7 +32,7 @@ export class App {
   private endWait = 0;
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality?: Quality) {
-    this.quality = new AutoQuality(() => this.applyQuality(), quality);
+    this.quality = new AutoQuality(() => this.applyQuality(), quality ?? deviceQuality(), !!quality);
     this.view = new GameView(canvas, overlay, this.quality.level);
     this.view.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.controls = new Controls(canvas);
@@ -62,7 +62,7 @@ export class App {
 
   private resize(): void {
     const w = innerWidth, height = innerHeight;
-    this.view.resize(w, height, this.quality.dpr);
+    this.view.resize(w, height, pixelRatio(this.quality));
     // A swipe across most of the narrow side covers the whole channel.
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }

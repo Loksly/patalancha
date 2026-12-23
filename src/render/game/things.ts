@@ -84,7 +84,7 @@ export class Things {
       key = `${tone}:${text}`;
       paint = () => labelTexture(text, TONES[tone][2]);
     }
-    return { x: gate.x, z: -gate.item.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' ? 1.3 : 1 };
+    return { x: gate.x, z: -gate.item.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' ? 1.65 : 1 };
   }
 
   draw(game: Game, s: number, time: number, dt: number, labels: Labels, camera: PerspectiveCamera): void {

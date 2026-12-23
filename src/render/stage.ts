@@ -78,7 +78,7 @@ export class Stage {
     this.composer?.dispose(); this.composer = undefined;
     if (this.quality !== 'high') return;
     this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 2 }));
-    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.25, h * dpr * 0.25), 0.22, 0.5, 1.15)); this.composer.addPass(new OutputPass());
+    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.25, h * dpr * 0.25), 0.18, 0.45, 1.4)); this.composer.addPass(new OutputPass());
   }
   /** Frames the lane whatever the screen shape: portrait looks down on it, landscape sits lower and wider. */
   frame(z: number, sway: number, trauma: number, time: number, zoom = 1): void {

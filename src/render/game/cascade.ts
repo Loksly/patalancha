@@ -7,6 +7,14 @@ import { bathtub, TUB, waterfallMesh } from '../props';
 import type { Labels } from './labels';
 
 export const CASCADE_SECONDS = 5;
+/** Water height (share of the tub) at one, two and three stars. Arriving at all is already a good bath. */
+const MARKS = [0.45, 0.72, 0.95] as const;
+export function tubFill(ducks: number, [two, three]: readonly [number, number]): number {
+  if (ducks <= 0) return 0;
+  if (ducks < two) return MARKS[0] + (MARKS[1] - MARKS[0]) * (ducks / two);
+  if (ducks < three) return MARKS[1] + (MARKS[2] - MARKS[1]) * ((ducks - two) / Math.max(1, three - two));
+  return MARKS[2] + (1 - MARKS[2]) * Math.min(1, (ducks - three) / three);
+}
 const FLOOR = -9.3, FALL = 0.95, POUR = 2.2, MAX_DUCKS = 220;
 
 interface Jumper { x0: number; z0: number; x1: number; z1: number; delay: number; phase: number; landed: boolean }
@@ -20,7 +28,6 @@ export class Cascade {
   private endZ = 0;
   private fill = 0;
   private level = 0;
-  private full = 1;
   time = -1;
   private readonly from = new Vector3();
   private readonly fromLook = new Vector3();
@@ -51,9 +58,8 @@ export class Cascade {
     this.time = 0;
     this.from.copy(camera.position);
     this.fromLook.copy(look);
-    const b = game.bodies, n = Math.min(MAX_DUCKS, game.flock.n), three = game.level.stars[1];
-    this.full = Math.max(1, three * 1.18);
-    this.fill = Math.min(1, game.flock.n / this.full);
+    const b = game.bodies, n = Math.min(MAX_DUCKS, game.flock.n);
+    this.fill = tubFill(game.flock.n, game.level.stars);
     this.level = 0;
     this.jumpers = Array.from({ length: n }, (_, i) => {
       const k = i % Math.max(1, b.count);
@@ -124,13 +130,12 @@ export class Cascade {
 
   labels(game: Game, labels: Labels, camera: PerspectiveCamera): void {
     if (!this.active) return;
-    const [two, three] = game.level.stars;
-    [1, two, three].forEach((ducks, i) => {
-      const y = FLOOR + 0.35 + (TUB.height - 0.9) * Math.min(1, ducks / this.full);
-      const reached = this.level * this.full >= ducks - 0.5;
-      labels.tag(`mark${i}`, '★'.repeat(i + 1), reached ? 'mark reached' : 'mark', TUB.width / 2 + 0.3, y, this.tub.position.z - TUB.depth / 2 - 0.3, camera);
+    const height = (share: number) => FLOOR + 0.35 + (TUB.height - 0.9) * share;
+    MARKS.forEach((share, i) => {
+      labels.tag(`mark${i}`, '★'.repeat(i + 1), this.level >= share - 0.01 ? 'mark reached' : 'mark', TUB.width / 2 + 0.3, height(share), this.tub.position.z - TUB.depth / 2 - 0.3, camera);
     });
-    labels.tag('tubCount', String(Math.min(game.flock.n, Math.round(this.level * this.full))), 'count tub', 0, FLOOR + TUB.height + 1.6, this.tub.position.z, camera);
+    const shown = this.fill ? Math.round(game.flock.n * Math.min(1, this.level / this.fill)) : 0;
+    labels.tag('tubCount', String(shown), 'count tub', 0, FLOOR + TUB.height + 1.6, this.tub.position.z, camera);
   }
 }
 const WHITE = new Color(1, 1, 1);
