@@ -1,5 +1,5 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
-import { Color, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Color, Vector3, BufferGeometry, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
@@ -13,6 +13,7 @@ import { BATHROOM, Stage, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Debris } from './debris';
+import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
 import { bombPalette, Things } from './things';
@@ -42,6 +43,9 @@ export class GameView {
   private readonly things: Things;
   private readonly cascade: Cascade;
   private readonly debris = new Debris();
+  private readonly forge = new Forge();
+  /** The very first load is the menu at start-up, which must not wait for anything. */
+  private warmUp = false;
   private readonly flashes = new Map<number, number>();
   private readonly bruteShown = new Map<number, number>();
   private time = 0;
@@ -68,23 +72,36 @@ export class GameView {
     this.labels = new Labels(overlay);
     this.fx = new Fx(this.stage.field, quality === 'low' ? 0.5 : 1);
     const herd = (g: BufferGeometry, cap: number, shadows = true) => new Herd(g, this.rubber, cap, shadows);
+    // What the menu does not show is sculpted afterwards.
+    const later = (make: () => BufferGeometry, cap: number, shadows = true) => this.forge.later(herd(new BufferGeometry(), cap, shadows), make);
     this.ducks = herd(duckGeometry('classic'), 460);
     this.mates = herd(duckGeometry(mate), 140);
     this.crowns = new Herd(crownGeometry(), toyMaterial({ metalness: 0.55, roughness: 0.2, rim: 0.35, bleed: 0.08 }), 110, false);
-    this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => herd(roleGeometry(r), 3));
-    this.near = KINDS.map((k, i) => herd(grimeGeometry(k, 'game'), i ? 320 : 900));
-    this.far = KINDS.map((k, i) => herd(grimeGeometry(k, 'far'), i ? 420 : 1500, false));
-    this.brutes = herd(grimeGeometry('gunk', 'hero'), 6);
+    this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(() => roleGeometry(r), 3));
+    this.near = KINDS.map((k, i) => later(() => grimeGeometry(k, 'game'), i ? 320 : 900));
+    this.far = KINDS.map((k, i) => later(() => grimeGeometry(k, 'far'), i ? 420 : 1500, false));
+    this.brutes = later(() => grimeGeometry('gunk', 'hero'), 6);
     this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
     this.wave.visible = false;
-    this.scenery = new Scenery(this.rubber);
+    this.scenery = new Scenery(this.rubber, this.forge);
     this.things = new Things(this.rubber);
-    this.cascade = new Cascade(this.rubber);
+    this.cascade = new Cascade(this.rubber, this.forge);
     this.stage.scene.add(
       this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave,
       ...[this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops].map((h) => h.mesh),
     );
   }
+
+  /** False until the shaders of the menu are built; drawing earlier would stall on them. */
+  ready = false;
+  /** Compile what the menu shows, then sculpt the rest in idle time and get it all to the GPU. */
+  prepare(): void {
+    void this.stage.compile().then(() => {
+      this.ready = true;
+      this.forge.work(() => void this.stage.compile().then(() => this.stage.warm()));
+    });
+  }
+  get gpuMs(): number { return this.stage.timer.ms; }
 
   resize(w: number, h: number, dpr: number): void {
     this.width = w;
@@ -94,6 +111,7 @@ export class GameView {
   setQuality(q: Quality): void { this.stage.setQuality(q); }
 
   load(game: Game): void {
+    if (this.warmUp) this.forge.finish();
     this.labels.clear();
     this.debris.list.length = 0;
     this.flashes.clear();
@@ -107,6 +125,9 @@ export class GameView {
     this.blast.age = 9;
     this.fx.trauma = 0;
     this.stage.field.clear(this.stage.gl);
+    // Gate textures and buffers reach the GPU now, not on the first frame of play.
+    if (this.warmUp) this.stage.warm();
+    this.warmUp = true;
   }
 
   get cascadeDone(): boolean { return this.cascade.done; }

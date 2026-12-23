@@ -1,5 +1,6 @@
 /** Giant bathroom things in the sea, recycled along the channel for ever from a hash of their slot. */
-import { Group, type MeshStandardMaterial } from 'three';
+import { BufferGeometry, Group, type MeshStandardMaterial } from 'three';
+import type { Forge } from '../forge';
 import { decorGeometry } from '../decor';
 import { Herd, toyMaterial } from '../materials';
 
@@ -9,11 +10,12 @@ export class Scenery {
   readonly group = new Group();
   private readonly foam: Herd;
   private readonly props: Herd[];
-  constructor(rubber: MeshStandardMaterial) {
+  constructor(rubber: MeshStandardMaterial, forge: Forge) {
+    const later = (make: () => BufferGeometry, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), make);
     // The mounds are matte and dimmed: ducks and Grime must own the contrast.
-    this.foam = new Herd(decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.12, bleed: 0 }), 70, false);
+    this.foam = later(() => decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.12, bleed: 0 }), 70);
     this.props = ([['soap', 0xff9ccf], ['sponge', 0xffd23c], ['bottle', 0xff7a3d], ['ring', 0xff4f6e], ['bottle', 0x7b6cff], ['soap', 0x9be36a]] as const)
-      .map(([kind, color]) => new Herd(decorGeometry(kind, color), rubber, 8, false));
+      .map(([kind, color]) => later(() => decorGeometry(kind, color), rubber, 8));
     this.group.add(this.foam.mesh, ...this.props.map((p) => p.mesh));
   }
 
@@ -37,6 +39,6 @@ export class Scenery {
       this.props[type]!.put(x, -9 + Math.sin(time + k) * 0.25, -s, (hash(k, 5) - 0.5) * 1.6, Math.sin(time * 0.7 + k) * 0.03, Math.sin(time * 0.9 + k * 2) * 0.05, 1);
     }
     this.foam.commit();
-    for (const p of this.props) { p.commit(); p.mesh.visible = p.mesh.count > 0; }
+    for (const p of this.props) { p.commit(); p.mesh.visible = p.mesh.count > 0 && !!p.mesh.geometry.getAttribute('position'); }
   }
 }

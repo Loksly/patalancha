@@ -57,7 +57,8 @@ export function report(level: Level, play = playLevel): { line: string; failures
   const expert = play(level, 'expert'), idle = play(level, 'idle');
   const clumsy = [1, 2, 3, 4, 5].map((seed) => play(level, 'clumsy', seed));
   const wins = clumsy.filter((r) => r.won).length;
-  const stars = [Math.round(expert.ducks * 0.45), Math.round(expert.ducks * 0.8)];
+  // The third star of the later levels is meant to be worked for.
+  const stars = [Math.round(expert.ducks * 0.45), Math.round(expert.ducks * (level.id >= 4 ? 0.92 : 0.8))];
   const failures: string[] = [], who = `level ${level.id}`;
   if (!expert.won) failures.push(`${who}: the expert loses (at ${(expert.reached * 100).toFixed(0)} %)`);
   if (level.id >= 3 && idle.won) failures.push(`${who}: standing still wins`);

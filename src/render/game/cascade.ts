@@ -1,4 +1,5 @@
 /** The reward: the flock pours off the end of the channel into a glass bathtub, and the water rises to the stars. */
+import type { Forge } from '../forge';
 import { Color, Group, Mesh, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
 import type { Game } from '../../sim/state';
 import type { Fx } from '../fx';
@@ -21,7 +22,7 @@ interface Jumper { x0: number; z0: number; x1: number; z1: number; delay: number
 
 export class Cascade {
   readonly group = new Group();
-  private readonly water: Mesh;
+  private water = new Mesh();
   private readonly tub = new Group();
   private readonly fall: Mesh;
   private jumpers: Jumper[] = [];
@@ -32,10 +33,13 @@ export class Cascade {
   private readonly from = new Vector3();
   private readonly fromLook = new Vector3();
 
-  constructor(rubber: MeshStandardMaterial) {
-    const t = bathtub(rubber);
-    this.water = t.water;
-    this.tub.add(t.group);
+  constructor(rubber: MeshStandardMaterial, forge: Forge) {
+    // The tub is only seen at the end of a level.
+    forge.job(() => {
+      const t = bathtub(rubber);
+      this.water = t.water;
+      this.tub.add(t.group);
+    });
     this.fall = waterfallMesh(9.4, -FLOOR - 1.5, 4.5);
     this.group.add(this.tub, this.fall);
     this.group.visible = false;

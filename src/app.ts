@@ -1,5 +1,5 @@
 /** Ties it all together: screens, the fixed-step loop and what the view shows. */
-import { AutoQuality, deviceQuality, pixelRatio } from './game/quality';
+import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { t } from './i18n';
@@ -17,7 +17,7 @@ export class App {
   private mode: Mode = 'menu';
   private game: Game;
   private bot?: Bot;
-  private readonly view: GameView;
+  private view!: GameView;
   private readonly controls: Controls;
   private readonly hud: Hud;
   private readonly screens: Screens;
@@ -31,10 +31,11 @@ export class App {
   private last = 0;
   private endWait = 0;
 
+  /** Resolves once the 3D view exists. The menu is on screen before that. */
+  readonly booted: Promise<void>;
+
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality?: Quality) {
-    this.quality = new AutoQuality(() => this.applyQuality(), quality ?? deviceQuality(), !!quality);
-    this.view = new GameView(canvas, overlay, this.quality.level);
-    this.view.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.quality = new AutoQuality(() => this.applyQuality(), quality ?? deviceQuality(), !!quality, devicePixelRatio || 1);
     this.controls = new Controls(canvas);
     this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
     this.screens = new Screens({
@@ -51,8 +52,17 @@ export class App {
     addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause(); });
     this.game = createGame(LEVELS[0]!);
-    this.resize();
-    this.menu();
+    this.setMode('menu');
+    this.screens.start(this.unlocked, this.difficulty, (id) => this.stars.get(id) ?? 0);
+    // Building the view blocks for a while: let the menu reach the screen first.
+    this.booted = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      this.view = new GameView(canvas, overlay, this.quality.level);
+      this.view.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.resize();
+      this.menu();
+      this.view.prepare();
+      done();
+    }, 0))));
   }
 
   private applyQuality(): void {
@@ -61,14 +71,17 @@ export class App {
   }
 
   private resize(): void {
+    if (!this.view) return;
     const w = innerWidth, height = innerHeight;
-    this.view.resize(w, height, pixelRatio(this.quality));
+    this.view.resize(w, height, this.quality.ratio);
     // A swipe across most of the narrow side covers the whole channel.
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
 
   private load(level: number | Level): void {
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level, { difficulty: this.difficulty });
+    // A level load is where settings can change unnoticed.
+    this.quality.calm();
     this.view.load(this.game);
     this.controls.reset();
     this.hud.reset();
@@ -92,6 +105,7 @@ export class App {
   }
 
   play(id: number): void {
+    if (!this.view) return;
     (document.activeElement as HTMLElement | null)?.blur();
     this.load(id);
     this.setMode('play');
@@ -161,11 +175,20 @@ export class App {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
       this.controls.poll(this.mode === 'play' ? this.game : null, dt);
-      this.frame(dt);
-      if (this.mode === 'play') this.quality.sample(dt);
+      // Nothing is drawn or simulated behind the menu until its shaders are built.
+      if (this.view.ready || this.mode !== 'menu') this.frame(dt);
+      if (this.mode === 'play') this.quality.sample(dt, this.quiet(), this.view.gpuMs);
+      else if (this.mode === 'result') this.quality.calm();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** Nothing is close: a hitch from changing settings would cost the player nothing. */
+  private quiet(): boolean {
+    const { enemies, flock } = this.game;
+    for (let i = 0; i < enemies.alive.length; i++) if (enemies.alive[i] && enemies.s[i]! < flock.s + 25) return false;
+    return true;
   }
 
   /** Development only: play `level` with a bot up to second `seconds`, deterministically. */

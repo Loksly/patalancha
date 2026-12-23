@@ -76,6 +76,9 @@ export interface SculptOptions {
 }
 
 /** Meshes an SDF with surface nets, then snaps every vertex to the true surface for clean curves. */
+/** The twelve edges of a cell, x first, then y, then z. */
+const EDGES = [0, 1, 4, 5, 2, 3, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 2, 6, 1, 5, 3, 7];
+
 export function sculpt(sdf: Sdf, o: SculptOptions): BufferGeometry {
   const [x0, y0, z0, x1, y1, z1] = o.bounds;
   const c = o.cell;
@@ -96,18 +99,25 @@ export function sculpt(sdf: Sdf, o: SculptOptions): BufferGeometry {
     const l = Math.hypot(g[0]!, g[1]!, g[2]!) || 1;
     g[0]! /= l; g[1]! /= l; g[2]! /= l;
   };
+  // Most cells have no surface, so their corners (bit 0 = x, 1 = y, 2 = z) are tested first and
+  // nothing is allocated in this loop.
+  const corner = new Int32Array(8), value = new Float32Array(8);
+  for (let q = 0; q < 8; q++) corner[q] = (q & 1) + nx * (((q >> 1) & 1) + ny * ((q >> 2) & 1));
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const base = at(i, j, k);
+    let below = 0;
+    for (let q = 0; q < 8; q++) if ((value[q] = field[base + corner[q]!]!) < 0) below++;
+    if (below === 0 || below === 8) continue;
     let sx = 0, sy = 0, sz = 0, n = 0;
-    for (let axis = 0; axis < 3; axis++) for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) {
-      const a = [i, j, k], b = [i, j, k];
-      const p = (axis + 1) % 3, q = (axis + 2) % 3;
-      a[p]! += u; b[p]! += u; a[q]! += v; b[q]! += v; b[axis]! += 1;
-      const da = field[at(a[0]!, a[1]!, a[2]!)]!, db = field[at(b[0]!, b[1]!, b[2]!)]!;
+    for (let e = 0; e < 24; e += 2) {
+      const a = EDGES[e]!, b = EDGES[e + 1]!, da = value[a]!, db = value[b]!;
       if (da < 0 === db < 0) continue;
       const t = da / (da - db);
-      sx += a[0]! + (b[0]! - a[0]!) * t; sy += a[1]! + (b[1]! - a[1]!) * t; sz += a[2]! + (b[2]! - a[2]!) * t; n++;
+      sx += i + (a & 1) + ((b & 1) - (a & 1)) * t;
+      sy += j + ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t;
+      sz += k + (a >> 2) + ((b >> 2) - (a >> 2)) * t;
+      n++;
     }
-    if (!n) continue;
     let x = x0 + (sx / n) * c, y = y0 + (sy / n) * c, z = z0 + (sz / n) * c;
     for (let s = 0; s < 3; s++) {
       const d = Math.max(-c, Math.min(c, sdf(x, y, z)));

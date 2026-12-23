@@ -1,11 +1,12 @@
 import {
-  NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, Group, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ExtrudeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GpuTimer } from './timer';
 import { bakeCells, waterMaterial, WaterField, type WaterLook } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -34,9 +35,11 @@ export class Stage {
   readonly gl: WebGLRenderer; readonly scene = new Scene(); readonly camera = new PerspectiveCamera(46, 1, 0.5, 220); readonly field = new WaterField();
   /** World z where the channel stops. */
   readonly end = { value: -1e7 };
-  readonly sun: DirectionalLight; private composer?: EffectComposer; private readonly follow = new Group(); private readonly water; private readonly look = new Vector3();
+  readonly sun: DirectionalLight; readonly timer: GpuTimer; private composer?: EffectComposer; private readonly follow = new Group(); private readonly water; private readonly look = new Vector3();
   constructor(canvas: HTMLCanvasElement, world: WorldLook, private quality: Quality = 'high') {
     this.gl = new WebGLRenderer({ canvas, antialias: quality !== 'high', powerPreference: 'high-performance' });
+    this.timer = new GpuTimer(this.gl.getContext() as WebGL2RenderingContext);
+    this.gl.debug.checkShaderErrors = !!import.meta.env?.DEV;
     this.gl.toneMapping = NeutralToneMapping; this.gl.toneMappingExposure = 1.0; this.gl.outputColorSpace = SRGBColorSpace;
     this.gl.shadowMap.enabled = quality !== 'low'; this.gl.shadowMap.type = PCFShadowMap;
     this.scene.fog = new Fog(world.fog, 52, 125); this.scene.background = new Color(world.fog);
@@ -91,5 +94,26 @@ export class Stage {
     this.camera.lookAt(this.look); this.camera.rotateZ(n(5) * k * 0.035);
     this.follow.position.z = z; this.sun.position.set(-11, 26, z + 6); this.sun.target.position.set(0, 0, z - 12);
   }
-  render(z: number, dt: number): void { this.field.update(this.gl, z, dt); this.water.sync?.(); if (this.composer) this.composer.render(dt); else this.gl.render(this.scene, this.camera); }
+  render(z: number, dt: number): void { this.timer.begin(); this.field.update(this.gl, z, dt); this.water.sync?.(); this.draw(dt); this.timer.end(); }
+  private draw(dt: number): void { if (this.composer) this.composer.render(dt); else this.gl.render(this.scene, this.camera); }
+  /** Compile the scene's shaders without blocking, where the driver can do it in parallel. */
+  compile(): Promise<unknown> {
+    // The shader variant depends on what is drawn into.
+    this.gl.setRenderTarget(this.composer?.readBuffer ?? null);
+    const done = this.gl.compileAsync(this.scene, this.camera);
+    this.gl.setRenderTarget(null);
+    return done;
+  }
+  /** One throwaway frame with everything in it, so shaders, textures and buffers are ready before they are needed. */
+  warm(): void {
+    const undo: (() => void)[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
+      if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+      // Untouched instances have no size, so one of each draws nothing but still uploads.
+      if (o instanceof InstancedMesh && o.count === 0) { o.count = 1; undo.push(() => { o.count = 0; }); }
+    });
+    this.draw(0);
+    for (const u of undo) u();
+  }
 }

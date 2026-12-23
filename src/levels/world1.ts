@@ -67,7 +67,7 @@ export const WORLD1: Level[] = [
   },
   {
     // The big one.
-    id: 4, world: 1, start: 24, length: 365, seed: 44, stars: [105, 186],
+    id: 4, world: 1, start: 24, length: 365, seed: 44, stars: [105, 214],
     tips: [{ s: 64, key: 'tip.brute' }, { s: 180, key: 'tip.upgrade' }],
     items: [
       ...gatePair(26, add(20), add(12)),
@@ -89,7 +89,7 @@ export const WORLD1: Level[] = [
   },
   {
     // Formations: whirlpools reward a narrow file.
-    id: 5, world: 1, start: 30, length: 376, seed: 55, stars: [94, 167],
+    id: 5, world: 1, start: 30, length: 376, seed: 55, stars: [94, 192],
     tips: [{ s: 6, key: 'tip.formation' }, { s: 52, key: 'tip.drain' }, { s: 134, key: 'tip.line' }],
     items: [
       ...gatePair(26, add(30), add(15)),

@@ -13,24 +13,36 @@ import { clock } from './materials';
 /** R: distance to cell borders, G: distance to cell centre, B and A: soft noise. Tiles seamlessly. */
 export function bakeCells(size = 256, cells = 9): DataTexture {
   const hash = (x: number, y: number, s: number) => { const v = Math.sin(((x + cells) % cells) * 127.1 + ((y + cells) % cells) * 311.7 + s) * 43758.5453; return v - Math.floor(v); };
-  const noise = (u: number, v: number, f: number, s: number) => {
-    const h = (x: number, y: number) => { const q = Math.sin((x % f) * 157.3 + (y % f) * 113.9 + s) * 43758.5; return q - Math.floor(q); };
-    const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
-    return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q;
+  // Tiling value noise over a lattice hashed once.
+  const noise = (f: number, s: number) => {
+    const lattice = new Float64Array(f * f);
+    for (let j = 0; j < f; j++) for (let i = 0; i < f; i++) { const q = Math.sin(i * 157.3 + j * 113.9 + s) * 43758.5; lattice[j * f + i] = q - Math.floor(q); }
+    return (u: number, v: number): number => {
+      const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
+      const i1 = (i + 1) % f, row = (j % f) * f, next = ((j + 1) % f) * f;
+      return (lattice[row + i]! * (1 - p) + lattice[row + i1]! * p) * (1 - q) + (lattice[next + i]! * (1 - p) + lattice[next + i1]! * p) * q;
+    };
   };
+  const n5 = noise(5, 1), n11 = noise(11, 2), n4 = noise(4, 5), n13 = noise(13, 7);
+  // One point per cell, hashed once: the per pixel search below is what takes the time.
+  const side = cells + 2, px = new Float64Array(side * side), py = new Float64Array(side * side);
+  for (let j = -1; j <= cells; j++) for (let i = -1; i <= cells; i++) {
+    px[(j + 1) * side + i + 1] = i + 0.1 + 0.8 * hash(i, j, 0);
+    py[(j + 1) * side + i + 1] = j + 0.1 + 0.8 * hash(i, j, 9.2);
+  }
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x / size) * cells, v = (y / size) * cells, iu = Math.floor(u), iv = Math.floor(v);
     let d1 = 9, d2 = 9;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const d = Math.hypot(iu + i + 0.1 + 0.8 * hash(iu + i, iv + j, 0) - u, iv + j + 0.1 + 0.8 * hash(iu + i, iv + j, 9.2) - v);
+      const at = (iv + j + 1) * side + iu + i + 1, dx = px[at]! - u, dy = py[at]! - v, d = Math.sqrt(dx * dx + dy * dy);
       if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
     }
     const k = (y * size + x) * 4;
     data[k] = Math.min(255, (d2 - d1) * 255);
     data[k + 1] = Math.min(255, d1 * 220);
-    data[k + 2] = 255 * (noise(x / size, y / size, 5, 1) * 0.6 + noise(x / size, y / size, 11, 2) * 0.4);
-    data[k + 3] = 255 * (noise(x / size, y / size, 4, 5) * 0.6 + noise(x / size, y / size, 13, 7) * 0.4);
+    data[k + 2] = 255 * (n5(x / size, y / size) * 0.6 + n11(x / size, y / size) * 0.4);
+    data[k + 3] = 255 * (n4(x / size, y / size) * 0.6 + n13(x / size, y / size) * 0.4);
   }
   const t = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;

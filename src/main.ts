@@ -17,6 +17,7 @@ await Promise.all(['40px "Lilita One"', '800 20px "Baloo 2"'].map((f) => documen
 const app = new App(document.querySelector('canvas')!, document.querySelector('#overlay')!, (q.get('q') as Quality | null) ?? undefined);
 
 if (import.meta.env.DEV) {
+  await app.booted;
   // ?level=3&bot=expert&t=12[&after=2][&freeze][&difficulty=splash] jumps straight to a moment of play.
   const name = q.get('level');
   const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
@@ -24,4 +25,4 @@ if (import.meta.env.DEV) {
   if (level) app.fastForward(level, (q.get('bot') as BotKind | null) ?? 'expert', Number(q.get('t') ?? 0), Number(q.get('after') ?? 0), (q.get('difficulty') as Difficulty | null) ?? 'normal');
   if (!q.has('freeze')) app.run();
   Object.assign(window, { __ready: true, __info: () => app.info(), __app: app });
-} else app.run();
+} else void app.booted.then(() => app.run());

@@ -50,6 +50,8 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 
 .tip { position: absolute; left: 50%; bottom: calc(clamp(86px, 23vmin, 120px) + 26px + var(--safe-b)); transform: translate(-50%, 12px) scale(.9); width: max-content; max-width: min(86vw, 460px); text-align: center; font: 800 clamp(17px, 4.6vmin, 24px)/1.2 'Baloo 2', system-ui, sans-serif; background: rgba(255, 255, 255, .94); border-radius: 20px; padding: 9px 20px; box-shadow: 0 5px 0 rgba(20, 70, 150, .35); opacity: 0; transition: opacity .25s, transform .25s; }
 .tip.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+/* Short portrait screens, a phone with the browser bar showing: a compact strip that stays below the flock. */
+@media (max-aspect-ratio: 5/4) and (max-height: 700px) { .tip { bottom: calc(clamp(86px, 23vmin, 120px) + 10px + var(--safe-b)); width: 94vw; max-width: 460px; font-size: 13px; padding: 4px 10px; border-radius: 12px; } }
 
 .forms { position: absolute; left: calc(10px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); display: flex; gap: 8px; }
 .form { width: clamp(52px, 15vmin, 74px); height: clamp(56px, 16vmin, 80px); padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 18px; }
@@ -72,8 +74,8 @@ h1 { font: 400 clamp(52px, 15vmin, 96px)/1 'Lilita One', system-ui, sans-serif; 
 .start p { font-weight: 800; font-size: clamp(16px, 4.4vmin, 22px); color: var(--white); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; margin-top: -8px; }
 h2 { font: 400 clamp(36px, 10vmin, 56px)/1 'Lilita One', system-ui, sans-serif; color: var(--blue); -webkit-text-stroke: 7px var(--white); paint-order: stroke fill; }
 .btn.big { min-width: min(260px, 70vw); font-size: clamp(19px, 5vmin, 26px); padding: 10px 24px; }
-.levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.level { width: 62px; height: 66px; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.levels { display: flex; justify-content: center; gap: clamp(6px, 2vw, 10px); width: 100%; }
+.level { width: 62px; min-width: 0; height: 66px; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .level b { font: 400 26px/1 'Lilita One', system-ui, sans-serif; }
 .level small { color: #e58a00; font-size: 13px; }
 .level.on, .mode.on { background: linear-gradient(#5cc0ff, #1577ee); color: var(--white); }
