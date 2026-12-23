@@ -339,7 +339,7 @@ export class GameView {
         const scale = shown + (target - shown) * 0.2;
         this.bruteShown.set(i, scale);
         const stomp = Math.abs(Math.sin(time * (moving ? 4 : 2)));
-        this.brutes.put(x, stomp * 0.25, z, yaw, -e.flash[i]! * 0.08, Math.sin(time * 4) * 0.07, scale, scale * (0.92 + stomp * 0.13), e.flash[i]! * 0.14);
+        this.brutes.put(x, stomp * 0.25, z, yaw, -e.flash[i]! * 0.08, Math.sin(time * 4) * 0.07, scale, scale * (0.92 + stomp * 0.13), e.flash[i]! * 0.045);
         if (moving && this.frameCount % 4 === 0) this.stage.field.foam(x, z, scale * 0.9, 0.12);
         continue;
       }

@@ -89,6 +89,7 @@ export interface GateDraw {
   grow: number;
   /** Labels are shared by `key`; `paint` makes the texture the first time. */
   key: string; paint: () => CanvasTexture;
+  labelScale?: number;
 }
 
 interface ToneSet { poles: InstancedMesh; bar: InstancedMesh; sheet: InstancedMesh; size: InstancedBufferAttribute; n: number }
@@ -143,7 +144,7 @@ export class GateSet {
       this.labels.set(o.key, (l = { mesh, n: 0, used: 0 }));
     }
     if (l.n >= LABELS) return;
-    const scale = Math.min(1.12, o.width / 2.8);
+    const scale = Math.min(1.12, o.width / 2.8) * (o.labelScale ?? 1);
     this.set(l.mesh, l.n++, o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h);
     l.used = this.frame;
   }

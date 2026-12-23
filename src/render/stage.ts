@@ -36,7 +36,7 @@ export class Stage {
   readonly end = { value: -1e7 };
   readonly sun: DirectionalLight; private composer?: EffectComposer; private readonly follow = new Group(); private readonly water; private readonly look = new Vector3();
   constructor(canvas: HTMLCanvasElement, world: WorldLook, private quality: Quality = 'high') {
-    this.gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: quality !== 'high', powerPreference: 'high-performance' });
     this.gl.toneMapping = NeutralToneMapping; this.gl.toneMappingExposure = 1.0; this.gl.outputColorSpace = SRGBColorSpace;
     this.gl.shadowMap.enabled = quality !== 'low'; this.gl.shadowMap.type = PCFShadowMap;
     this.scene.fog = new Fog(world.fog, 52, 125); this.scene.background = new Color(world.fog);
@@ -77,8 +77,8 @@ export class Stage {
     this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.dispose(); this.composer = undefined;
     if (this.quality !== 'high') return;
-    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 4 }));
-    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.5, h * dpr * 0.5), 0.22, 0.5, 1.15)); this.composer.addPass(new OutputPass());
+    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 2 }));
+    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.25, h * dpr * 0.25), 0.22, 0.5, 1.15)); this.composer.addPass(new OutputPass());
   }
   /** Frames the lane whatever the screen shape: portrait looks down on it, landscape sits lower and wider. */
   frame(z: number, sway: number, trauma: number, time: number, zoom = 1): void {
