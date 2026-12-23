@@ -33,10 +33,10 @@ export class Hud {
     this.root = h('div', { class: 'hud', hidden: '' },
       h('div', { class: 'top' },
         h('div', { class: 'score' }, this.score, this.combo),
-        h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
         h('div', { class: 'purse' }, h('i', { class: 'pearl-icon' }), this.pearls),
         pause),
       this.tip,
+      h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
       h('div', { class: 'forms' }, ...this.forms),
       this.wave);
   }

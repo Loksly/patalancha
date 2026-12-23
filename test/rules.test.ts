@@ -4,7 +4,7 @@ import {
 } from '../src/sim';
 import { countTier, addDucks, damageBody, merge, roleCount, split } from '../src/sim/flock';
 import { Cause } from '../src/sim/events';
-import { K_BRUTE, K_GUNK, K_MOLD } from '../src/sim/pools';
+import { K_BRUTE, K_FLUFF, K_GUNK, K_MOLD } from '../src/sim/pools';
 import { explode } from '../src/sim/combat';
 
 const level = (items: Item[] = [], start = 10, length = 400): Level => ({ id: 99, world: 1, start, length, seed: 5, stars: [1, 2], items });
@@ -90,14 +90,25 @@ describe('the Grime', () => {
     g.enemies.awake[i] = 1;
     return i;
   };
-  it('trades one life for one life on contact', () => {
+  it('needs three gunk to knock one duck over', () => {
     const g = createGame(level([], 20));
     g.flock.range = 0.001;
-    for (let k = 0; k < 6; k++) spawnAt(g, K_GUNK, (k - 3) * 0.3, 4, 1);
+    for (let k = 0; k < 60; k++) spawnAt(g, K_GUNK, ((k % 6) - 3) * 0.3, 4 + Math.floor(k / 6) * 0.5, 1);
+    run(g, 2.5);
+    expect(g.enemies.count).toBe(0);
+    // 60 touches are worth 20 ducks, minus the thirds still soaked into the survivors.
+    let soaked = 0;
+    for (let i = 0; i < g.bodies.count; i++) soaked += g.bodies.grime[i]!;
+    expect(g.flock.lost * 3 + soaked).toBeLessThanOrEqual(60);
+    expect(g.flock.lost).toBeGreaterThan(8);
+  });
+  it('trades one life for one life with the rest', () => {
+    const g = createGame(level([], 20));
+    g.flock.range = 0.001;
+    for (let k = 0; k < 6; k++) spawnAt(g, K_FLUFF, (k - 3) * 0.3, 4, 1);
     run(g, 1.5);
     expect(g.enemies.count).toBe(0);
     expect(g.flock.n).toBe(14);
-    expect(g.flock.lost).toBe(6);
   });
   it('mold releases three gunk', () => {
     const g = createGame(level([], 5));

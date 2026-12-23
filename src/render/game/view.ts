@@ -116,7 +116,7 @@ export class GameView {
 
   /** To be called after every sim step, while its events are still there. */
   consume(game: Game): void {
-    this.splats = 0;
+    this.splats = Math.max(0, this.splats - 1.4);
     for (let i = 0; i < game.events.length; i++) this.react(game, game.events.list[i]!);
   }
 
@@ -131,16 +131,16 @@ export class GameView {
           this.hitStop = 0.07;
         } else if (cause === Cause.Blast && this.blast.age < 0.3) {
           this.debris.throw(kind, x, z, this.blast.x, this.blast.z, 5 + this.blast.radius * 1.4, GRIME_SCALE[kind]!);
-          if (this.splats++ < 8) fx.splat(x, 0.5, z, color);
+          if (this.splats++ < 14) fx.splat(x, 0.5, z, color);
         } else if (cause === Cause.Avalanche) {
           this.debris.throw(kind, x, z, x + (Math.random() - 0.5) * 2, z + 3, 7, GRIME_SCALE[kind]!);
-          if (this.splats++ < 8) fx.splat(x, 0.5, z, color);
-        } else if (this.splats++ < 7) fx.splat(x, 0.55, z, color, cause === Cause.Contact ? 1.15 : 0.95);
+          if (this.splats++ < 14) fx.splat(x, 0.5, z, color);
+        } else if (this.splats++ < 10) fx.splat(x, 0.55, z, color, cause === Cause.Contact ? 1.15 : 0.95);
         break;
       }
       case Ev.Hit:
         if (e.b === Cause.Shot && e.id < 0) this.things.onHit(-e.id - 1);
-        else if (e.b === Cause.Shot) { if (this.splats++ < 4) fx.sparkle(x, 1, z, WHITE); }
+        else if (e.b === Cause.Shot) { if (this.splats++ < 6) fx.sparkle(x, 1, z, WHITE); }
         else this.flashes.set(e.id, 1);
         break;
       case Ev.Blast: {
@@ -156,17 +156,17 @@ export class GameView {
         const gate = game.gates[e.id]!, w = gate.item.w, good = !!e.b;
         for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * w, 0.3 + Math.random() * 1.8, z + Math.random() * 0.3, 0.2 + Math.random() * 0.45, Math.random() * 0.1);
         for (let k = 0; k < 4; k++) fx.sparkle(x + (k / 3 - 0.5) * w * 0.9, 1.3, z, good ? BLUE : GOLD);
-        if (e.a && gate.item.op.k !== 'role') this.labels.pop(e.a > 0 ? `+${e.a}` : `−${-e.a}`, e.a > 0 ? 'gain' : 'loss', game.flock.x + game.flock.halfW + 0.9, 2, -game.flock.s, 1);
+        if (e.a && gate.item.op.k !== 'role') this.labels.change(e.a > 0 ? `+${e.a}` : `−${-e.a}`, e.a > 0 ? 'gain' : 'loss');
         if (good) this.hop = 0.55;
         break;
       }
       case Ev.DuckLost:
         this.lost++;
         if (this.debris.list.length < 200) this.debris.throw(4, x, z, game.flock.x, -game.flock.s + 2, 4, DUCK_SCALE[e.a]!);
-        if (this.quackWait <= 0) { this.quackWait = 0.7; this.labels.pop(t('quack'), 'quack', x, 1.6, z, 0.7); }
+        if (this.quackWait <= 0) { this.quackWait = 0.7; this.labels.pop(t('quack'), 'quack', x + (x < game.flock.x ? -1.3 : 1.3), 0.6, z, 0.7); }
         break;
       case Ev.DuckGain:
-        this.labels.pop(`+${e.a}`, 'gain', x, 2.4, z, 1);
+        this.labels.change(`+${e.a}`, 'gain');
         for (let k = 0; k < 10; k++) fx.bubble(x + (Math.random() - 0.5) * 2, 0.5, z + (Math.random() - 0.5) * 2, 0.35);
         break;
       case Ev.Merge:
@@ -193,7 +193,7 @@ export class GameView {
       }
       case Ev.Shield:
         fx.sparkle(x, 1.4, z, BLUE);
-        if (this.clonkWait <= 0) { this.clonkWait = 0.8; this.labels.pop(t('shield'), 'quack', x, 2, z, 0.6); }
+        if (this.clonkWait <= 0) { this.clonkWait = 0.8; this.labels.pop(t('shield'), 'quack', x + 1.3, 0.8, z, 0.6); }
         break;
       case Ev.Pearl:
         fx.sparkle(x, 0.8, z, PINK);
@@ -205,7 +205,7 @@ export class GameView {
         break;
       case Ev.Combo:
         this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, 4, z - 5, 1.2);
-        this.labels.pop(`+${e.b}`, 'gain', x, 2.6, z - 4, 1.2);
+        this.labels.pop(`+${e.b}`, 'gain', x, 2.6, z - 9, 1.2);
         break;
       case Ev.Bite:
         fx.splat(x, 0.6, z, DUCK_YELLOW, 0.8);
@@ -237,7 +237,7 @@ export class GameView {
     this.blast.age += dt;
     this.hop = Math.max(0, this.hop - dt);
     if (this.lost && (this.lostWait -= dt) <= 0) {
-      this.labels.pop(`−${this.lost}`, 'loss', fx - f.halfW - 0.4, 1.8, -s, 0.7);
+      this.labels.change(`−${this.lost}`, 'loss');
       this.lost = 0;
       this.lostWait = 0.35;
     }
@@ -284,7 +284,7 @@ export class GameView {
   private tags(game: Game, fx: number, s: number): void {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
-    if (f.n > 0) this.labels.tag('count', String(f.n), this.lost ? 'count hurt' : 'count', fx, 2.4, -s - f.halfD - 0.7, camera, 1 + this.hop * 0.5);
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx, 1.6, -s - f.halfD - 0.9, camera);
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;

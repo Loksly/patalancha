@@ -140,7 +140,7 @@ export class Fx {
   splat(x: number, y: number, z: number, color: Color, size = 1): void {
     this.puffs.add([x, y, z], [0, 1.4, 0], color, 0.32, 0.5 * size, 3, 0);
     for (let i = 0; i < 6 * this.density; i++) { const t = rnd(0, 6.28); this.bit(0, [x, y, z], [Math.cos(t) * rnd(1.5, 4.5), rnd(2, 6.5), Math.sin(t) * rnd(1.5, 4.5)], color, rnd(0.35, 0.6), rnd(0.14, 0.32) * size, 0.8, 16); }
-    if (Math.random() < 0.5) this.bubble(x, y + 0.3, z, rnd(0.2, 0.5) * size);
+    if (Math.random() < 0.12) this.bubble(x, y + 0.3, z, rnd(0.18, 0.4) * size);
     this.field.foam(x, z, 0.6 * size, 0.6);
   }
   sparkle(x: number, y: number, z: number, c: Color): void { for (let i = 0; i < 5; i++) { const t = rnd(0, 6.28); this.bit(1, [x, y, z], [Math.cos(t) * 5, rnd(1, 6), Math.sin(t) * 5], c, 0.28, 0.2, 2, 5); } }
