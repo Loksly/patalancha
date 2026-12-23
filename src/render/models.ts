@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
+import { SKINS, type SkinId } from '../store/catalog';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted } from './sculpt';
 
 export type Lod = 'hero' | 'game' | 'far';
@@ -11,11 +12,8 @@ export const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s
 const ball = (r: number, color: number, m: Matrix4, seg: number) =>
   tinted(new SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.7))), color, m);
 
-export const SKINS = [
-  'classic', 'pirate', 'ninja', 'astronaut', 'viking', 'wizard',
-  'chef', 'punk', 'flamenco', 'robot', 'unicorn', 'disco',
-] as const;
-export type SkinId = (typeof SKINS)[number];
+export type { SkinId };
+export { SKINS };
 
 interface SkinPalette { body: number; belly?: number; beak: number }
 export const SKIN_PALETTE: Record<SkinId, SkinPalette> = {
