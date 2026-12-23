@@ -1,0 +1,24 @@
+/** What happened during a step, for render, audio and haptics. Records are preallocated and reused. */
+export const enum Ev {
+  Kill, Gate, Blast, Merge, Split, DuckLost, DuckGain, Hit, Pearl, Avalanche, Combo,
+  DoorOpen, Break, Upgrade, Role, Shield, ChargeFlip, Bite, Win, Lose, Wake,
+}
+/** Why something died, carried in `b` of Kill and DuckLost. */
+export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate }
+
+export interface GameEvent { type: Ev; x: number; s: number; a: number; b: number; id: number }
+
+export class EventQueue {
+  readonly list: GameEvent[];
+  length = 0;
+  constructor(capacity = 2048) {
+    this.list = Array.from({ length: capacity }, () => ({ type: Ev.Kill, x: 0, s: 0, a: 0, b: 0, id: 0 }));
+  }
+  clear(): void { this.length = 0; }
+  push(type: Ev, x: number, s: number, a = 0, b = 0, id = 0): void {
+    const e = this.list[this.length];
+    if (!e) return;
+    e.type = type; e.x = x; e.s = s; e.a = a; e.b = b; e.id = id;
+    this.length++;
+  }
+}

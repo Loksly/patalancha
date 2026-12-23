@@ -9,7 +9,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "balance": "node scripts/balance.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.3.1",

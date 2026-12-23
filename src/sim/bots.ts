@@ -1,0 +1,135 @@
+/** Automatic players for balancing and demos. They only see what a player sees. */
+import { SPEED } from './constants';
+import { enemyRadius } from './combat';
+import { K_BRUTE, KIND_HP } from './pools';
+import { Rng } from './rng';
+import { avalancheNeed, type Game } from './state';
+import { LINE, FILE, WEDGE, type Formation, type Input } from './types';
+import { gateResult } from './world';
+
+export type BotKind = 'expert' | 'clumsy' | 'idle';
+export type Bot = (g: Game) => Input;
+
+export function createBot(kind: BotKind, seed = 1): Bot {
+  const rng = new Rng(seed);
+  const input: Input = { x: 0, formation: -1, avalanche: false };
+  if (kind === 'idle') return () => input;
+  if (kind === 'clumsy') {
+    return (g) => {
+      input.formation = -1;
+      input.avalanche = false;
+      // A new whim every second and a half or so, blind to what lies ahead.
+      if (g.ticks % 90 === 0) input.x = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.6, 3.2);
+      if (g.ticks % 240 === 0 && rng.next() < 0.4) input.formation = rng.int(3) as Formation;
+      if (rng.next() < 0.004) input.avalanche = true;
+      return input;
+    };
+  }
+  return (g) => {
+    input.formation = -1;
+    input.avalanche = false;
+    if (g.ticks % 6 !== 0) return input;
+    let best = g.flock.x, bestScore = -Infinity;
+    for (let x = -3.4; x <= 3.41; x += 0.4) {
+      const score = rate(g, x) - Math.abs(x - g.flock.x) * 0.6 - Math.abs(x - input.x) * 0.4;
+      if (score > bestScore) { bestScore = score; best = x; }
+    }
+    input.x = best;
+    input.formation = pickFormation(g);
+    input.avalanche = wantsAvalanche(g);
+    return input;
+  };
+}
+
+/** How good it is to swim towards `x`, in ducks, looking 25 u ahead. */
+function rate(g: Game, x: number): number {
+  const f = g.flock, e = g.enemies, n = Math.max(1, f.n);
+  let score = 0;
+  const seenPairs: number[] = [];
+  // Only the next few gates matter; a nearer choice is a more certain one.
+  for (const gate of g.gates) {
+    const ahead = gate.item.s - f.s;
+    if (gate.used || ahead < 0 || ahead > 25) continue;
+    const eta = ahead / SPEED, m = gate.item.move;
+    const gx = m ? gate.item.x + Math.sin(((g.time + eta) * Math.PI * 2) / m.period) * m.amp : gate.x;
+    const inside = Math.abs(x - gx) <= gate.item.w / 2 - 0.3;
+    if (!inside) continue;
+    const c = gate.item.charge;
+    const value = c ? Math.min(c.max, gate.value + (ahead > 4 ? (Math.min(n, 60) * 1.2 * Math.min(2, (ahead - 2) / SPEED)) / c.per : 0)) : gate.value;
+    const op = gate.item.op;
+    let gain = op.k === 'upgrade' || op.k === 'role' ? Math.max(8, n * 0.25) : gateResult(op, value, n) - n;
+    // Feeding a charge gate pays off even while it is still red.
+    if (c && ahead > 8) gain = Math.max(gain, Math.min(value, c.max) * 0.5);
+    const weight = 1 - ahead / 60;
+    score += gain * weight * (gate.item.pair !== undefined && seenPairs.includes(gate.item.pair) ? 0.3 : 1);
+    if (gate.item.pair !== undefined) seenPairs.push(gate.item.pair);
+  }
+  const half = Math.min(f.halfW, 2.2);
+  for (const b of g.blocks) {
+    const ahead = b.s - f.s;
+    if (!b.alive || ahead < 0 || ahead > 18) continue;
+    const off = Math.abs(b.x - x);
+    if (b.type === 'bomb') {
+      // Shoot it from afar, never touch it.
+      if (off < half + 0.9 && ahead < 6) score -= n * 0.3 + 6;
+      else if (off < 0.9 + half * 0.5 && ahead > 7) score += 6;
+    } else if (b.type === 'box' && off < 1.2 && ahead > 3) score += 8;
+    else if (b.type === 'soap' && off < 1.2 + half * 0.5 && ahead < 8) score -= 3;
+  }
+  for (const h of g.hazards) {
+    const ahead = h.s - f.s;
+    if (ahead < -2 || ahead > 14) continue;
+    const reach = (h.type === 'drain' ? 2.2 : h.r + 0.3) + Math.min(f.halfW, 1.6);
+    const off = Math.abs(h.x - x);
+    if (off < reach) score -= (1 - off / reach) * (n * 0.5 + 10) * (1 - Math.max(0, ahead) / 20);
+  }
+  let threat = 0, prey = 0;
+  for (let i = 0; i < e.high; i++) {
+    if (!e.alive[i] || e.door[i]! >= 0) continue;
+    const ahead = e.s[i]! - f.s;
+    if (ahead < -1 || ahead > 24) continue;
+    const off = Math.abs(e.x[i]! - x);
+    if (e.kind[i] === K_BRUTE) {
+      const r = enemyRadius(g, i);
+      const killable = e.hp[i]! < n * 2.2;
+      // Stay lined up to shoot a brute that can be beaten, dodge one that cannot.
+      if (off < r + half * 0.5) score += killable ? 30 : -(n + 40) * (1 - Math.max(0, ahead - 4) / 30);
+      continue;
+    }
+    if (off < half + 0.3 && ahead < 7) threat += KIND_HP[e.kind[i]!]!;
+    else if (off < 1.6 && ahead >= 7) prey++;
+  }
+  // Shooting a horde from range is good; meeting it head on costs ducks.
+  score += Math.min(prey, 40) * 0.12 - threat * (n > 30 ? 0.15 : 0.6);
+  for (const p of g.pearls) {
+    const ahead = p.s - f.s;
+    if (!p.taken && ahead > 0 && ahead < 12 && Math.abs(p.x - x) < half) score += 0.25;
+  }
+  return score;
+}
+
+function pickFormation(g: Game): Formation {
+  const f = g.flock;
+  for (const h of g.hazards) if (h.s - f.s > -2 && h.s - f.s < 10) return FILE;
+  let near = 0, spread = 0;
+  const e = g.enemies;
+  for (let i = 0; i < e.high; i++) {
+    const ahead = e.s[i]! - f.s;
+    if (!e.alive[i] || e.door[i]! >= 0 || e.kind[i] === K_BRUTE || ahead < 0 || ahead > 16) continue;
+    near++;
+    if (Math.abs(e.x[i]! - f.x) > 2) spread++;
+  }
+  return near > 25 && spread > near * 0.3 && f.n > 15 ? LINE : WEDGE;
+}
+
+function wantsAvalanche(g: Game): boolean {
+  if (g.charge < avalancheNeed(g)) return false;
+  const e = g.enemies;
+  let weight = 0;
+  for (let i = 0; i < e.high; i++) {
+    const ahead = e.s[i]! - g.flock.s;
+    if (!e.alive[i] || e.door[i]! >= 0 || ahead < 0 || ahead > 20) continue;
+    weight += e.kind[i] === K_BRUTE ? (ahead < 12 ? 40 : 0) : Math.min(30, e.hp[i]!);
+  }
+  return weight > Math.min(45, 10 + g.flock.n * 0.5);
+}

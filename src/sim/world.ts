@@ -1,0 +1,263 @@
+/** The things in the channel: spawning, gates, solid blocks, hazards, pearls and specialists. */
+import { BODY_RADIUS, DT, EDGE, HOMING_AT, SPAWN_AHEAD, WAKE_AT } from './constants';
+import { detonate, enemyRadius, explode } from './combat';
+import { Cause, Ev } from './events';
+import { addDucks, addRole, damageBody, removeDucks, roleCount } from './flock';
+import { K_BRUTE, K_FLUFF, KIND_HP, KIND_SPEED, KINDS } from './pools';
+import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
+import type { HordeItem, Op, UpgradeId } from './types';
+
+export function spawn(g: Game): void {
+  const e = g.enemies, scale = DIFFICULTY[g.difficulty].grime * g.mods.grimeHp;
+  while (g.cursor < g.pending.length && g.pending[g.cursor]!.s - g.flock.s < SPAWN_AHEAD) {
+    const item = g.pending[g.cursor++]!;
+    if (item.t === 'brute') {
+      const i = e.spawn(K_BRUTE, item.x, item.s, Math.round(item.hp * scale), 0, -1);
+      if (i >= 0) g.brutes.push(i);
+    } else if (item.t === 'horde') spawnHorde(g, item, scale);
+  }
+}
+
+function spawnHorde(g: Game, item: HordeItem, scale: number): void {
+  const horde: Horde = { item, spawned: true, open: !item.door };
+  const door = item.door ? g.hordes.length : -1;
+  g.hordes.push(horde);
+  const n = Math.round(item.n * scale);
+  const cols = Math.max(1, Math.round(item.w / 0.62));
+  const weights = Object.entries(item.mix ?? {}) as [(typeof KINDS)[number], number][];
+  for (let i = 0; i < n; i++) {
+    let kind = KINDS.indexOf(item.kind), r = g.rng.next();
+    for (const [name, w] of weights) {
+      if (r < w) { kind = KINDS.indexOf(name); break; }
+      r -= w;
+    }
+    const x = item.x - item.w / 2 + ((i % cols) + 0.5) * (item.w / cols) + g.rng.range(-0.16, 0.16);
+    const s = item.s + Math.floor(i / cols) * 0.68 + g.rng.range(-0.18, 0.18);
+    g.enemies.spawn(kind, Math.max(-EDGE, Math.min(EDGE, x)), s, KIND_HP[kind]!, g.rng.next() * Math.PI * 2, door);
+  }
+}
+
+export function openDoors(g: Game): void {
+  const e = g.enemies;
+  for (let h = 0; h < g.hordes.length; h++) {
+    const horde = g.hordes[h]!, door = horde.item.door;
+    if (!door || horde.open || g.flock.s < door.openAt) continue;
+    horde.open = true;
+    for (let i = 0; i < e.high; i++) if (e.door[i] === h) e.door[i] = -1;
+    g.events.push(Ev.DoorOpen, horde.item.x, horde.item.s - 0.8, horde.item.w, 0, h);
+  }
+}
+
+export function moveEnemies(g: Game): void {
+  const e = g.enemies, f = g.flock;
+  const whistles = roleCount(g, 3), slow = [1, 0.75, 0.6, 0.5][whistles]!;
+  for (let i = 0; i < e.high; i++) {
+    if (!e.alive[i]) continue;
+    e.px[i] = e.x[i]!; e.ps[i] = e.s[i]!;
+    if (e.flash[i]! > 0) e.flash[i] = Math.max(0, e.flash[i]! - DT * 7);
+    const ahead = e.s[i]! - f.s;
+    if (ahead < -14) {
+      e.remove(i);
+      const k = g.brutes.indexOf(i);
+      if (k >= 0) g.brutes.splice(k, 1);
+      continue;
+    }
+    if (e.door[i]! >= 0) continue;
+    if (!e.awake[i]) {
+      if (ahead >= WAKE_AT) continue;
+      e.awake[i] = 1;
+      if (e.kind[i] === K_BRUTE) g.events.push(Ev.Wake, e.x[i]!, e.s[i]!, e.hp[i]!);
+    }
+    const kind = e.kind[i]!, brute = kind === K_BRUTE;
+    let speed = brute ? 1.2 + 1.2 * (1 - e.hp[i]! / e.max[i]!) : KIND_SPEED[kind]!;
+    if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < 8) speed *= slow;
+    let dx = 0;
+    if (ahead < HOMING_AT && ahead > -1) {
+      // Each one aims at its own spot in the flock, so a horde spreads instead of forming a queue.
+      const aim = f.x + (brute ? 0 : Math.sin(e.phase[i]! * 3.7) * f.halfW * 0.8);
+      dx = Math.max(-1, Math.min(1, aim - e.x[i]!)) * (brute ? 1.1 : speed * 0.75);
+    }
+    if (kind === K_FLUFF) dx += Math.cos(g.time * 5.5 + e.phase[i]!) * 3.2;
+    let ds = -speed;
+    // A brute holds its ground against the flock instead of swimming through it.
+    if (brute && ahead > 0 && ahead < enemyRadius(g, i) + f.halfD * 0.8 && Math.abs(e.x[i]! - f.x) < enemyRadius(g, i) + f.halfW * 0.6) ds = 0;
+    e.x[i] = Math.max(-EDGE, Math.min(EDGE, e.x[i]! + (dx + e.kx[i]!) * DT));
+    e.s[i] = e.s[i]! + (ds + e.ks[i]!) * DT;
+    e.kx[i]! *= 0.9; e.ks[i]! *= 0.9;
+  }
+}
+
+export function moveGates(g: Game): void {
+  for (const gate of g.gates) {
+    const m = gate.item.move;
+    if (m && !gate.used) gate.x = gate.item.x + Math.sin((g.time * Math.PI * 2) / m.period) * m.amp;
+  }
+}
+
+/** What a gate would do to a flock of `n` ducks. Shared with the bots. */
+export function gateResult(op: Op, value: number, n: number, addBonusPer = 0, mulPenaltyPer = 0): number {
+  switch (op.k) {
+    case 'add': return Math.max(0, n + value + (value > 0 && addBonusPer ? Math.floor(n / addBonusPer) : 0));
+    case 'mul': return Math.min(9999, n * value - (mulPenaltyPer ? Math.floor(n / mulPenaltyPer) : 0));
+    case 'div': return Math.ceil(n / value);
+    default: return n;
+  }
+}
+
+function upgrade(g: Game, up: UpgradeId): void {
+  const f = g.flock;
+  if (up === 'rate') f.rate *= 1.2;
+  else if (up === 'range') f.range *= 1.2;
+  else if (up === 'damage') f.damage++;
+  else f.pierce++;
+  g.events.push(Ev.Upgrade, f.x, f.s, 0, ['rate', 'range', 'damage', 'pierce'].indexOf(up));
+}
+
+function applyGate(g: Game, gate: Gate, index: number): void {
+  const op = gate.item.op, f = g.flock, before = f.n;
+  if (op.k === 'upgrade') upgrade(g, op.up);
+  else if (op.k === 'role') {
+    addRole(g, op.role, 1);
+    g.events.push(Ev.Role, f.x, f.s, 0, ['fireman', 'umbrella', 'whistle'].indexOf(op.role));
+  } else {
+    const after = gateResult(op, gate.value, f.n, g.mods.addBonusPer, g.mods.mulPenaltyPer);
+    if (after > f.n) addDucks(g, after - f.n);
+    else removeDucks(g, f.n - after);
+  }
+  const delta = f.n - before;
+  const good = op.k === 'upgrade' || op.k === 'role' || delta >= 0;
+  if (good) g.score += 50;
+  g.events.push(Ev.Gate, gate.x, gate.item.s, delta, good ? 1 : 0, index);
+}
+
+export function crossGates(g: Game): void {
+  const f = g.flock;
+  for (let i = 0; i < g.gates.length; i++) {
+    const gate = g.gates[i]!;
+    if (gate.passed || f.s < gate.item.s) continue;
+    gate.passed = true;
+    if (gate.used || Math.abs(f.x - gate.x) > gate.item.w / 2) continue;
+    gate.used = true;
+    const pair = gate.item.pair;
+    if (pair !== undefined) for (const other of g.gates) if (other.item.pair === pair) other.used = true;
+    applyGate(g, gate, i);
+  }
+}
+
+export function updateBlocks(g: Game): void {
+  const b = g.bodies, f = g.flock;
+  for (let index = 0; index < g.blocks.length; index++) {
+    const block = g.blocks[index]!;
+    if (!block.alive) continue;
+    if (block.fuse > 0) {
+      block.fuse -= DT;
+      if (block.fuse <= 0) { block.hp = 0; detonate(g, block); }
+      continue;
+    }
+    const ahead = block.s - f.s;
+    if (ahead < -f.halfD - 3 || ahead > f.halfD + 4) continue;
+    const hw = block.type === 'soap' ? 1.15 : 0.85;
+    if (block.type === 'bomb') {
+      for (let i = 0; i < b.count; i++) {
+        if (Math.hypot(b.x[i]! - block.x, b.s[i]! - block.s) > 0.85 + BODY_RADIUS[b.tier[i]!]!) continue;
+        detonate(g, block);
+        break;
+      }
+      continue;
+    }
+    // Solid: the flock parts around it.
+    if (ahead > 0 && ahead < f.halfD + 3 && Math.abs(f.x - block.x) < hw + 0.3) {
+      const side = f.x >= block.x ? 1 : -1;
+      f.x += (Math.abs(block.x + side * (hw + 0.3)) < EDGE ? side : -side) * 4 * DT;
+    }
+    for (let i = 0; i < b.count; i++) {
+      const r = BODY_RADIUS[b.tier[i]!]!, dx = b.x[i]! - block.x;
+      if (Math.abs(b.s[i]! - block.s) > 0.6 + r || Math.abs(dx) > hw + r) continue;
+      let side = dx >= 0 ? 1 : -1;
+      if (Math.abs(block.x + side * (hw + r)) > EDGE) side = -side;
+      const x = block.x + side * (hw + r);
+      b.ox[i] = b.ox[i]! + x - b.x[i]!;
+      b.x[i] = x;
+    }
+  }
+}
+
+export function updateHazards(g: Game): void {
+  const b = g.bodies, f = g.flock;
+  for (let i = 0; i < b.count; i++) if (b.guard[i]! > 0) b.guard[i]! -= DT;
+  for (const h of g.hazards) {
+    const ahead = h.s - f.s;
+    if (h.wait > 0) h.wait -= DT;
+    if (Math.abs(ahead) > f.halfD + 5) continue;
+    if (h.type === 'drain') {
+      const d = Math.hypot(f.x - h.x, ahead);
+      if (d < h.r) f.x += Math.sign(h.x - f.x) * Math.min(Math.abs(h.x - f.x), (1 - d / h.r) * 4 * g.mods.hazard * DT);
+    }
+    for (let i = b.count - 1; i >= 0; i--) {
+      if (i >= b.count) continue;
+      const dx = h.x - b.x[i]!, ds = h.s - b.s[i]!, d = Math.hypot(dx, ds), r = BODY_RADIUS[b.tier[i]!]!;
+      if (h.type === 'drain') {
+        if (d >= h.r) continue;
+        const pull = (1 - d / h.r) * 6 * g.mods.hazard * DT;
+        b.ox[i]! += (dx / (d + 0.1)) * pull;
+        b.os[i]! += (ds / (d + 0.1)) * pull;
+        // The core swallows one duck at a time, so brushing past costs a few and lingering costs many.
+        if (d >= 0.7 + r * 0.3 || h.wait > 0) continue;
+        h.wait = 0.11 / g.mods.hazard;
+        damageBody(g, i, b.tier[i] ? 5 : 1, Cause.Drain);
+      } else {
+        if (d >= h.r + r * 0.6 || b.guard[i]! > 0) continue;
+        b.guard[i] = 0.1 / g.mods.hazard;
+        damageBody(g, i, 1, Cause.Brush);
+      }
+    }
+  }
+}
+
+export function collectPearls(g: Game): void {
+  const f = g.flock, extra = g.mods.pearlRadius;
+  const rx = f.halfW + 0.35 + extra, rs = f.halfD + 0.35 + extra;
+  for (const p of g.pearls) {
+    if (p.taken) continue;
+    const dx = (p.x - f.x) / rx, ds = (p.s - f.s) / rs;
+    if (dx * dx + ds * ds > 1) continue;
+    p.taken = true;
+    g.pearlCount++;
+    g.events.push(Ev.Pearl, p.x, p.s, 1);
+  }
+}
+
+export function openBox(g: Game, index: number): void {
+  const block = g.blocks[index]!, prize = block.item.prize;
+  if (!prize) return;
+  if (prize.t === 'ducks') {
+    const got = addDucks(g, prize.n);
+    g.events.push(Ev.DuckGain, block.x, block.s, got);
+  } else if (prize.t === 'pearls') {
+    g.pearlCount += prize.n;
+    g.events.push(Ev.Pearl, block.x, block.s, prize.n);
+  } else upgrade(g, prize.up);
+}
+
+export function specialists(g: Game): void {
+  const f = g.flock, e = g.enemies;
+  if (f.shields.length) {
+    if (f.shieldWait > 0) f.shieldWait -= DT;
+    else for (let k = 0; k < f.shields.length; k++) f.shields[k] = 15;
+  }
+  for (let k = 0; k < f.firemen.length; k++) {
+    if ((f.firemen[k]! -= DT) > 0) continue;
+    // Aim at the densest clump in range, sampling to stay cheap.
+    let best = -1, bestScore = 0, seen = 0;
+    for (let i = 0; i < e.high; i++) {
+      const ahead = e.s[i]! - f.s;
+      if (!e.alive[i] || e.door[i]! >= 0 || ahead < 2 || ahead > 18) continue;
+      if (e.kind[i] !== K_BRUTE && seen++ % 4) continue;
+      const n = g.grid.query(e.x[i]!, e.s[i]!, 1.5, 1.5, g.scratch) + (e.kind[i] === K_BRUTE ? 12 : 0);
+      if (n > bestScore) { bestScore = n; best = i; }
+    }
+    if (best < 0) { f.firemen[k] = 0.3; continue; }
+    f.firemen[k] = 3;
+    explode(g, e.x[best]!, e.s[best]!, 2, 8, 0);
+  }
+}

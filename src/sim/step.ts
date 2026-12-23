@@ -1,0 +1,85 @@
+/** One fixed step of the game. Pure: the same state and input always give the same result. */
+import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
+import { contact, moveBullets, moveWave, shoot, startAvalanche } from './combat';
+import { Cause, Ev } from './events';
+import { layout, merge, placeBodies, split } from './flock';
+import { DIFFICULTY, type Game } from './state';
+import type { Input } from './types';
+import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards } from './world';
+
+export function lateralLimit(g: Game): number {
+  return Math.max(1.6, Math.min(4, EDGE - g.flock.halfW * 0.8));
+}
+
+export function step(g: Game, input: Input): void {
+  g.events.clear();
+  if (g.phase !== 'play') return;
+  g.ticks++;
+  g.time = g.ticks * DT;
+  const f = g.flock, b = g.bodies;
+  f.px = f.x; f.ps = f.s;
+  for (let i = 0; i < b.count; i++) { b.px[i] = b.x[i]!; b.ps[i] = b.s[i]!; }
+
+  if (f.formationCd > 0) f.formationCd -= DT;
+  if (input.formation >= 0 && input.formation !== f.formation && f.formationCd <= 0) {
+    f.formation = input.formation as Game['flock']['formation'];
+    f.formationCd = FORMATION_COOLDOWN;
+  }
+  const limit = lateralLimit(g);
+  const speed = LATERAL * (f.formation === 2 ? 1.3 : 1) * g.mods.lateral * DT;
+  const want = Math.max(-limit, Math.min(limit, input.x));
+  f.x += Math.max(-speed, Math.min(speed, want - f.x));
+  if (!f.blocked) f.s += SPEED * DT;
+  if (f.invuln > 0) f.invuln -= DT;
+
+  spawn(g);
+  openDoors(g);
+  layout(g);
+  placeBodies(g);
+  updateBlocks(g);
+  moveGates(g);
+  moveEnemies(g);
+  g.grid.clear();
+  const e = g.enemies;
+  for (let i = 0; i < e.high; i++) if (e.alive[i] && e.kind[i] !== 4 && e.s[i]! - f.s < 50) g.grid.insert(i, e.x[i]!, e.s[i]!);
+  if (input.avalanche) startAvalanche(g);
+  moveWave(g);
+  shoot(g);
+  moveBullets(g);
+  contact(g);
+  updateHazards(g);
+  specialists(g);
+  // Boxes broken this step hand out their prize.
+  for (let k = 0, n = g.events.length; k < n; k++) {
+    const ev = g.events.list[k]!;
+    if (ev.type === Ev.Break && ev.a === 1) openBox(g, ev.id);
+  }
+  crossGates(g);
+  collectPearls(g);
+  split(g);
+  merge(g);
+  f.vx = (f.x - f.px) / DT;
+
+  if (g.comboTime > 0 && (g.comboTime -= DT) <= 0) g.combo = 1;
+  if (g.chainTime > 0 && (g.chainTime -= DT) <= 0) {
+    if (g.chain > 1) {
+      const bonus = Math.min(2000, 5 * g.chain * g.chain);
+      g.score += bonus;
+      g.events.push(Ev.Combo, f.x, f.s, g.chain, bonus);
+    }
+    g.chain = 0;
+  }
+
+  if (f.n <= 0) {
+    g.phase = 'lost';
+    g.events.push(Ev.Lose, f.x, f.s, 0, Cause.Contact);
+  } else if (f.s >= g.level.length) {
+    g.phase = 'won';
+    g.score += f.n * 25;
+    g.stars = 1 + (f.n >= g.level.stars[0] ? 1 : 0) + (f.n >= g.level.stars[1] ? 1 : 0);
+    g.events.push(Ev.Win, f.x, f.s, f.n, g.stars);
+  }
+}
+
+export const finalScore = (g: Game): number => Math.round(g.score * DIFFICULTY[g.difficulty].score);
+export const earnedPearls = (g: Game): number => g.pearlCount + 10 * g.stars + Math.floor(finalScore(g) / 1000);

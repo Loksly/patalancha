@@ -1,0 +1,113 @@
+/** World 1, the bathtub. One new idea per level. */
+import type { Level } from '../sim/types';
+import { L, R, add, bomb, box, brute, div, drain, gate, gatePair, gateRow, horde, mul, pearls, soap, up } from './helpers';
+
+export const WORLD1: Level[] = [
+  {
+    // The advert, for real: a row of +1 on the left, a horde behind a door on the right.
+    id: 1, world: 1, start: 5, length: 310, seed: 11, stars: [42, 75],
+    tips: [{ s: 0, key: 'tip.move' }, { s: 34, key: 'tip.blue' }, { s: 92, key: 'tip.shoot' }, { s: 250, key: 'tip.tub' }],
+    items: [
+      ...gateRow(22, 18, 3.4, L, add(1)),
+      horde(70, R, 4, 56, 'gunk', { door: { openAt: 44 } }),
+      pearls(92, R, 8),
+      ...gatePair(112, add(12), add(-5)),
+      horde(142, 0, 6, 40),
+      pearls(150, -2, 10, 'wave'),
+      ...gatePair(172, mul(2), add(10)),
+      ...gateRow(188, 7, 3.2, L, add(3)),
+      horde(208, R, 4.2, 90),
+      ...gatePair(232, add(-10), add(20)),
+      horde(272, 0, 7.6, 170, 'gunk', { door: { openAt: 240 } }),
+      pearls(292, 0, 8, 'arc'),
+    ],
+  },
+  {
+    // Bath bombs.
+    id: 2, world: 1, start: 8, length: 340, seed: 22, stars: [30, 54],
+    tips: [{ s: 8, key: 'tip.bomb' }, { s: 120, key: 'tip.chain' }, { s: 236, key: 'tip.avalanche' }],
+    items: [
+      ...gatePair(26, add(8), add(4)),
+      bomb(58, 0.4, 5),
+      horde(60, 0, 6, 40),
+      ...gatePair(96, add(-4), add(12)),
+      horde(136, -1.6, 5, 90),
+      bomb(150, -2.6, 8), bomb(154, -0.4, 8), bomb(159, -2, 8),
+      pearls(160, 2.4, 8),
+      ...gatePair(178, mul(2), add(20)),
+      horde(214, 1.4, 5.6, 130, 'gunk', { door: { openAt: 186 } }),
+      bomb(220, 2.6, 10), bomb(225, 0.4, 10),
+      ...gatePair(248, add(15), div(2)),
+      horde(286, 0, 7.6, 220),
+      bomb(292, -2.3, 12), bomb(295, 2.3, 12), bomb(301, 0, 12),
+      pearls(316, 0, 10, 'wave'),
+    ],
+  },
+  {
+    // Choosing between pairs: each side costs something.
+    id: 3, world: 1, start: 6, length: 355, seed: 33, stars: [47, 83],
+    tips: [{ s: 6, key: 'tip.pairs' }, { s: 150, key: 'tip.red' }],
+    items: [
+      ...gatePair(28, add(9), mul(2)),
+      horde(58, 0, 5.6, 45),
+      ...gatePair(84, mul(2), add(14)),
+      horde(116, 2, 4.4, 80),
+      horde(128, -2, 4.4, 60),
+      ...gatePair(158, add(-12), add(10)),
+      bomb(178, 0, 8),
+      horde(180, 0, 6.6, 120),
+      ...gatePair(214, div(2), add(-6)),
+      pearls(224, -2.2, 8),
+      ...gatePair(240, mul(3), add(30)),
+      horde(276, 0, 7.8, 220, 'gunk', { door: { openAt: 246 } }),
+      box(296, -2.5, 30, { t: 'ducks', n: 20 }),
+      box(296, 2.5, 30, { t: 'pearls', n: 25 }),
+      horde(318, 0, 8, 190),
+      bomb(322, -2, 12), bomb(326, 2, 12),
+    ],
+  },
+  {
+    // The big one.
+    id: 4, world: 1, start: 10, length: 355, seed: 44, stars: [32, 56],
+    tips: [{ s: 64, key: 'tip.brute' }, { s: 172, key: 'tip.upgrade' }],
+    items: [
+      ...gatePair(26, add(10), add(6)),
+      ...gatePair(54, mul(2), add(12)),
+      brute(108, 0, 90),
+      pearls(118, -2.4, 8),
+      ...gatePair(140, add(20), add(-8)),
+      horde(170, 0, 6.6, 100),
+      ...gatePair(192, up('rate'), add(8)),
+      horde(222, -2, 4.2, 90),
+      bomb(226, -2, 10),
+      ...gatePair(244, mul(2), add(25)),
+      brute(292, 0.5, 220),
+      horde(298, 0, 7.8, 110),
+      bomb(283, -2.6, 10),
+      pearls(322, 0, 10, 'arc'),
+    ],
+  },
+  {
+    // Formations: whirlpools reward a narrow file.
+    id: 5, world: 1, start: 12, length: 385, seed: 55, stars: [26, 46],
+    tips: [{ s: 6, key: 'tip.formation' }, { s: 52, key: 'tip.drain' }, { s: 140, key: 'tip.line' }],
+    items: [
+      ...gatePair(26, add(12), add(5)),
+      drain(72, -2.8),
+      pearls(64, 0, 12),
+      ...gatePair(98, mul(2), add(10)),
+      drain(128, 0),
+      pearls(122, -3, 8), pearls(122, 3, 8),
+      horde(162, 0, 8.4, 130, 'gunk'),
+      ...gatePair(190, add(-10), up('pierce')),
+      drain(214, -2.2), drain(232, 2.3),
+      soap(246, 0, 30),
+      gate(262, L, add(18), { pair: 901 }), gate(262, R, mul(2), { pair: 901 }),
+      brute(306, 0, 170),
+      box(312, -3, 25, { t: 'upgrade', up: 'rate' }),
+      horde(330, 0, 8.4, 230, 'gunk'),
+      bomb(338, -2.4, 12), bomb(342, 2.4, 12),
+      horde(356, 0, 7, 90),
+    ],
+  },
+];
