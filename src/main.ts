@@ -25,3 +25,5 @@ if (import.meta.env.DEV) {
   if (!q.has('freeze')) app.run();
   Object.assign(window, { __ready: true, __info: () => app.info(), __app: app });
 } else app.run();
+
+if (__FIELD__) (await import('./dev/field')).startField(app, document.querySelector('canvas')!);
