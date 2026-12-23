@@ -124,7 +124,7 @@ export class GameView {
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
     this.stage.scene.add(
-      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.mesh,
+      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -186,7 +186,7 @@ export class GameView {
     this.cascade.load(game);
     this.relay(game);
     this.lens.clear();
-    this.crown.mesh.visible = false;
+    this.crown.group.visible = false;
     this.camY = this.dive = this.slow = 0;
     this.seaY = -9;
     this.timeScale = 1;
@@ -465,7 +465,7 @@ export class GameView {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s - f.halfD - 0.9, camera);
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s - f.halfD - 0.9, camera, this.forks.boards());
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;

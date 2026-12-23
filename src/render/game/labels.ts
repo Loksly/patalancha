@@ -1,5 +1,6 @@
 /** Crisp text over the 3D scene: life totals that follow things, and numbers that jump and fade. */
 import { Vector3, type PerspectiveCamera } from 'three';
+import { BOARD } from './forks';
 
 interface Tag { el: HTMLDivElement; text: string; cls: string; seen: number }
 interface Floater { el: HTMLDivElement; x: number; y: number; z: number; age: number; life: number }
@@ -52,7 +53,7 @@ export class Labels {
   private rising: { el: HTMLDivElement; age: number; side: number }[] = [];
 
   /** The flock count: a solid pill with a duck on it, so it can never be read as a gate. */
-  count(n: number, hurt: boolean, pulse: number, x: number, y: number, z: number, camera: PerspectiveCamera): void {
+  count(n: number, hurt: boolean, pulse: number, x: number, y: number, z: number, camera: PerspectiveCamera, signs: readonly Vector3[] = []): void {
     if (!this.counter) {
       const el = this.make('pill', ''), value = document.createElement('b');
       el.innerHTML = DUCK_ICON;
@@ -67,8 +68,22 @@ export class Labels {
     c.x = Math.max(56, Math.min(this.w - 56, ((this.v.x + 1) / 2) * this.w));
     c.y = Math.max(110, Math.min(this.h - 60, ((1 - this.v.y) / 2) * this.h));
     c.on = true;
+    // Never in front of a picture board: it steps back while it passes one.
+    c.el.classList.toggle('aside', this.over(c.x, c.y, signs, camera));
     c.el.style.display = '';
     c.el.style.transform = `translate3d(${c.x}px, ${c.y}px, 0) translate(-50%, -50%) scale(${1 + pulse * 0.3})`;
+  }
+
+  private over(x: number, y: number, signs: readonly Vector3[], camera: PerspectiveCamera): boolean {
+    for (const sign of signs) {
+      this.v.set(sign.x + BOARD / 2, sign.y, sign.z).project(camera);
+      const edge = ((this.v.x + 1) / 2) * this.w;
+      this.v.copy(sign).project(camera);
+      if (this.v.z > 1) continue;
+      const cx = ((this.v.x + 1) / 2) * this.w, cy = ((1 - this.v.y) / 2) * this.h, r = Math.abs(edge - cx);
+      if (Math.abs(x - cx) < r + 56 && Math.abs(y - cy) < r + 22) return true;
+    }
+    return false;
   }
 
   /** "+12" or "−3" rising out of the counter, never over it. */

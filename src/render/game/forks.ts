@@ -1,13 +1,13 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry,
+  CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
   type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
 import { place } from '../models';
 import { fuse, tinted } from '../sculpt';
 
-const BOARD = 4.5;
+export const BOARD = 4.5;
 const TONE: Record<Sign['tone'], [string, string]> = { good: ['#1894ff', '#0b3f9e'], brave: ['#ff5a2c', '#8a1f06'], secret: ['#9b4dff', '#3d0f86'] };
 
 type Ctx = CanvasRenderingContext2D;
@@ -145,6 +145,15 @@ export class Forks {
       return { fork, boards, chosen: -1, since: 0 };
     });
   }
+
+  /** Where each board on screen is, for whoever must keep out of their way. Good until the next update. */
+  private readonly spots: Vector3[] = [];
+  boards(): readonly Vector3[] {
+    this.spots.length = 0;
+    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.5) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
+    return this.spots;
+  }
+  private readonly pool = Array.from({ length: 12 }, () => new Vector3());
 
   choose(index: number, path: number): void {
     const b = this.built[index];
