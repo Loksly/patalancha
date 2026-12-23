@@ -109,6 +109,33 @@ La bandada salta por una **cascada** a una bañera de cristal: cuantos más pato
 
 **Dificultad** (por perfil): **Chapoteo** (Mugre ×0,7 y siempre queda al menos un pato: imposible perder; para peques), **Normal** y **Tormenta** (×1,4).
 
+### 2.8 Saltos y caminos
+
+Un nivel no es una recta: a mitad de partida pasa algo grande. Dos piezas, que se combinan:
+
+**El salto.** El canal se corta y la bandada cae, vuela o se desliza de 1,5 a 3 s hasta el siguiente tramo. Es un respiro y un espectáculo: nadie muere en el aire, se sigue controlando a los lados y hay perlas flotando que recoger. Al aterrizar, una corona de agua levanta la espuma y revienta los Pringues que hubiera a menos de 4 u. La cámara acompaña: baja detrás de los patos, se abre y vuelve a su sitio sin cortes. Cada mundo tiene el suyo:
+
+| Mundo | Salto | Qué se ve |
+|---|---|---|
+| 1 Bañera | **La Gran Cascada** | el canal termina en un borde y los patos caen aleteando entre cortinas de agua |
+| 2 Cocina | **La Cucharapulta** | una cuchara gigante se carga bajo la bandada y la lanza por encima de una horda, que mira hacia arriba |
+| 3 Piscina | **El Tubo** | tobogán de tubo translúcido con anillos de neón; se sube por las paredes al girar |
+| 4 Alcantarilla | **Las Tuberías** | remolino que se traga a la bandada y la escupe por otra boca, a chorro |
+
+**La bifurcación.** Un islote parte el canal en dos (tres en el mundo 4). Carteles grandes, visibles 25 u antes, enseñan con dibujos lo que hay en cada lado, sin texto. Se entra por donde vaya el centro de la bandada; el islote empuja, nunca mata. Los caminos no son «bueno y malo», son distintos:
+
+- **tranquilo o valiente:** pocas puertas y pocos enemigos, o una horda enorme con un `×3` al final;
+- **de forma:** uno estrecho con cepillos (pide Fila) y otro ancho con mucha masa (pide Línea);
+- **de premio:** oficio o mejora a un lado, patos al otro;
+- **sorpresa** `?`: rara, siempre divertida y nunca un castigo.
+
+Lo normal es que la bifurcación acabe en un salto: **dos cascadas, y eliges por cuál tirarte.** El camino que no se toma se ve alejarse, con su contenido, para dar ganas de repetir.
+
+- El mapa marca con dos puntitos los caminos ya recorridos de cada nivel; la medalla «Exploradora» pide recorrerlos todos.
+- En la simulación, `{ t: 'fork'; s; length; paths: Item[][]; signs: Sign[] }` y `{ t: 'leap'; s; kind }`. Solo existen los objetos del camino elegido; el otro es decorado.
+- Equilibrio: el experto debe ganar por **cualquiera** de los caminos y acabar con una diferencia de patos menor del 35 % entre ellos; ninguno puede ser siempre el mejor.
+- Reparto: salto en todos los niveles sin jefe, desde el 1; bifurcaciones desde el 2. En el río sin fin, una bifurcación cada 60 s.
+
 ## 3. La Mugre
 
 ![](img/lookdev-grime.jpg)
@@ -250,7 +277,7 @@ Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récor
 |---|---|---|
 | **1. Jugable** | simulación, render del juego, controles, HUD, niveles 1–5, robots | se juega de principio a fin en móvil, tableta y PC; pruebas y equilibrio en verde; se ve como el look-dev |
 | **2. Completo** | perfiles, guardado, todas las pantallas, aspectos, estelas, tácticas, sonido, i18n, PWA | sin conexión funciona entero; instalar y actualizar comprobados |
-| **3. Mundos** | mundos 2–4, jefes, 24 niveles, río, ola del día, medallas | el script de equilibrio pasa en los 24 |
+| **3. Mundos** | saltos y bifurcaciones, mundos 2–4, jefes, 24 niveles, río, ola del día, medallas | el script de equilibrio pasa en los 24 |
 | **4. Pulido** | rendimiento, accesibilidad, README, licencia, CI y publicación en GitHub Pages | presupuesto de §7 cumplido; prueba de humo en navegador en CI |
 
 ## 11. Fuera de alcance
