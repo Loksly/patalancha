@@ -269,7 +269,7 @@ export class App {
       if (this.view.hitStop > 0) { this.hold = this.view.reducedMotion ? 0 : this.view.hitStop; this.view.hitStop = 0; }
       if (this.hold > 0) this.hold -= dt;
       else {
-        this.acc = Math.min(this.acc + dt, DT * 5);
+        this.acc = Math.min(this.acc + dt * this.view.timeScale, DT * 5);
         while (this.acc >= DT && this.game.phase === 'play') { this.tick(); this.acc -= DT; }
       }
       alpha = this.acc / DT;

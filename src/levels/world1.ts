@@ -72,7 +72,7 @@ export const WORLD1: Level[] = [
           horde(150, 0, 8.6, 340),
           bomb(158, -2.4, 10), bomb(161, 2.4, 10),
           gate(176, 0, mul(2), { w: 9 }),
-          waterfall(188, { dx: 5, dy: -10 }),
+          waterfall(188, { dx: 5, dy: -8 }),
         ]]),
       ...gatePair(214, div(2), add(30)),
       pearls(226, -2.2, 8),

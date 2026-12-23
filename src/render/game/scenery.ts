@@ -20,14 +20,15 @@ export class Scenery {
   }
 
   /** `near` is the flock distance; things past `until` (the finish) are left out. */
-  update(near: number, time: number, until: number): void {
+  update(near: number, time: number, until: number, seaY: number, centre: (s: number) => number): void {
+    this.group.position.y = seaY + 9;
     this.foam.begin();
     for (const p of this.props) p.begin();
     for (let k = Math.floor((near - 25) / 5); k < (near + 105) / 5; k++) {
       for (const side of [-1, 1]) {
         const h = hash(k, side), s = k * 5 + hash(side, k) * 4;
         if (s > until) continue;
-        const x = side * (9.5 + h * 17 + (side > 0 ? 0.6 : 0));
+        const x = centre(s) + side * (9.5 + h * 17 + (side > 0 ? 0.6 : 0));
         const size = 0.4 + hash(k + 3, side) * 0.85;
         this.foam.put(x, -9.2 + Math.sin(time * 0.8 + k) * 0.15, -s, h * 6, 0, 0, size, size, 0, 0.86);
       }
@@ -35,7 +36,7 @@ export class Scenery {
     for (let k = Math.floor((near - 30) / 13); k < (near + 105) / 13; k++) {
       const side = k % 2 ? 1 : -1, type = ((k % 6) + 6) % 6, s = k * 13 + hash(k, 7) * 6;
       if (s > until - 4) continue;
-      const x = side * (13 + hash(k, 2) * 7);
+      const x = centre(s) + side * (13 + hash(k, 2) * 7);
       this.props[type]!.put(x, -9 + Math.sin(time + k) * 0.25, -s, (hash(k, 5) - 0.5) * 1.6, Math.sin(time * 0.7 + k) * 0.03, Math.sin(time * 0.9 + k * 2) * 0.05, 1);
     }
     this.foam.commit();

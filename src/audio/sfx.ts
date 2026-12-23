@@ -23,6 +23,28 @@ const quack: Effect = (rig, out, p) => {
   }
 };
 
+/** Going over the edge: a choir of quacks sliding down, each a little later and lower than the last. */
+const fall: Effect = (rig, out, p) => {
+  for (let i = 0; i < 7; i++) {
+    const at = p.at + i * 0.17 + (i % 3) * 0.03, k = 1.35 * Math.pow(0.86, i);
+    const band = rig.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 4;
+    band.frequency.setValueAtTime(1100 * k, at);
+    band.frequency.exponentialRampToValueAtTime(500 * k, at + 0.28);
+    band.connect(out);
+    tone(rig, band, { type: 'sawtooth', at, from: 420 * k, to: 200 * k, peak: 1.3 * p.level * (1 - i * 0.07), attack: 0.02, decay: 0.28 });
+  }
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 500, to: 1600, q: 0.7, peak: 0.2 * p.level, attack: 0.7, decay: 0.9 });
+};
+
+/** A whole flock landing at once. */
+const splash: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, from: 110, to: 38, peak: 0.6 * p.level, attack: 0.004, decay: 0.4 });
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 4200, to: 300, peak: 0.65 * p.level, attack: 0.008, decay: 0.75 });
+  for (let i = 0; i < 9; i++) tone(rig, out, { at: p.at + 0.18 + i * 0.07, from: 500 + ((i * 397) % 600), to: 1300, glide: 0.05, peak: 0.08 * p.level, attack: 0.003, decay: 0.06 });
+};
+
 /** Grime popping: a wet bubble, climbing the pentatonic scale with the combo. */
 const plop: Effect = (rig, out, p) => {
   const f = midi(60 + scale(p.step));
@@ -91,6 +113,6 @@ export const EFFECTS = {
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),
   flourish: arpeggio([76, 79, 84, 88], 0.045, 0.1),
   win: arpeggio([67, 72, 76, 79, 76, 79, 84], 0.12, 0.2),
-  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18),
+  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18), fall, splash,
 } satisfies Record<string, Effect>;
 export type EffectName = keyof typeof EFFECTS;

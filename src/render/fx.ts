@@ -15,6 +15,8 @@ const MOTION = `
 class Pool {
   readonly mesh: Mesh; private head = 0; private dirtyFrom = Infinity; private dirtyTo = -1;
   private readonly at: Record<string, InstancedBufferAttribute> = {};
+  /** Height of the water where the next particles are born. */
+  lift = 0;
   constructor(base: BufferGeometry, mat: ShaderMaterial, readonly cap: number, extra?: [string, number]) {
     const g = new InstancedBufferGeometry(); g.index = base.index;
     g.setAttribute('position', base.getAttribute('position')); if (base.getAttribute('normal')) g.setAttribute('normal', base.getAttribute('normal'));
@@ -27,7 +29,7 @@ class Pool {
   }
   add(p: number[], v: number[], c: Color, life: number, size: number, drag: number, gravity: number, delay = 0, extra?: number[]): void {
     const i = this.head; this.head = (i + 1) % this.cap;
-    this.at.iPos!.set(p, i * 3); this.at.iVel!.set(v, i * 3); this.at.iCol!.set([c.r, c.g, c.b], i * 3);
+    this.at.iPos!.set([p[0]!, p[1]! + this.lift, p[2]!], i * 3); this.at.iVel!.set(v, i * 3); this.at.iCol!.set([c.r, c.g, c.b], i * 3);
     this.at.iLife!.set([clock.value + delay, life, size, Math.random()], i * 4); this.at.iForce!.set([drag, gravity], i * 2);
     if (extra) this.at.iKind!.set(extra, i * extra.length);
     this.dirtyFrom = Math.min(this.dirtyFrom, i); this.dirtyTo = Math.max(this.dirtyTo, i);
@@ -111,6 +113,10 @@ export class Fx {
 
   private bit(kind: number, p: number[], v: number[], c: Color, life: number, size: number, drag: number, g: number, delay = 0) { this.bits.add(p, v, c, life, size, drag, g, delay, [kind]); }
 
+  private lift_ = 0;
+  /** Height of the water under whatever is emitted from now on. */
+  set lift(y: number) { this.lift_ = y; this.puffs.lift = y; this.bits.lift = y; }
+
   /** The signature blast: flash, coloured powder, water crown, sparks, bubbles, and dye left in the water. */
   bathBomb(x: number, z: number, radius: number, palette: [number, number]): void {
     const a = new Color(palette[0]), b = new Color(palette[1]), k = radius / 4, n = (q: number) => Math.round(q * this.density * Math.min(1.6, Math.sqrt(k)));
@@ -132,7 +138,7 @@ export class Fx {
     this.field.dye(x, z, radius * 1.25, a, 0.95); this.field.dye(x + rnd(-1, 1), z + rnd(-1, 1), radius * 0.6, b, 0.6);
     for (let i = 0; i < 7; i++) { const t = rnd(0, 6.28); this.field.dye(x + Math.cos(t) * radius, z + Math.sin(t) * radius, radius * rnd(0.2, 0.45), a, 0.8); }
     this.field.foam(x, z, radius * 1.5, 1, 1);
-    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3, z); l.intensity = 240 * k;
+    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = 240 * k;
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
   bubble(x: number, y: number, z: number, size: number, delay = 0): void { this.bit(3, [x, y, z], [rnd(-0.5, 0.5), rnd(0.9, 2.2), rnd(-0.5, 0.5)], this.white, rnd(1, 2.6), size, 0.4, -0.3, delay); }

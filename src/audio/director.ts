@@ -11,6 +11,7 @@ export const LIMITS: Record<EffectName, Limit> = {
   tick: { voices: 2, gap: 0.1, length: 0.07 }, munch: { voices: 2, gap: 0.18, length: 0.15 },
   tap: { voices: 2, gap: 0.05, length: 0.08 },
   gateUp: { voices: 2, gap: 0.2, length: 0.5 }, gateDown: { voices: 2, gap: 0.2, length: 0.55 },
+  fall: { voices: 1, gap: 1, length: 1.6 }, splash: { voices: 1, gap: 0.5, length: 1 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
 /** Across all effects. */
@@ -74,6 +75,9 @@ export class Director {
         case Ev.DuckGain: this.cue(out, 'quack', now, 2, 0.9); this.cue(out, 'flourish', now); break;
         case Ev.Gate: this.cue(out, e.b ? 'gateUp' : 'gateDown', now); break;
         case Ev.Blast: this.cue(out, e.a < 1.5 ? 'pop' : 'bomb', now); break;
+        case Ev.Fork: this.cue(out, 'flourish', now); break;
+        case Ev.Leap: this.cue(out, 'fall', now); break;
+        case Ev.Land: this.cue(out, 'splash', now); this.cue(out, 'quack', now, 3, 0.9); break;
         case Ev.Merge: case Ev.Split: case Ev.Upgrade: case Ev.Role: this.cue(out, 'merge', now); break;
         case Ev.Pearl:
           // A string of pearls climbs; after a pause it starts again.

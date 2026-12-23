@@ -206,3 +206,12 @@ input:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 4px solid
   .drawer { height: 100%; }
 }
 body.calm .panel, body.calm .stars span.got, body.calm .wave.ready { animation: none; }
+
+.lens { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lens[hidden] { display: none; }
+.lens i {
+  position: absolute; border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 9%, rgb(255 255 255 / .12) 30%, rgb(190 235 255 / .28) 62%, rgb(255 255 255 / .75) 68%, transparent 71%);
+  animation: lens-drop 1.3s ease-in both;
+}
+@keyframes lens-drop { 0% { opacity: 0; transform: scale(.4); } 8% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(46px) scale(.82, 1.15); } }

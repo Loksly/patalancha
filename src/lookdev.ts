@@ -44,7 +44,7 @@ else (['plug', 'grease', 'hairkraken', 'clog'] as BossId[]).forEach((k, i) => { 
 
 const close = shot !== 'battle' && !(shot === 'bosses' && !q.get('id'));
 let time = 0; const cam = q.get('cam')?.split(',').map(Number);
-const step = (dt: number) => { time += dt; clock.value = time; tick(time, dt); fx.update(dt); stage.frame(0, shot === 'battle' ? -0.8 : 0, fx.trauma, time);
+const step = (dt: number) => { time += dt; clock.value = time; tick(time, dt); fx.update(dt); stage.frame(0, 0, 0, shot === 'battle' ? -0.8 : 0, fx.trauma, time);
   if (close) { stage.camera.fov = 34; stage.camera.position.set(0, shot === 'bosses' ? 6 : 8.5, shot === 'bosses' ? 13 : 13); stage.camera.lookAt(0, shot === 'bosses' ? 2.2 : 0.2, shot === 'bosses' ? -4 : -2.6); stage.camera.updateProjectionMatrix(); }
   if (cam) { stage.camera.position.set(cam[0]!, cam[1]!, cam[2]!); stage.camera.lookAt(new Vector3(cam[3], cam[4], cam[5])); }
   stage.render(0, dt); };

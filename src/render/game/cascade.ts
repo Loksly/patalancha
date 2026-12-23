@@ -27,6 +27,8 @@ export class Cascade {
   private readonly fall: Mesh;
   private jumpers: Jumper[] = [];
   private endZ = 0;
+  /** Where the last stretch of channel lies. */
+  private readonly origin = new Vector3();
   private fill = 0;
   private level = 0;
   time = -1;
@@ -55,6 +57,12 @@ export class Cascade {
     this.time = -1;
     this.water.scale.y = 0.3;
     this.group.visible = false;
+  }
+
+  /** Follows the last stretch wherever the forks have left it. */
+  place(x: number, y: number): void {
+    this.origin.set(x, y, 0);
+    this.group.position.copy(this.origin);
   }
 
   get active(): boolean { return this.time >= 0; }
@@ -94,6 +102,8 @@ export class Cascade {
     const goal = this.jumpers.length ? this.fill * (landed / this.jumpers.length) : 0;
     this.level += (goal - this.level) * Math.min(1, dt * 5);
     this.water.scale.y = Math.max(0.3, this.surface() - FLOOR);
+    const o = this.origin;
+    fx.lift = o.y;
     const surface = this.surface(), skipped = this.time >= CASCADE_SECONDS;
     if (skipped) this.level = this.fill;
     this.jumpers.forEach((j, i) => {
@@ -103,7 +113,7 @@ export class Cascade {
         if (!j.landed) {
           j.landed = true;
           if (!skipped) this.splashes++;
-          if (!skipped && i % 3 === 0) { fx.bubble(j.x1, surface + 0.3, j.z1, 0.45); fx.sparkle(j.x1, surface + 0.3, j.z1, WHITE); }
+          if (!skipped && i % 3 === 0) { fx.bubble(j.x1 + o.x, surface + 0.3, j.z1, 0.45); fx.sparkle(j.x1 + o.x, surface + 0.3, j.z1, WHITE); }
         }
         x = j.x1; z = j.z1;
         y = surface + Math.sin(time * 4 + j.phase) * 0.12 - 0.12;
@@ -119,7 +129,7 @@ export class Cascade {
         z = j.z0 + (this.endZ - j.z0) * u * u;
         y = Math.abs(Math.sin(t * 12)) * 0.2;
       }
-      (i % 5 === 4 ? mates : ducks).put(x, y, z, yaw, pitch, 0, 0.62);
+      (i % 5 === 4 ? mates : ducks).put(x + o.x, y + o.y, z, yaw, pitch, 0, 0.62);
     });
   }
 
@@ -129,7 +139,7 @@ export class Cascade {
     const z = this.tub.position.z;
     // On a wide screen the result panel sits to the right: aim past the tub so it stays in view.
     const side = portrait ? 0 : -4.5;
-    const to = new Vector3(side, portrait ? 12 : 6, z - (portrait ? 29 : 20)), look = new Vector3(side, FLOOR + (portrait ? 5 : 4.4), z);
+    const to = new Vector3(side, portrait ? 12 : 6, z - (portrait ? 29 : 20)).add(this.origin), look = new Vector3(side, FLOOR + (portrait ? 5 : 4.4), z).add(this.origin);
     camera.position.copy(this.from).lerp(to, e);
     // Swing wide on the way so the camera does not cut through the channel.
     camera.position.x += Math.sin(e * Math.PI) * 17;
@@ -140,12 +150,12 @@ export class Cascade {
 
   labels(game: Game, labels: Labels, camera: PerspectiveCamera): void {
     if (!this.active) return;
-    const height = (share: number) => FLOOR + 0.35 + (TUB.height - 0.9) * share;
+    const o = this.origin, height = (share: number) => o.y + FLOOR + 0.35 + (TUB.height - 0.9) * share;
     MARKS.forEach((share, i) => {
-      labels.tag(`mark${i}`, '★'.repeat(i + 1), this.level >= share - 0.01 ? 'mark reached' : 'mark', TUB.width / 2 + 0.3, height(share), this.tub.position.z - TUB.depth / 2 - 0.3, camera);
+      labels.tag(`mark${i}`, '★'.repeat(i + 1), this.level >= share - 0.01 ? 'mark reached' : 'mark', o.x + TUB.width / 2 + 0.3, height(share), this.tub.position.z - TUB.depth / 2 - 0.3, camera);
     });
     const shown = this.fill ? Math.round(game.flock.n * Math.min(1, this.level / this.fill)) : 0;
-    labels.tag('tubCount', String(shown), 'count tub', 0, FLOOR + TUB.height + 1.6, this.tub.position.z, camera);
+    labels.tag('tubCount', String(shown), 'count tub', o.x, o.y + FLOOR + TUB.height + 1.6, this.tub.position.z, camera);
   }
 }
 const WHITE = new Color(1, 1, 1);

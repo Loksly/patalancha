@@ -9,16 +9,22 @@ import { t } from '../../i18n';
 import { Fx } from '../fx';
 import { clock, Herd, toyMaterial } from '../materials';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, roleGeometry, type SkinId } from '../models';
-import { BATHROOM, Stage, type Quality } from '../stage';
+import { Crown } from '../splash';
+import { BATHROOM, Stage, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Debris } from './debris';
+import { Falls } from './falls';
+import { Forks } from './forks';
+import { ghosts, type Ghost } from './ghosts';
+import { Lens } from './lens';
+import { smooth, Track, type Offset } from './track';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
 import type { TrailId } from '../../store/catalog';
 import { dropColor, wakeColor } from '../trails';
-import { bombPalette, Things } from './things';
+import { bombPalette, Things, type Shown } from './things';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xaab3c2), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff);
@@ -26,6 +32,10 @@ const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
 const DUCK_SCALE = [0.6, 1.02, 1.72];
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
 const FAR = 25;
+/** Share of normal speed, and for how long, as the flock tips over a lip. */
+const SLOW = 0.45, SLOW_SECONDS = 0.7;
+/** How far round the camera swings during a leap, in radians from dead behind. */
+const SWING = 1.25;
 
 export class GameView {
   readonly stage: Stage;
@@ -52,6 +62,21 @@ export class GameView {
   private readonly cascade: Cascade;
   private readonly debris = new Debris();
   private readonly forge = new Forge();
+  private readonly forks: Forks;
+  private readonly falls = new Falls();
+  private readonly crown = new Crown();
+  private readonly lens: Lens;
+  private track?: Track;
+  private game?: Game;
+  private ghosts: Ghost[] = [];
+  private readonly scratch: Offset = { x: 0, y: 0 };
+  private camY = 0;
+  private seaY = -9;
+  private dive = 0;
+  private readonly shot: LeapShot = { x: 0, y: 0, z: 0, lipY: 0, lipZ: 0, side: 1, angle: SWING, amount: 0 };
+  private slow = 0;
+  /** How fast the sim should run: below 1 for a moment at the lip of a leap. */
+  timeScale = 1;
   /** The very first load is the menu at start-up, which must not wait for anything. */
   private warmUp = false;
   private readonly flashes = new Map<number, number>();
@@ -96,8 +121,10 @@ export class GameView {
     this.scenery = new Scenery(this.rubber, this.forge);
     this.things = new Things(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
+    this.forks = new Forks(this.rubber);
+    this.lens = new Lens(overlay);
     this.stage.scene.add(
-      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave,
+      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.mesh,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -151,9 +178,18 @@ export class GameView {
     this.debris.list.length = 0;
     this.flashes.clear();
     this.bruteShown.clear();
-    this.things.load(game);
+    this.game = game;
+    this.track = new Track(game.level);
+    this.ghosts = ghosts(game, this.track.forks);
+    this.things.load(game, this.ghosts.map((g) => g.stock));
+    this.forks.load(this.track.forks);
     this.cascade.load(game);
-    this.stage.end.value = -(game.level.length + 2.5);
+    this.relay(game);
+    this.lens.clear();
+    this.crown.mesh.visible = false;
+    this.camY = this.dive = this.slow = 0;
+    this.seaY = -9;
+    this.timeScale = 1;
     this.camX = 0;
     this.zoom = 1;
     this.hop = this.lost = this.hitStop = 0;
@@ -163,6 +199,26 @@ export class GameView {
     // Gate textures and buffers reach the GPU now, not on the first frame of play.
     if (this.warmUp) this.stage.warm();
     this.warmUp = true;
+  }
+
+  /** Where the lane is at `s`, on the route taken. The result is only good until the next call. */
+  private readonly at = (s: number): Offset => this.track!.offset(s, this.game!.choices, this.scratch);
+
+  /** Lays the channel, its falls and whatever stands on them out again, after a level load or a fork. */
+  private relay(game: Game): void {
+    const { pieces, lips } = this.track!.layout(game.choices);
+    this.stage.setPieces(pieces);
+    this.falls.set(lips);
+    for (const g of this.ghosts) {
+      g.route = [...game.choices];
+      g.route[g.fork] = g.path;
+    }
+    const end = this.at(game.level.length);
+    this.cascade.place(end.x, end.y);
+  }
+
+  private shownGhosts(game: Game): (Ghost & Shown)[] {
+    return this.ghosts.filter((g) => game.choices[g.fork] !== g.path).map((g) => ({ ...g, at: (s: number) => this.track!.offset(s, g.route, this.scratch) }));
   }
 
   get cascadeDone(): boolean { return this.cascade.done; }
@@ -179,25 +235,26 @@ export class GameView {
   }
 
   private react(game: Game, e: GameEvent): void {
-    const x = e.x, z = -e.s, fx = this.fx;
+    const o = this.at(e.s), x = e.x + o.x, y = o.y, z = -e.s, fx = this.fx;
+    fx.lift = y;
     switch (e.type) {
       case Ev.Kill: {
         const kind = e.id, color = GRIME_COLOR[kind]!, cause = e.b as Cause;
         if (kind === K_BRUTE) {
           for (let k = 0; k < 5; k++) fx.bathBomb(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 2.2, [0xc24bff, 0xff7ae0]);
-          for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6);
+          for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6, y);
           this.hitStop = 0.07;
         } else if (cause === Cause.Blast && this.blast.age < 0.3) {
-          this.debris.throw(kind, x, z, this.blast.x, this.blast.z, 5 + this.blast.radius * 1.4, GRIME_SCALE[kind]!);
+          this.debris.throw(kind, x, z, this.blast.x, this.blast.z, 5 + this.blast.radius * 1.4, GRIME_SCALE[kind]!, y);
           if (this.splats++ < 14) fx.splat(x, 0.5, z, color);
         } else if (cause === Cause.Avalanche) {
-          this.debris.carry(kind, x, z, AVALANCHE_SPEED, GRIME_SCALE[kind]! * 1.5);
+          this.debris.carry(kind, x, z, AVALANCHE_SPEED, GRIME_SCALE[kind]! * 1.5, y);
           if (this.splats++ < 14) fx.splat(x, 0.5, z, color);
         } else if (this.splats++ < 10) fx.splat(x, 0.55, z, color, cause === Cause.Contact ? 1.15 : 0.95);
         break;
       }
       case Ev.Hit:
-        if (e.b === Cause.Shot && e.id < 0) this.things.onHit(-e.id - 1);
+        if (e.b === Cause.Shot && e.id < 0) this.things.onHit(game.blocks[-e.id - 1]!);
         else if (e.b === Cause.Shot) { if (this.splats++ < 6) fx.sparkle(x, 1, z, WHITE); }
         else this.flashes.set(e.id, 1);
         break;
@@ -205,8 +262,7 @@ export class GameView {
         // A kamikaze duck is a small pop, not a bath bomb: dozens can go off at once.
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
-        const block = game.blocks.findIndex((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01);
-        if (block >= 0) palette = bombPalette(block);
+        if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
         fx.bathBomb(x, z, e.a, palette);
         Object.assign(this.blast, { x, z, radius: e.a, age: 0 });
         if (e.a >= 3) this.hitStop = 0.05;
@@ -222,8 +278,8 @@ export class GameView {
       }
       case Ev.DuckLost:
         this.lost++;
-        if (this.debris.list.length < 200) this.debris.throw(4, x, z, game.flock.x, -game.flock.s + 2, 4, DUCK_SCALE[e.a]!);
-        if (this.quackWait <= 0) { this.quackWait = 0.7; this.labels.pop(t('quack'), 'quack', x + (x < game.flock.x ? -1.3 : 1.3), 0.6, z, 0.7); }
+        if (this.debris.list.length < 200) this.debris.throw(4, x, z, game.flock.x + o.x, -game.flock.s + 2, 4, DUCK_SCALE[e.a]!, y);
+        if (this.quackWait <= 0) { this.quackWait = 0.7; this.labels.pop(t('quack'), 'quack', x + (e.x < game.flock.x ? -1.3 : 1.3), y + 0.6, z, 0.7); }
         break;
       case Ev.DuckGain:
         this.labels.change(`+${e.a}`, 'gain');
@@ -248,24 +304,24 @@ export class GameView {
       case Ev.Role: {
         const name = e.type === Ev.Upgrade ? t(`up_${(['rate', 'range', 'damage', 'pierce'] as const)[e.b]}`) : t(`role_${(['fireman', 'umbrella', 'whistle'] as const)[e.b]}`);
         // Far ahead, clear of the flock counter.
-        this.labels.pop(name, 'prize', x, 3, z - 10, 1.4);
+        this.labels.pop(name, 'prize', x, y + 3, z - 10, 1.4);
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 2, 1.4, z + (Math.random() - 0.5) * 2, GOLD);
         break;
       }
       case Ev.Shield:
         fx.sparkle(x, 1.4, z, BLUE);
-        if (this.clonkWait <= 0) { this.clonkWait = 0.8; this.labels.pop(t('shield'), 'quack', x + 1.3, 0.8, z, 0.6); }
+        if (this.clonkWait <= 0) { this.clonkWait = 0.8; this.labels.pop(t('shield'), 'quack', x + 1.3, y + 0.8, z, 0.6); }
         break;
       case Ev.Pearl:
         fx.sparkle(x, 0.8, z, PINK);
-        if (e.a > 1) this.labels.pop(`+${e.a}`, 'pearl', x, 2, z, 1);
+        if (e.a > 1) this.labels.pop(`+${e.a}`, 'pearl', x, y + 2, z, 1);
         break;
       case Ev.Avalanche:
         this.fx.trauma = Math.min(1, this.fx.trauma + 0.6);
-        this.labels.pop(t('avalanche'), 'shout', x, 7, z - 12, 1.2);
+        this.labels.pop(t('avalanche'), 'shout', x, y + 7, z - 12, 1.2);
         break;
       case Ev.Combo:
-        this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, 4, z - 7, 1.2);
+        this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, y + 4, z - 7, 1.2);
         break;
       case Ev.Bite:
         fx.splat(x, 0.6, z, DUCK_YELLOW, 0.8);
@@ -280,6 +336,31 @@ export class GameView {
       case Ev.Win:
         this.cascade.start(game, this.stage.camera, this.look);
         break;
+      case Ev.Fork:
+        this.forks.choose(e.id, e.a);
+        this.relay(game);
+        break;
+      case Ev.Leap:
+        if (!this.reducedMotion) this.slow = SLOW_SECONDS;
+        break;
+      case Ev.Land: {
+        this.crown.start(x, y, z - 0.5);
+        this.hop = 0.55;
+        const field = this.stage.field;
+        field.foam(x, z, 6, 1, 1);
+        field.foam(x, z, 3.5, 1);
+        for (let k = 0; k < 26; k++) {
+          const a = (k / 26) * 6.28, d = 1 + Math.random() * 2.5;
+          fx.spray(x + Math.cos(a) * d, 0.4, z + Math.sin(a) * d, Math.sin(a) * 8);
+          if (k % 2) fx.bubble(x + Math.cos(a) * d, 0.5, z + Math.sin(a) * d, 0.3 + Math.random() * 0.6, Math.random() * 0.15);
+        }
+        for (let k = 0; k < 6; k++) fx.splat(x + (Math.random() - 0.5) * 4, 0.5, z + (Math.random() - 0.5) * 3, WHITE, 1.6);
+        if (!this.reducedMotion) {
+          fx.trauma = Math.min(1, fx.trauma + 0.85);
+          this.lens.splash();
+        }
+        break;
+      }
     }
   }
 
@@ -303,6 +384,7 @@ export class GameView {
     }
     this.debris.update(dt);
 
+    const shownGhosts = this.shownGhosts(game);
     for (const h of this.herds()) h.begin();
     if (this.shown) this.drawModel(s);
     else {
@@ -310,9 +392,11 @@ export class GameView {
       this.drawDrops(game, alpha);
     }
     this.drawGrime(game, alpha, fx, s);
+    this.drawGhosts(shownGhosts, s);
     this.drawDebris();
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates);
+    this.falls.update(s, dt, this.fx, this.seaY);
     for (const h of this.herds()) {
       h.commit();
       h.mesh.visible = h.mesh.count > 0;
@@ -326,9 +410,12 @@ export class GameView {
     // Behind the menu the flock swims closer, in the part of the screen the panel leaves free.
     const rel = showcase ? (portrait ? 0.6 : -1.6) : portrait ? 0.4 : -1.2;
     this.fx.update(dt);
+    this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    this.stage.frame(-s - rel, this.camX, trauma, time, showcase ? 0.72 : this.zoom);
-    this.look.set(this.camX * 0.2, 0, -s - rel - (portrait ? 7 : 8.5));
+    const here = this.at(s), centre = here.x;
+    this.ride(game, s, here.y, dt);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX, trauma, time, showcase ? 0.72 : this.zoom, this.dive > 0.002 ? this.shot : null, this.seaY);
+    this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
     camera.updateMatrixWorld();
@@ -336,24 +423,55 @@ export class GameView {
 
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
-    this.scenery.update(s, time, game.level.length - 4);
-    this.things.draw(game, s, time, dt, this.labels, camera);
+    this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.forks.update(s, time, dt, (at) => this.at(at).y);
+    this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     if (!this.shown) this.tags(game, fx, s);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
     if (render) { this.stage.gl.info.reset(); this.stage.render(-s, dt); }
-    else this.stage.field.update(this.stage.gl, -s, dt);
+    else this.stage.update(-s, dt);
+  }
+
+  /** The camera, the sea and the clock during a leap. */
+  private ride(game: Game, s: number, y: number, dt: number): void {
+    const air = game.air, shot = this.shot;
+    let amount = 0;
+    if (air) {
+      const u = (s - air.from) / (air.to - air.from);
+      amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
+      const lip = this.at(air.from);
+      shot.lipY = lip.y;
+      shot.lipZ = -air.from;
+      // Swung to the outer side, away from the other branch of a fork.
+      shot.side = (air.item.dx ?? 0) < 0 ? -1 : 1;
+    }
+    this.dive += (amount * (this.reducedMotion ? 0.3 : 1) - this.dive) * Math.min(1, dt * 8);
+    this.camY += (y - this.camY) * Math.min(1, dt * 9);
+    const here = this.at(s);
+    shot.x = here.x + game.flock.x * 0.6;
+    shot.y = this.camY;
+    shot.z = -s;
+    shot.amount = this.dive;
+    // The sea stays put while the flock falls towards it, then sinks to its usual depth while nobody is looking.
+    const leap = game.leaps[game.landed - 1], rest = (leap ? this.at(leap.to).y : 0) - 9;
+    this.seaY += Math.max(-2.4 * dt, Math.min(2.4 * dt, rest - this.seaY));
+    this.seaY = Math.min(this.seaY, this.camY - 2.5);
+    this.slow = Math.max(0, this.slow - dt);
+    this.timeScale += ((this.slow > 0 ? SLOW : 1) - this.timeScale) * Math.min(1, dt * 10);
   }
 
   private tags(game: Game, fx: number, s: number): void {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx, 1.6, -s - f.halfD - 0.9, camera);
+    const o = this.at(s);
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s - f.halfD - 0.9, camera);
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;
       const scale = this.bruteShown.get(i) ?? bruteScale(e.hp[i]!);
-      this.labels.tag(`brute${i}`, String(Math.ceil(e.hp[i]!)), 'hp brute', e.x[i]!, scale * 1.25 + 0.5, -e.s[i]!, camera, 1 + e.flash[i]! * 0.12);
+      const at = this.at(e.s[i]!);
+      this.labels.tag(`brute${i}`, String(Math.ceil(e.hp[i]!)), 'hp brute', e.x[i]! + at.x, at.y + scale * 1.25 + 0.5, -e.s[i]!, camera, 1 + e.flash[i]! * 0.12);
     }
   }
 
@@ -362,28 +480,48 @@ export class GameView {
     const field = this.stage.field, moving = game.phase === 'play';
     let captain = -1, lead = -Infinity;
     for (let i = 0; i < b.count; i++) if (!b.tier[i] && !b.role[i] && b.os[i]! > lead) { lead = b.os[i]!; captain = i; }
+    const air = game.air;
     for (let i = 0; i < b.count; i++) {
       const tier = b.tier[i]!, id = b.id[i]!, role = b.role[i]!;
-      const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, z = -(b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha);
+      const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
       const bob = Math.sin(time * 6 + id * 2.4);
       const age = game.time - b.born[i]!;
       const pop = age < 0.35 ? (age < 0.05 ? 0.6 : 1 + Math.sin((age / 0.35) * Math.PI) * 0.4) : 1;
       const delay = Math.max(0, Math.min(1, (0.55 - this.hop) * 4 - Math.abs(z + s) * 0.25));
-      const jump = this.hop > 0 ? Math.sin(Math.min(1, delay) * Math.PI) * 0.65 : 0;
+      let jump = this.hop > 0 ? Math.sin(Math.min(1, delay) * Math.PI) * 0.65 : 0;
       let flash = this.flashes.get(id) ?? 0;
       if (flash) { flash -= 0.09; if (flash <= 0) this.flashes.delete(id); else this.flashes.set(id, flash); }
       // Now and then one of them looks back at whoever is playing.
       const turn = Math.max(0, Math.sin(time * 0.55 + id * 1.7) - 0.93) / 0.07;
       const peek = id % 11 === 3 ? Math.min(1, turn * 2) * 2.7 : 0;
-      const yaw = Math.sin(time * 1.7 + id) * 0.13 + lean * 0.7 + peek;
+      let yaw = Math.sin(time * 1.7 + id) * 0.13 + lean * 0.7 + peek;
+      let pitch = Math.cos(time * 5 + id) * 0.07, roll = lean + bob * 0.04, spread = 0;
+      let o = this.at(bs), lift = o.y, drift = o.x;
+      if (air && bs > air.from) {
+        // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
+        const span = air.to - air.from, lag = (id % 9) * 0.32 + (id % 4) * 0.15;
+        const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
+        o = this.at(air.from + u * span);
+        lift = o.y;
+        drift = o.x;
+        const high = Math.sin(Math.PI * u);
+        spread = (x - f.x) * high * 0.7 + Math.sin(id * 7.3) * high * 0.8;
+        jump = high * (0.6 + (id % 5) * 0.28);
+        // Flapping hard, a few going head over heels, most turning round to show their face.
+        roll += Math.sin(time * 26 + id * 3) * 0.55 * high;
+        if (id % 3 === 0) pitch += smooth((u - 0.15) / 0.7) * Math.PI * 2;
+        else pitch -= high * 0.35;
+        if (id % 4 !== 1) yaw += (Math.PI + SWING * this.shot.side) * smooth((u - 0.12) / 0.2) * (1 - smooth((u - 0.72) / 0.2)) + Math.sin(time * 9 + id) * 0.3 * high;
+      }
       const size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop;
       const squash = 1 + bob * 0.055 + jump * 0.2 + flash * -0.2;
       const herd = role ? this.roles[role - 1]! : !tier && (id % 5 === 4 || i === captain) ? this.mates : this.ducks;
-      herd.put(x, bob * 0.045 + jump, z, yaw, Math.cos(time * 5 + id) * 0.07, lean + bob * 0.04, size, size * squash, this.reducedMotion ? 0 : Math.max(0, flash) * 0.8);
-      if (tier === 2) this.crowns.put(x, bob * 0.045 + jump, z, yaw, 0, lean, size, size * squash);
-      if (moving && (i + this.frameCount) % 3 === 0) field.foam(x, z + size * 0.6, size * 0.55, 0.075);
-      const dye = moving && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
-      if (dye) field.dye(x, z + size * 0.8, size * 0.7, dye, 0.35);
+      const px = x + drift + spread, py = lift + bob * 0.045 + jump;
+      herd.put(px, py, z, yaw, pitch, roll, size, size * squash, this.reducedMotion ? 0 : Math.max(0, flash) * 0.8);
+      if (tier === 2) this.crowns.put(px, py, z, yaw, 0, lean, size, size * squash);
+      if (moving && !air && (i + this.frameCount) % 3 === 0) field.foam(px, z + size * 0.6, size * 0.55, 0.075);
+      const dye = moving && !air && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
+      if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
   }
 
@@ -393,25 +531,43 @@ export class GameView {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
       if (ahead < -12 || ahead > 80) continue;
-      const x = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha, z = -es, p = e.phase[i]!, kind = e.kind[i]!;
+      const o = this.at(es), y = o.y, x = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha + o.x, z = -es, p = e.phase[i]!, kind = e.kind[i]!;
       const moving = e.awake[i] && e.door[i]! < 0;
       const beat = time * (moving ? (kind === 1 ? 11 : 7) : 3) + p * 3;
       const hop = Math.abs(Math.sin(beat));
       // They look at the flock as it closes in: their faces carry the comedy.
-      const yaw = Math.max(-0.8, Math.min(0.8, Math.atan2(fx - x, Math.max(2, ahead)))) + Math.sin(p) * 0.18;
+      const yaw = Math.max(-0.8, Math.min(0.8, Math.atan2(fx + o.x - x, Math.max(2, ahead)))) + Math.sin(p) * 0.18;
       if (kind === K_BRUTE) {
         const target = bruteScale(e.hp[i]!), shown = this.bruteShown.get(i) ?? target;
         const scale = shown + (target - shown) * 0.2;
         this.bruteShown.set(i, scale);
         const stomp = Math.abs(Math.sin(time * (moving ? 4 : 2)));
-        this.brutes.put(x, stomp * 0.25, z, yaw, -e.flash[i]! * 0.08, Math.sin(time * 4) * 0.07, scale, scale * (0.92 + stomp * 0.13), e.flash[i]! * 0.045);
+        this.brutes.put(x, y + stomp * 0.25, z, yaw, -e.flash[i]! * 0.08, Math.sin(time * 4) * 0.07, scale, scale * (0.92 + stomp * 0.13), e.flash[i]! * 0.045);
         if (moving && this.frameCount % 4 === 0) this.stage.field.foam(x, z, scale * 0.9, 0.12);
         continue;
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
       const herd = ahead > FAR ? this.far[kind]! : this.near[kind]!;
-      herd.put(x, hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
+      herd.put(x, y + hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
+    }
+  }
+
+  /** The Grime waiting down a path that does not exist in the sim: it only stands there and bobs. */
+  private drawGhosts(shown: readonly (Ghost & Shown)[], s: number): void {
+    const time = this.time;
+    for (const g of shown) {
+      for (const m of g.grime) {
+        const ahead = m.s - s;
+        if (ahead < -12 || ahead > 70) continue;
+        const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
+        (ahead > FAR ? this.far[m.kind]! : this.near[m.kind]!).put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
+      }
+      for (const b of g.brutes) {
+        if (b.s - s < -12 || b.s - s > 70) continue;
+        const o = g.at(b.s), scale = bruteScale(b.hp);
+        this.brutes.put(b.x + o.x, o.y, -b.s, 0, 0, 0, scale, scale);
+      }
     }
   }
 
@@ -419,7 +575,8 @@ export class GameView {
     const u = game.bullets, size = 0.15 * Math.min(1.7, 1 + game.flock.damage * 0.3);
     for (let i = 0; i < u.alive.length; i++) {
       if (!u.alive[i]) continue;
-      this.drops.put(u.x[i]!, 0.7, -(u.ps[i]! + (u.s[i]! - u.ps[i]!) * alpha), 0, 0, 0, size, size);
+      const at = u.ps[i]! + (u.s[i]! - u.ps[i]!) * alpha, o = this.at(at);
+      this.drops.put(u.x[i]! + o.x, o.y + 0.7, -at, 0, 0, 0, size, size);
       const c = dropColor(this.trail, i, this.time);
       this.drops.tint(c.r, c.g, c.b);
     }
@@ -453,7 +610,7 @@ export class GameView {
     const grime = this.debris.list.length > 60 ? this.far : this.near;
     for (const d of this.debris.list) {
       const shrink = d.scale * Math.min(1, (1 - d.age / d.life) * 2.5);
-      if (d.y < -1.5) continue;
+      if (d.y < d.floor - 1.5) continue;
       (d.kind === 4 ? this.ducks : grime[d.kind]!).put(d.x, d.y, d.z, d.yaw, d.pitch, 0, shrink);
     }
   }
@@ -464,10 +621,12 @@ export class GameView {
     const front = -(game.waveFrom + game.wave);
     // Rises fast, sinks into the water at the end of its reach.
     const swell = Math.min(1, game.wave / 5) * Math.min(1, (AVALANCHE_REACH - game.wave) / 6);
-    this.wave.position.z = front;
+    const o = this.at(-front);
+    this.wave.position.set(o.x, o.y, front);
+    this.fx.lift = o.y;
     (this.wave.material as ShaderMaterial).uniforms.uSwell!.value = swell;
-    if (this.frameCount % 3 === 0) for (let x = -3.5; x <= 3.5; x += 1.75) this.stage.field.foam(x + Math.random() - 0.5, front + 3, 0.8, 0.25);
+    if (this.frameCount % 3 === 0) for (let x = -3.5; x <= 3.5; x += 1.75) this.stage.field.foam(o.x + x + Math.random() - 0.5, front + 3, 0.8, 0.25);
     if (swell < 0.2) return;
-    for (let i = 0; i < 5; i++) this.fx.spray((Math.random() - 0.5) * 9, WAVE_HEIGHT * swell, front - 0.8, -AVALANCHE_SPEED * 0.6);
+    for (let i = 0; i < 5; i++) this.fx.spray(this.wave.position.x + (Math.random() - 0.5) * 9, WAVE_HEIGHT * swell, front - 0.8, -AVALANCHE_SPEED * 0.6);
   }
 }

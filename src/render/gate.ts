@@ -84,7 +84,7 @@ export function iconTexture(icon: GateIcon, text: string, stroke: string): Canva
 }
 
 export interface GateDraw {
-  x: number; z: number; width: number; tone: GateTone;
+  x: number; y: number; z: number; width: number; tone: GateTone;
   /** 1 standing, 0 collapsed. */
   grow: number;
   /** Labels are shared by `key`; `paint` makes the texture the first time. */
@@ -125,7 +125,7 @@ export class GateSet {
     const d = this.dummy;
     d.position.set(x, y, z); d.scale.set(sx, sy, 1); d.updateMatrix();
     d.matrix.premultiply(this.tilt);
-    d.matrix.elements[12]! += o.x; d.matrix.elements[14]! += o.z;
+    d.matrix.elements[12]! += o.x; d.matrix.elements[13]! += o.y; d.matrix.elements[14]! += o.z;
     mesh.setMatrixAt(i, d.matrix);
   }
   put(o: GateDraw): void {
