@@ -1,4 +1,6 @@
 /** Ties it all together: screens, the fixed-step loop and what the view shows. */
+import { vibration } from './audio/haptics';
+import { Sound } from './audio/sound';
 import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
@@ -38,6 +40,9 @@ export class App {
   private hold = 0;
   private last = 0;
   private endWait = 0;
+  readonly sound = new Sound();
+  private tense = 0;
+  private splashes = 0;
 
   /** Resolves once the 3D view exists. The menu is on screen before that. */
   readonly booted: Promise<void>;
@@ -63,11 +68,17 @@ export class App {
     this.controls.onPause = () => (this.mode === 'play' ? this.pause() : this.mode === 'pause' ? this.resume() : this.screens.back());
     this.controls.onAny = () => { if (this.mode === 'play' && this.view.cascading) this.view.skipCascade(); };
     this.controls.onMove = move;
-    this.controls.onConfirm = press;
+    this.controls.onConfirm = () => { this.sound.unlock(); press(); };
+    // Audio may only start from a gesture, and iOS wants the end of the touch.
+    for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => this.sound.unlock(), { capture: true, passive: true });
+    addEventListener('click', (e) => { if ((e.target as Element).closest?.('button')) this.sound.play('tap'); });
     this.controls.onBack = () => this.screens.back();
     addEventListener('resize', () => this.resize());
     this.motion.addEventListener('change', () => this.apply());
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause(); });
+    document.addEventListener('visibilitychange', () => {
+      this.sound.hidden(document.hidden);
+      if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause();
+    });
     this.game = createGame(LEVELS[0]!);
     this.apply();
     this.setMode('menu');
@@ -107,6 +118,7 @@ export class App {
     }
     const reduced = s.motion === 'reduced' || (s.motion === 'auto' && this.motion.matches);
     document.body.classList.toggle('calm', reduced);
+    this.sound.settings(s);
     const pref = this.forced ?? s.quality;
     if (pref !== this.qualityPref) {
       this.qualityPref = pref;
@@ -147,7 +159,7 @@ export class App {
     this.view.load(this.game);
     this.controls.reset();
     this.hud.reset();
-    this.acc = this.hold = this.endWait = 0;
+    this.acc = this.hold = this.endWait = this.tense = this.splashes = 0;
     this.bot = undefined;
   }
 
@@ -206,6 +218,30 @@ export class App {
     const input = this.bot ? this.bot(this.game) : this.controls.read();
     step(this.game, input);
     this.view.consume(this.game);
+    const { events, combo } = this.game;
+    this.sound.hear(events.list, events.length, combo);
+    const buzz = vibration(events.list, events.length);
+    if (buzz !== null) this.sound.buzz(buzz);
+  }
+
+  /** What the band should be playing, and the splashes of the closing bath. */
+  private score(dt: number): void {
+    const g = this.game, playing = this.mode === 'play' || this.mode === 'pause';
+    if (this.mode === 'play' && g.phase === 'play') {
+      let near = 0;
+      const e = g.enemies;
+      for (let i = 0; i < e.high; i++) if (e.alive[i] && e.s[i]! < g.flock.s + 35) near++;
+      // Heat stays for a few seconds, so the drums do not stutter in and out.
+      if (near > 60 || g.brutes.length) this.tense = 4;
+      else this.tense -= dt;
+    }
+    this.sound.scene(g.level.world, !playing ? 0 : this.tense > 0 && g.phase === 'play' ? 2 : 1, this.mode === 'pause');
+    const landed = this.view.splashes;
+    if (landed > this.splashes) {
+      this.sound.play('plop', landed % 8);
+      if (landed % 7 === 0) this.sound.play('quack', landed % 5, 0.6);
+    }
+    this.splashes = landed;
   }
 
   /** One frame. `render: false` advances the show without paying for pixels (fast-forward). */
@@ -247,6 +283,7 @@ export class App {
       this.controls.poll(this.mode === 'play' ? this.game : null, dt);
       // Nothing is drawn or simulated behind the menu until its shaders are built.
       if (this.view.ready || this.mode !== 'menu') this.frame(dt);
+      this.score(dt);
       if (this.mode === 'play') this.quality.sample(dt, this.quiet(), this.view.gpuMs);
       else if (this.mode === 'result') this.quality.calm();
       requestAnimationFrame(loop);

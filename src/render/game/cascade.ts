@@ -30,6 +30,8 @@ export class Cascade {
   private fill = 0;
   private level = 0;
   time = -1;
+  /** Ducks that have splashed into the tub, for whoever wants to hear them. */
+  splashes = 0;
   private readonly from = new Vector3();
   private readonly fromLook = new Vector3();
 
@@ -60,6 +62,7 @@ export class Cascade {
 
   start(game: Game, camera: PerspectiveCamera, look: Vector3): void {
     this.time = 0;
+    this.splashes = 0;
     this.from.copy(camera.position);
     this.fromLook.copy(look);
     const b = game.bodies, n = Math.min(MAX_DUCKS, game.flock.n);
@@ -99,6 +102,7 @@ export class Cascade {
       if (skipped || t > swim + FALL) {
         if (!j.landed) {
           j.landed = true;
+          if (!skipped) this.splashes++;
           if (!skipped && i % 3 === 0) { fx.bubble(j.x1, surface + 0.3, j.z1, 0.45); fx.sparkle(j.x1, surface + 0.3, j.z1, WHITE); }
         }
         x = j.x1; z = j.z1;

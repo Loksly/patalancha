@@ -166,6 +166,7 @@ export class GameView {
   }
 
   get cascadeDone(): boolean { return this.cascade.done; }
+  get splashes(): number { return this.cascade.splashes; }
   get cascading(): boolean { return this.cascade.active; }
   skipCascade(): void { if (this.cascade.time > 0.4) this.cascade.skip(); }
   get drawCalls(): number { return this.stage.gl.info.render.calls; }

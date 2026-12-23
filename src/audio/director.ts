@@ -1,0 +1,94 @@
+/** Turns what happened in a step into the few sounds worth hearing. Hordes die by the hundred: they are heard as one. */
+import { Ev, type GameEvent } from '../sim/events';
+import type { EffectName } from './sfx';
+
+export interface Limit { voices: number; gap: number; length: number }
+export const LIMITS: Record<EffectName, Limit> = {
+  quack: { voices: 6, gap: 0.09, length: 0.2 }, plop: { voices: 5, gap: 0.06, length: 0.11 },
+  bomb: { voices: 3, gap: 0.13, length: 0.6 }, pop: { voices: 3, gap: 0.08, length: 0.15 },
+  merge: { voices: 2, gap: 0.2, length: 0.3 }, pearl: { voices: 4, gap: 0.07, length: 0.2 },
+  avalanche: { voices: 1, gap: 1, length: 2 }, crack: { voices: 3, gap: 0.08, length: 0.15 },
+  tick: { voices: 2, gap: 0.1, length: 0.07 }, munch: { voices: 2, gap: 0.18, length: 0.15 },
+  tap: { voices: 2, gap: 0.05, length: 0.08 },
+  gateUp: { voices: 2, gap: 0.2, length: 0.5 }, gateDown: { voices: 2, gap: 0.2, length: 0.55 },
+  flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
+};
+/** Across all effects. */
+export const MAX_VOICES = 18;
+
+export class Voices {
+  private readonly ends: { name: EffectName; end: number }[] = [];
+  private readonly next = new Map<EffectName, number>();
+  private readonly refused = new Map<EffectName, number>();
+
+  get playing(): number { return this.ends.length; }
+
+  /**
+   * Asks to play `name` at `now`. Returns 0 if it must stay silent; otherwise how many
+   * requests this one stands for, counting the ones refused since the last.
+   */
+  claim(name: EffectName, now: number): number {
+    const limit = LIMITS[name];
+    for (let i = this.ends.length - 1; i >= 0; i--) if (this.ends[i]!.end <= now) this.ends.splice(i, 1);
+    let mine = 0;
+    for (const v of this.ends) if (v.name === name) mine++;
+    if (now < (this.next.get(name) ?? 0) || mine >= limit.voices || this.ends.length >= MAX_VOICES) {
+      this.refused.set(name, (this.refused.get(name) ?? 0) + 1);
+      return 0;
+    }
+    this.next.set(name, now + limit.gap);
+    this.ends.push({ name, end: now + limit.length });
+    const group = 1 + (this.refused.get(name) ?? 0);
+    this.refused.delete(name);
+    return group;
+  }
+
+  reset(): void { this.ends.length = 0; this.next.clear(); this.refused.clear(); }
+}
+
+export interface Cue { name: EffectName; step: number; level: number }
+
+/** A crowd of the same thing sounds a little bigger, never much louder. */
+const swell = (group: number): number => Math.min(1.3, 1 + Math.log2(group) * 0.08);
+
+export class Director {
+  readonly voices = new Voices();
+  private pearlStep = 0;
+  private lastPearl = -9;
+
+  reset(): void { this.voices.reset(); this.pearlStep = 0; this.lastPearl = -9; }
+
+  cue(out: Cue[], name: EffectName, now: number, step = 0, level = 1): void {
+    const group = this.voices.claim(name, now);
+    if (group) out.push({ name, step, level: level * swell(group) });
+  }
+
+  /** The sounds for one step's events, appended to `out`. */
+  direct(out: Cue[], events: readonly GameEvent[], length: number, combo: number, now: number): void {
+    for (let i = 0; i < length; i++) {
+      const e = events[i]!;
+      switch (e.type) {
+        // The combo runs from 1 to 5: two scale steps each.
+        case Ev.Kill: this.cue(out, 'plop', now, Math.round((combo - 1) * 2) + (i % 2)); break;
+        case Ev.DuckLost: this.cue(out, 'quack', now, i % 5, 0.85); break;
+        case Ev.DuckGain: this.cue(out, 'quack', now, 2, 0.9); this.cue(out, 'flourish', now); break;
+        case Ev.Gate: this.cue(out, e.b ? 'gateUp' : 'gateDown', now); break;
+        case Ev.Blast: this.cue(out, e.a < 1.5 ? 'pop' : 'bomb', now); break;
+        case Ev.Merge: case Ev.Split: case Ev.Upgrade: case Ev.Role: this.cue(out, 'merge', now); break;
+        case Ev.Pearl:
+          // A string of pearls climbs; after a pause it starts again.
+          this.pearlStep = now - this.lastPearl < 0.6 ? Math.min(9, this.pearlStep + 1) : 0;
+          this.lastPearl = now;
+          this.cue(out, 'pearl', now, this.pearlStep);
+          break;
+        case Ev.Avalanche: this.cue(out, 'avalanche', now); break;
+        case Ev.Break: case Ev.DoorOpen: this.cue(out, 'crack', now); break;
+        case Ev.Shield: this.cue(out, 'tick', now); break;
+        case Ev.Bite: this.cue(out, 'munch', now); break;
+        case Ev.ChargeFlip: case Ev.Combo: this.cue(out, 'flourish', now); break;
+        case Ev.Win: this.cue(out, 'win', now); break;
+        case Ev.Lose: this.cue(out, 'lose', now); break;
+      }
+    }
+  }
+}
