@@ -160,6 +160,7 @@ input[type=text] { font: 800 18px 'Baloo 2', system-ui, sans-serif; color: var(-
 input:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 4px solid #ff7a1a; outline-offset: 2px; }
 .about p { font-weight: 800; max-width: 36ch; }
 .record { font: 400 26px 'Lilita One', system-ui, sans-serif; color: #c46a00; }
+.update { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 800; background: var(--white); border: 3px solid var(--blue); border-radius: 20px; padding: 6px 8px 8px 16px; }
 .toast { position: absolute; z-index: 20; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: 92vw; font-weight: 800; text-align: center; background: var(--white); border: 3px solid var(--blue); border-radius: 20px; padding: 8px 16px; box-shadow: 0 6px 0 rgba(20, 70, 150, .35); }
 
 .stars { display: flex; gap: 8px; font-size: clamp(54px, 15vmin, 82px); line-height: 1; }

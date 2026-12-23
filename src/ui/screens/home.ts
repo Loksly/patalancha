@@ -19,6 +19,9 @@ export function home(ctx: Ctx): View {
         button(t('records'), 'tile', () => ctx.go('records')),
         button(t('settings'), 'tile', () => ctx.go('settings')),
         later(t('river')), later(t('daily'))),
+      ...(ctx.update
+        ? [h('div', { class: 'update', role: 'status' }, h('span', {}, t('update.ready')), button(t('update.now'), 'small primary', ctx.update, { 'data-key': 'update' }))]
+        : []),
     ],
   };
 }

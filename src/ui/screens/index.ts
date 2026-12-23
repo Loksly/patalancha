@@ -15,6 +15,8 @@ export class Screens {
   readonly root = h('div', { class: 'screens' });
   private current: { name: ScreenName; arg: number; view: View } | null = null;
   private outcome?: ResultData;
+  /** Set when a newer version of the game is waiting to be applied. */
+  set update(apply: () => void) { this.ctx.update = apply; }
   private readonly ctx: Ctx;
 
   constructor(ctx: Omit<Ctx, 'go' | 'refresh'>) {

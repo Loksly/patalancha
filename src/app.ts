@@ -96,6 +96,12 @@ export class App {
     }, 0))));
   }
 
+  /** A newer version is waiting. It is only ever offered on the home screen, so no run is cut short. */
+  offerUpdate(apply: () => void): void {
+    this.screens.update = apply;
+    if (this.mode === 'menu' && this.screens.name === 'home') this.screens.refresh();
+  }
+
   say(text: string): void {
     this.toast.textContent = text;
     this.toast.hidden = false;

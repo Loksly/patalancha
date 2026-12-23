@@ -27,6 +27,7 @@ export interface Ctx {
   actions: AppActions;
   go: (name: ScreenName, arg?: number) => void;
   refresh: () => void;
+  update?: () => void;
 }
 
 export interface View {

@@ -4,6 +4,7 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-ext-800.css';
 import './ui/style.css';
 import { App } from './app';
+import { registerServiceWorker } from './pwa/register';
 import type { Quality } from './render/stage';
 import type { BotKind, Difficulty } from './sim';
 
@@ -24,7 +25,11 @@ if (import.meta.env.DEV) {
   if (level) app.fastForward(level, (q.get('bot') as BotKind | null) ?? 'expert', Number(q.get('t') ?? 0), Number(q.get('after') ?? 0), (q.get('difficulty') as Difficulty | null) ?? 'normal');
   if (!q.has('freeze')) app.run();
   Object.assign(window, { __ready: true, __info: () => app.info(), __app: app });
-} else void app.booted.then(() => app.run());
+} else {
+  void app.booted.then(() => app.run());
+  // Not before the models are built: caching must not compete with them on a slow phone.
+  if (!__FIELD__) void app.booted.then(() => app.prepared).then(() => registerServiceWorker((apply) => app.offerUpdate(apply)));
+}
 
 if (__FIELD__) {
   const menuMs = Math.round(performance.now());

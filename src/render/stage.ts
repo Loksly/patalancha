@@ -19,7 +19,7 @@ export const BATHROOM: WorldLook = {
 };
 
 /** A little photo studio of soft boxes, so rubber and water have something pretty to reflect. */
-function studio(gl: WebGLRenderer, w: WorldLook) {
+export function studio(gl: WebGLRenderer, w: WorldLook) {
   const s = new Scene();
   const dome = new Mesh(new SphereGeometry(20, 24, 16), new ShaderMaterial({ side: BackSide, uniforms: { a: { value: new Color(w.sky[1]) }, b: { value: new Color(w.sky[0]) } },
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',

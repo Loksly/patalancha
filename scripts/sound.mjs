@@ -6,8 +6,10 @@ const [url = 'http://localhost:5173/', dir] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
-// Any page of the dev server will do: only its module loader is needed.
-await page.goto(new URL('manifest-none', url).href);
+// An empty page on the dev server's origin: only its module loader is needed, not the game.
+const blank = new URL('__blank', url).href;
+await page.route(blank, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+await page.goto(blank);
 
 const measure = async (spec) => page.evaluate(async ({ spec, wav }) => {
   const load = (m) => import(/* @vite-ignore */ `/src/audio/${m}.ts`);
