@@ -10,8 +10,8 @@ import { gateResult } from './world';
 export type BotKind = 'expert' | 'clumsy' | 'idle';
 export type Bot = (g: Game) => Input;
 
-/** `route` is the path the expert takes at every fork. */
-export function createBot(kind: BotKind, seed = 1, route = 0): Bot {
+/** `route` is the path taken at every fork. Without one, the expert goes left and the clumsy one wherever it happens to be. */
+export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
   const rng = new Rng(seed);
   const input: Input = { x: 0, formation: -1, avalanche: false };
   if (kind === 'idle') return () => input;
@@ -23,6 +23,8 @@ export function createBot(kind: BotKind, seed = 1, route = 0): Bot {
       if (g.ticks % 90 === 0) input.x = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.6, 3.2);
       if (g.ticks % 240 === 0 && rng.next() < 0.4) input.formation = rng.int(3) as Formation;
       if (rng.next() < 0.004) input.avalanche = true;
+      const fork = route === undefined ? undefined : g.forks[g.choices.length];
+      if (fork && fork.s - g.flock.s < 24) input.x = route ? 2.2 : -2.2;
       return input;
     };
   }

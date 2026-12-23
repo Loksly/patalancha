@@ -89,22 +89,22 @@ export const WORLD1: Level[] = [
   },
   {
     // The big one: a brute, a waterfall, and an islet with something for everybody.
-    id: 4, world: 1, start: 24, length: 376, seed: 44, stars: [104, 275],
+    id: 4, world: 1, start: 24, length: 376, seed: 44, stars: [104, 265],
     tips: [{ s: 64, key: 'tip.brute' }, { s: 190, key: 'tip.upgrade' }],
     items: [
       ...gatePair(26, add(20), add(12)),
       horde(50, 0, 7, 150),
       ...gatePair(74, mul(2), add(25)),
-      brute(112, 0, 220),
-      horde(118, 0, 8, 120),
+      brute(112, 0, 160),
+      horde(118, 0, 8, 90),
       waterfall(134),
-      ...gatePair(164, add(30), add(-8)),
-      horde(188, 0, 7.6, 240),
+      ...gatePair(164, add(30), add(10)),
+      horde(188, 0, 7.6, 200),
       fork(202, 52,
         [sign('good', 'gate', 'pearls'), [
           gate(222, 0, up('rate'), { w: 5 }),
           pearls(230, -2, 8, 'wave'),
-          horde(240, -2, 4.4, 200),
+          horde(240, -2, 4.4, 140),
           bomb(246, -2, 10),
         ]],
         [sign('brave', 'big', 'gate'), [
@@ -125,7 +125,7 @@ export const WORLD1: Level[] = [
   },
   {
     // Formations: a narrow way of brushes for the File, or a wide one full of Grime for the Line.
-    id: 5, world: 1, start: 30, length: 386, seed: 55, stars: [123, 296],
+    id: 5, world: 1, start: 30, length: 386, seed: 55, stars: [142, 351],
     tips: [{ s: 6, key: 'tip.formation' }, { s: 52, key: 'tip.drain' }, { s: 156, key: 'tip.shapes' }],
     items: [
       ...gatePair(26, add(30), add(15)),
@@ -140,18 +140,19 @@ export const WORLD1: Level[] = [
         [sign('good', 'brush', 'pearls'), [
           pearls(188, 0, 8),
           gate(196, 0, add(20), { w: 5 }),
-          brush(201, -2.8), brush(201, 2.8), brush(210, -2.3), brush(214, 2.8),
+          // One at a time: a step aside is enough, and the File goes straight through.
+          brush(201, -2.8), brush(212, 2.8),
           pearls(204, 0, 8),
-          horde(222, 0, 3.4, 90),
-          gate(226, 0, add(20), { w: 5 }),
+          horde(222, 0, 3.4, 80),
+          gate(226, 0, add(30), { w: 5 }),
           waterfall(234, { dx: -5, dy: -8 }),
         ]],
         [sign('brave', 'big'), [
           ...gatePair(192, add(-10), add(20)),
           drain(204, -2.2),
-          horde(208, 0, 8.6, 300),
+          horde(208, 0, 8.6, 340),
           drain(216, 2.3),
-          brute(222, 0, 200),
+          brute(222, 0, 280),
           gate(230, 0, add(80), { w: 9 }),
           waterfall(234, { dx: 5, dy: -5 }),
         ]]),

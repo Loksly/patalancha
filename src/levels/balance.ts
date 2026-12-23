@@ -44,7 +44,7 @@ function busy(g: Game): boolean {
   return g.level.length - s < BUSY;
 }
 
-export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers, route = 0): Run {
+export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers, route?: number): Run {
   const g = createGame(level, { modifiers }), bot = createBot(kind, seed, route);
   let peak = g.flock.n, tide = 0, lull = 0, quiet = 0, lip = 0;
   while (g.phase === 'play' && g.ticks < 60 * 240) {
@@ -72,6 +72,9 @@ export const MAX_ROUTE_GAP = 0.35;
 export const MAX_LIP_CROWD = 250;
 /** From this level on, the third star asks for the brave path, played about this well compared with the expert. */
 export const BRAVE_STARS_FROM = 3, BRAVE_SKILL = 0.92;
+
+/** Random players sent down each side of a fork, and how many wins apart are still a draw. */
+const WANDERERS = 24, DRAW = 2;
 
 /** Index of the brave side of the level's fork, or -1. */
 const braveRoute = (level: Level): number => level.items.flatMap((i) => (i.t === 'fork' ? [i.signs.findIndex((s) => s.tone === 'brave')] : []))[0] ?? -1;
@@ -101,6 +104,10 @@ export function report(level: Level, play = playLevel): { line: string; failures
     if (expert.lull > 3) failures.push(`${name}: ${expert.lull.toFixed(1)} s with nothing to do`);
     if (expert.lip > MAX_LIP_CROWD) failures.push(`${name}: a leap takes off with ${expert.lip} Grime around`);
   });
+  const side = braveRoute(level);
+  // What the signs promise: the blue side is never the harder one, not even for somebody who plays badly.
+  const wander = side < 0 ? [] : [1 - side, side].map((route) => Array.from({ length: WANDERERS }, (_, i) => play(level, 'clumsy', i + 1, undefined, route)).filter((r) => r.won).length);
+  if (wander[0]! < wander[1]! - DRAW) failures.push(`${who}: the calm path is harder than the brave one (${wander[0]} random wins against ${wander[1]}, of ${WANDERERS})`);
   const gap = 1 - least / Math.max(1, ...experts.map((r) => r.ducks));
   if (gap >= MAX_ROUTE_GAP) failures.push(`${who}: the paths end ${(gap * 100).toFixed(0)} % apart`);
   if (level.id >= 3 && idle.won) failures.push(`${who}: standing still wins`);
@@ -113,7 +120,7 @@ export function report(level: Level, play = playLevel): { line: string; failures
     if (Math.abs(s - stars[i]!) > Math.max(3, stars[i]! * 0.1)) failures.push(`${who}: stars[${i}] is ${s}, should be about ${stars[i]}`);
   });
   const fmt = (r: Run) => `${r.won ? 'won ' : 'lost'} ${String(r.ducks).padStart(4)} ducks ${r.seconds.toFixed(0).padStart(3)}s ${(r.reached * 100).toFixed(0).padStart(3)}% peak ${r.peak} tide ${r.tide} lull ${r.lull.toFixed(1)} lip ${r.lip} lost ${r.losses}`;
-  const line = `L${level.id}  ${experts.map((r, i) => `expert${experts.length > 1 ? i + 1 : ''} ${fmt(r)}`).join('\n    ')} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}`;
+  const line = `L${level.id}  ${experts.map((r, i) => `expert${experts.length > 1 ? i + 1 : ''} ${fmt(r)}`).join('\n    ')} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}${wander.length ? `\n    calm path ${wander[0]}/${WANDERERS}, brave path ${wander[1]}/${WANDERERS}` : ''}`;
   return { line, failures };
 }
 

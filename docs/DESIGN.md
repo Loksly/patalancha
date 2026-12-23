@@ -133,7 +133,7 @@ Lo normal es que la bifurcación acabe en un salto: **dos cascadas, y eliges por
 
 - El mapa marca con dos puntitos los caminos ya recorridos de cada nivel; la medalla «Exploradora» pide recorrerlos todos.
 - En la simulación, `{ t: 'fork'; s; length; paths: Item[][]; signs: Sign[] }` y `{ t: 'leap'; s; kind }`. Solo existen los objetos del camino elegido; el otro es decorado.
-- Equilibrio: el experto debe ganar por **cualquiera** de los caminos y acabar con una diferencia de patos menor del 35 % entre ellos; ninguno puede ser siempre el mejor.
+- Equilibrio: el experto debe ganar por **cualquiera** de los caminos y acabar con una diferencia de patos menor del 35 % entre ellos; ninguno puede ser siempre el mejor. El cartel azul cumple lo que promete: el robot torpe nunca gana menos por él que por el naranja (24 partidas por cada lado, con un margen de 2).
 - Reparto: salto en todos los niveles sin jefe, desde el 1; bifurcaciones desde el 2. En el río sin fin, una bifurcación cada 60 s.
 
 ## 3. La Mugre
