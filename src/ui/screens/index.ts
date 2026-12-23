@@ -28,7 +28,9 @@ export class Screens {
   show(name: ScreenName, arg = 0): void {
     this.hide();
     this.mount(name, arg);
+    // Something always holds the focus, so Enter and the gamepad work from the first press.
     this.root.querySelector<HTMLElement>('[data-main]')?.focus({ preventScroll: true });
+    if (!this.root.contains(document.activeElement)) this.root.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
   }
 
   result(data: ResultData): void {
