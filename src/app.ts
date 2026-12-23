@@ -90,6 +90,8 @@ export class App {
       this.apply();
       this.resize();
       this.loadShowcase();
+      // Put the flock in place without drawing, so the first pictures already have everyone in them.
+      this.frame(0, false);
       this.prepared = this.view.prepare();
       if (this.screens.name === 'wardrobe') this.screens.refresh();
       done();
@@ -282,13 +284,24 @@ export class App {
     } else if (phase === 'lost' && (this.endWait += dt) > 1.1) this.finish();
   }
 
+  /** A panel hides most of the scene: half the frames are plenty, and the phone stays cool. */
+  private covered(): boolean {
+    return this.mode !== 'play' && this.screens.name !== 'home' && this.screens.name !== 'wardrobe';
+  }
+
   run(): void {
+    let owed = 0, rest = false;
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
       this.controls.poll(this.mode === 'play' ? this.game : null, dt);
       // Nothing is drawn or simulated behind the menu until its shaders are built.
-      if (this.view.ready || this.mode !== 'menu') this.frame(dt);
+      rest = this.covered() && !rest;
+      owed += dt;
+      if (!rest) {
+        if (this.view.ready || this.mode !== 'menu') this.frame(Math.min(0.1, owed));
+        owed = 0;
+      }
       this.score(dt);
       if (this.mode === 'play') this.quality.sample(dt, this.quiet(), this.view.gpuMs);
       else if (this.mode === 'result') this.quality.calm();

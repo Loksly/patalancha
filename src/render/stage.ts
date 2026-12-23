@@ -1,5 +1,5 @@
 import {
-  NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ExtrudeGeometry, SphereGeometry, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -30,6 +30,9 @@ export function studio(gl: WebGLRenderer, w: WorldLook) {
   }
   const pm = new PMREMGenerator(gl), t = pm.fromScene(s, 0.02).texture; pm.dispose(); return t;
 }
+
+const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.parent));
 
 export class Stage {
   readonly gl: WebGLRenderer; readonly scene = new Scene(); readonly camera = new PerspectiveCamera(46, 1, 0.5, 220); readonly field = new WaterField();
@@ -104,6 +107,62 @@ export class Stage {
     this.gl.setRenderTarget(null);
     return done;
   }
+  private hurried = false;
+  private shown: (() => void)[] = [];
+  /**
+   * The first pictures, a little at a time. Drawing everything at once compiles every shader the
+   * precompiler cannot reach (shadows, water, bloom) in one long freeze on a phone; here each frame
+   * pays for one thing only.
+   */
+  async reveal(): Promise<void> {
+    const hidden: Mesh[] = [];
+    this.scene.traverse((o) => { if ((o as Mesh).isMesh && o.visible) { o.visible = false; hidden.push(o as Mesh); } });
+    this.shown = hidden.map((o) => () => { o.visible = true; });
+    this.field.update(this.gl, 0, 1 / 60);
+    await nextFrame();
+    this.gl.render(this.scene, this.camera);
+    await nextFrame();
+    const passes = this.composer?.passes.slice(1) ?? [];
+    for (const pass of passes) pass.enabled = false;
+    // The scene pass alone, then each effect on top of it.
+    for (let i = 0; i <= passes.length && !this.hurried; i++) {
+      if (i) passes[i - 1]!.enabled = true;
+      this.draw(0);
+      await nextFrame();
+    }
+    for (const pass of passes) pass.enabled = true;
+    while (this.shown.length && !this.hurried) {
+      this.shown.shift()!();
+      this.draw(0);
+      await nextFrame();
+    }
+    this.hurry();
+  }
+
+  /** Play cannot wait: show everything now and let whatever is left be paid at once. */
+  hurry(): void {
+    this.hurried = true;
+    for (const show of this.shown.splice(0)) show();
+    for (const pass of this.composer?.passes ?? []) pass.enabled = true;
+  }
+
+  /** `warm` for a screen already being watched: one hidden or empty object per frame, never seen. */
+  async warmGently(): Promise<void> {
+    const idle: Mesh[] = [];
+    this.scene.traverse((o) => { if ((o as Mesh).isMesh && (!shows(o) || (o instanceof InstancedMesh && o.count === 0))) idle.push(o as Mesh); });
+    for (const mesh of idle) {
+      const undo: (() => void)[] = [];
+      for (let o: Object3D | null = mesh; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
+      if (mesh.frustumCulled) { mesh.frustumCulled = false; undo.push(() => { mesh.frustumCulled = true; }); }
+      if (mesh instanceof InstancedMesh && mesh.count === 0) { mesh.count = 1; undo.push(() => { mesh.count = 0; }); }
+      this.draw(0);
+      for (const u of undo) u();
+      // Drawn over before the browser shows anything: the player never sees the odd one out.
+      this.draw(0);
+      await nextFrame();
+    }
+  }
+
   /** One throwaway frame with everything in it, so shaders, textures and buffers are ready before they are needed. */
   warm(): void {
     const undo: (() => void)[] = [];

@@ -127,7 +127,9 @@ export class Cascade {
   aim(camera: PerspectiveCamera): void {
     const u = Math.min(1, this.time / 1.5), e = u * u * (3 - 2 * u), portrait = camera.aspect < 0.9;
     const z = this.tub.position.z;
-    const to = new Vector3(0, portrait ? 12 : 6, z - (portrait ? 29 : 20)), look = new Vector3(0, FLOOR + (portrait ? 5 : 4.4), z);
+    // On a wide screen the result panel sits to the right: aim past the tub so it stays in view.
+    const side = portrait ? 0 : -4.5;
+    const to = new Vector3(side, portrait ? 12 : 6, z - (portrait ? 29 : 20)), look = new Vector3(side, FLOOR + (portrait ? 5 : 4.4), z);
     camera.position.copy(this.from).lerp(to, e);
     // Swing wide on the way so the camera does not cut through the channel.
     camera.position.x += Math.sin(e * Math.PI) * 17;

@@ -38,7 +38,7 @@ const film = (tone: GateTone, instanced = false) => new ShaderMaterial({
       gl_FragColor = vec4(c, mix(.86, .97, glow));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }`, transparent: true, side: DoubleSide, depthWrite: false, blending: NormalBlending });
+    }`, transparent: true, side: DoubleSide, forceSinglePass: true, depthWrite: false, blending: NormalBlending });
 
 const HEIGHT = 1.9;
 /** One candy pole with its knob, standing on the water at `x`. */

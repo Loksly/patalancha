@@ -24,7 +24,7 @@ export function waveMesh(width: number): Mesh {
   }
   g.setAttribute('position', p as BufferAttribute);
   const m = new Mesh(g, new ShaderMaterial({
-    uniforms: { uTime: clock, uSwell: { value: 1 } }, transparent: true, side: DoubleSide, depthWrite: false,
+    uniforms: { uTime: clock, uSwell: { value: 1 } }, transparent: true, side: DoubleSide, forceSinglePass: true, depthWrite: false,
     vertexShader: `uniform float uTime, uSwell; varying vec2 vUv; varying float vX;
       void main(){ vUv = uv; vX = position.x; vec3 p = position;
         float ripple = 1. + .2 * sin(p.x * 1.6 + uTime * 6.) + .12 * sin(p.x * 3.9 - uTime * 9.);

@@ -129,11 +129,11 @@ export class GameView {
 
   /** False until the shaders of the menu are built; drawing earlier would stall on them. */
   ready = false;
-  /** Compile what the menu shows, then sculpt the rest in idle time and get it all to the GPU. */
+  /** Compile what the menu shows and draw it piece by piece, then sculpt the rest in idle time. */
   prepare(): Promise<void> {
-    return this.stage.compile().then(() => {
+    return this.stage.compile().then(() => this.stage.reveal()).then(() => {
       this.ready = true;
-      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => { this.stage.warm(); done(); })));
+      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
     });
   }
   get gpuMs(): number { return this.stage.timer.ms; }
@@ -146,7 +146,7 @@ export class GameView {
   setQuality(q: Quality): void { this.stage.setQuality(q); }
 
   load(game: Game): void {
-    if (this.warmUp) this.forge.finish();
+    if (this.warmUp) { this.stage.hurry(); this.forge.finish(); }
     this.labels.clear();
     this.debris.list.length = 0;
     this.flashes.clear();
@@ -449,10 +449,12 @@ export class GameView {
   }
 
   private drawDebris(): void {
+    // A crowd in the air gets the low poly model: it tumbles too fast to tell, and casts no shadow.
+    const grime = this.debris.list.length > 60 ? this.far : this.near;
     for (const d of this.debris.list) {
       const shrink = d.scale * Math.min(1, (1 - d.age / d.life) * 2.5);
       if (d.y < -1.5) continue;
-      (d.kind === 4 ? this.ducks : this.near[d.kind]!).put(d.x, d.y, d.z, d.yaw, d.pitch, 0, shrink);
+      (d.kind === 4 ? this.ducks : grime[d.kind]!).put(d.x, d.y, d.z, d.yaw, d.pitch, 0, shrink);
     }
   }
 

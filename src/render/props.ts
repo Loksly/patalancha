@@ -89,7 +89,7 @@ export function waterfallMesh(width: number, drop: number, reach: number): Mesh 
     p.setXYZ(i, p.getX(i) * (1 - u * 0.25), -drop * u * u, -reach * u);
   }
   const m = new Mesh(g, new ShaderMaterial({
-    uniforms: { uTime: clock }, transparent: true, side: DoubleSide, depthWrite: false,
+    uniforms: { uTime: clock }, transparent: true, side: DoubleSide, forceSinglePass: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uTime; varying vec2 vUv;
       void main(){ float fall = 1. - vUv.y; float s = sin(vUv.x * 43. + sin(vUv.x * 17.) * 3.) * .5 + .5;
