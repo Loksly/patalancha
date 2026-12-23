@@ -113,11 +113,11 @@ La bandada salta por una **cascada** a una bañera de cristal: cuantos más pato
 
 ![](img/lookdev-grime.jpg)
 
-Duerme hasta estar a 34 u; entonces avanza, y a menos de 10 u corrige hacia la bandada. **Al tocarse, vida contra vida, 1 a 1.**
+Duerme hasta estar a 34 u; entonces avanza, y a menos de 10 u corrige hacia la bandada. **Al tocarse, vida contra vida, 1 a 1**, salvo los Pringues: hacen falta 3 para tumbar un pato, y por eso pueden venir a cientos.
 
 | Id | Nombre | Vida | Vel. | Detalle |
 |---|---|---|---|---|
-| `gunk` | Pringue | 1 | 2,2 | va en masa |
+| `gunk` | Pringue | 1 | 2,2 | va en masa; 1/3 de daño al tocar |
 | `fluff` | Pelusa | 1 | 5 | zigzag; llega antes que los demás |
 | `crust` | Costra | 12 | 1,4 | las gotas le hacen la mitad (mín. 0,5); bombas y avalancha, el doble |
 | `mold` | Moho | 6 | 1,8 | al morir suelta 3 Pringues |
@@ -210,6 +210,8 @@ src/store/    Perfiles y guardado.   src/i18n/  es, en.   src/app.ts  Une todo.
 
 - el experto gana los 24 niveles en Normal sin tácticas;
 - el quieto no gana ninguno a partir del 3;
+- los primeros niveles perdonan: el torpe gana siempre el 1, y al menos 4 de 5 veces el 2 y 3 de 5 el 3;
+- **hay marea**: hordas de 250 Pringues o más desde el nivel 1, y nunca más de 3 s sin nada que hacer en pantalla;
 - a partir del 7, el torpe pierde o acaba con menos del 60 % de los patos del experto (**elegir importa**);
 - duración entre 40 y 75 s (jefes, hasta 110 s);
 - estrellas: `stars[0]` = 45 % y `stars[1]` = 80 % de los patos finales del experto.
