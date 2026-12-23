@@ -14,7 +14,7 @@ import { smooth, type Offset } from './track';
 
 const MAX_LINKS = 34, LINK_STEP = 0.46, LEAVING = 1.4;
 /** How much bigger than modelled it stands, and how far it leans back to show its face to the camera above. */
-const SIZE = 1.45, LEAN = -0.3;
+const SIZE = 1.95, LEAN = -0.3;
 const ALONG = new Vector3(1, 0, 0);
 
 /** Eased pose of the whole body; `chain` is 0 at rest and 1 when the chain does what `end` says. */
@@ -146,7 +146,8 @@ export class BossShow {
     this.skin.color.setRGB(1, 1 - hot * 0.22, 1 - hot * 0.26);
     const blink = boss.mood === 'dying' && Math.sin(boss.time * (14 + boss.time * 16)) > 0 ? 0.5 : 0;
     this.skin.emissive.setHex(0xffffff);
-    this.skin.emissiveIntensity = calm ? 0 : Math.max(boss.flash * 0.05, blink * 0.2);
+    // Under steady fire a plain flash would never go out and wash the colour away: it flickers instead.
+    this.skin.emissiveIntensity = calm ? 0 : Math.max(boss.flash * Math.max(0, Math.sin(time * 40)) * 0.022, blink * 0.2);
 
     this.drawChain(lift + sink, time, boss.mood === 'beaten');
     this.body.updateMatrixWorld();
@@ -184,7 +185,7 @@ export class BossShow {
           want.pitch = -0.18;
           want.chain = 1;
           want.squash = 1.08;
-          this.aim.set(boss.side * 3.4, 7 + Math.sin(time * 20) * 0.3, 1.5);
+          this.aim.set(boss.side * 3.1, 5 + Math.sin(time * 20) * 0.25, 1.5);
         } else {
           want.y = Math.abs(Math.sin(t * 11)) * 0.7;
           want.squash = 1 - Math.max(0, Math.cos(t * 22)) * 0.12;

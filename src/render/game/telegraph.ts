@@ -26,7 +26,7 @@ function mark(): { mesh: Mesh; fill: { value: number }; round: { value: number }
           float a = atan(p.y, p.x);
           float arm = smoothstep(.2, .75, sin(a * 3. + r * 10. + uTime * 7.));
           float ring = smoothstep(.84, .9, r);
-          alpha = .22 + arm * .45 + ring * .7; hot = step(r, uFill);
+          alpha = .34 + arm * .5 + ring; hot = step(r, uFill);
         } else {
           // Distance to the edge, in units, for a border that is the same width all round.
           vec2 d = uSize * .5 - abs(p);
@@ -36,8 +36,8 @@ function mark(): { mesh: Mesh; fill: { value: number }; round: { value: number }
         }
         vec3 c = mix(vec3(1., .78, .1), vec3(1., .16, .1), hot);
         float beat = .82 + .18 * sin(uTime * 18.);
-        // Over the ducks too, faintly enough to count them: they are what is about to be hit.
-        gl_FragColor = vec4(c, clamp(alpha * beat * (.75 + hot * .25), 0., .92) * .72);
+        // Over the ducks too: they are what is about to be hit, and yellow hides a faint orange.
+        gl_FragColor = vec4(c, clamp(alpha * beat * (.8 + hot * .2), 0., 1.) * .86);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

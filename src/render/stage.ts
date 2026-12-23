@@ -104,7 +104,7 @@ export class Stage {
     // Facing a boss the camera comes down, to meet it more nearly eye to eye.
     const up = (portrait ? 19.5 : 12.5) - facing * (portrait ? 6 : 3), back = (portrait ? 13.5 : 14) + facing * (portrait ? 1.5 : 0);
     this.camera.position.set(x + sway * 0.35, y + up, z + back);
-    this.look.set(x + sway * 0.2, y + facing * 1.5, z - (portrait ? 7 : 8.5));
+    this.look.set(x + sway * 0.2, y + facing * (portrait ? 1.5 : 2.7), z - (portrait ? 7 : 8.5));
     this.camera.position.sub(this.look).multiplyScalar(zoom).add(this.look);
     if (leap) {
       const far = portrait ? 27 : 20, angle = leap.angle * leap.side;

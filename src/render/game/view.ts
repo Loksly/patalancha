@@ -473,7 +473,7 @@ export class GameView {
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
     const here = this.at(s), centre = here.x;
     this.ride(game, s, here.y, dt);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : -0.07), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -531,7 +531,7 @@ export class GameView {
     const o = this.at(s);
     if (game.boss?.mood === 'open') {
       const at = this.boss.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 1.5, at.z, camera);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
     }
     // Ahead of the flock, except on a wide screen facing a boss: there it would cover the face.
     const over = this.facing > 0.5 && camera.aspect >= 0.9 ? f.halfD + 0.4 : -f.halfD - 0.9;
