@@ -9,7 +9,7 @@ const MAX_IMPORT = 200_000;
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
-export interface LevelResult { level: number; won: boolean; stars: number; score: number; pearls: number }
+export interface LevelResult { level: number; won: boolean; stars: number; score: number; pearls: number; paths?: number }
 
 export class Store {
   data: SaveData;
@@ -94,6 +94,8 @@ export class Store {
     const record = r.won && r.score > (p.best[key] ?? 0);
     // Pearls picked up count even when the level is lost.
     p.pearls += r.pearls;
+    // A path travelled counts too, however the level ended.
+    if (r.paths) p.paths[key] = (p.paths[key] ?? 0) | r.paths;
     if (r.won) {
       p.unlocked = Math.max(p.unlocked, Math.min(LEVEL_SLOTS, r.level + 1));
       p.stars[key] = Math.max(p.stars[key] ?? 0, r.stars);

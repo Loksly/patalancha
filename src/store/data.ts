@@ -3,7 +3,7 @@ import { SKINS, TRAILS, type SkinId, type TrailId } from './catalog';
 import { TACTICS, type TacticId } from '../sim/tactics';
 import type { Difficulty } from '../sim/types';
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const MAX_PROFILES = 6;
 export const NAME_LENGTH = 12;
 export const LEVEL_SLOTS = 24;
@@ -29,6 +29,8 @@ export interface Profile {
   unlocked: number;
   stars: Record<string, number>;
   best: Record<string, number>;
+  /** Paths travelled at the fork of each level, one bit per path. */
+  paths: Record<string, number>;
   pearls: number;
   skins: SkinId[];
   trails: TrailId[];
@@ -41,7 +43,7 @@ export interface SaveData { v: number; active: string; profiles: Profile[] }
 export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibration: true, quality: 'auto', lang: 'auto', motion: 'auto' });
 
 export const newProfile = (id: string, name = ''): Profile => ({
-  id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {},
+  id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
 });
 
@@ -97,6 +99,7 @@ function profile(v: unknown): Profile | null {
     unlocked: int(v.unlocked, 1, LEVEL_SLOTS, 1),
     stars: perLevel(v.stars, 3),
     best: perLevel(v.best, MAX_NUMBER),
+    paths: perLevel(v.paths, 7),
     pearls: int(v.pearls, 0, MAX_NUMBER, 0),
     skins, trails,
     tactics: listOf(v.tactics, TACTICS).slice(0, 2),
@@ -119,7 +122,13 @@ export function validate(v: unknown): SaveData | null {
 
 /** `MIGRATIONS[n]` turns a version n save into version n + 1. */
 export type Migrations = Record<number, (old: Record<string, unknown>) => Record<string, unknown>>;
-export const MIGRATIONS: Migrations = {};
+export const MIGRATIONS: Migrations = {
+  // Version 2 remembers which way the flock went at each fork.
+  1: (old) => ({
+    ...old,
+    profiles: Array.isArray(old.profiles) ? old.profiles.map((p) => (isObject(p) ? { ...p, paths: {} } : p)) : old.profiles,
+  }),
+};
 
 export function migrate(v: unknown, migrations: Migrations = MIGRATIONS, target = VERSION): unknown {
   if (!isObject(v) || typeof v.v !== 'number') return null;

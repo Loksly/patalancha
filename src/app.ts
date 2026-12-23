@@ -216,7 +216,8 @@ export class App {
     const g = this.game, won = g.phase === 'won', id = g.level.id, p = this.store.profile;
     const first = !Object.keys(p.stars).length;
     const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
-    const record = this.store.finish({ level: id, won, stars: g.stars, score, pearls });
+    const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
+    const record = this.store.finish({ level: id, won, stars: g.stars, score, pearls, paths });
     if (won && first) keepStorage();
     this.setMode('result');
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record });

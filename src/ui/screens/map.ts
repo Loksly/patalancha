@@ -20,8 +20,15 @@ export function map(ctx: Ctx): View {
   channel.innerHTML = `<path class="edge" d="${path}"/><path class="water" d="${path}"/>`;
   const nodes = Array.from({ length: LEVEL_SLOTS }, (_, i) => {
     const id = i + 1, ready = id <= ctx.levels.length, open = ready && id <= p.unlocked, stars = p.stars[String(id)] ?? 0;
-    const label = !ready ? `${t('level')} ${id}: ${t('soon')}` : `${t('level')} ${id}: ${t(`level.${id}`)}${open ? '' : `, ${t('locked')}`}`;
-    const b = button(h('span', {}, h('b', {}, String(id)), h('small', {}, open ? starsText(stars) : ready ? '🔒' : t('soon'))),
+    let label = !ready ? `${t('level')} ${id}: ${t('soon')}` : `${t('level')} ${id}: ${t(`level.${id}`)}${open ? '' : `, ${t('locked')}`}`;
+    // One dot per way through the level, filled once it has been swum.
+    const forks = ctx.levels[i]?.items.flatMap((item) => (item.t === 'fork' ? [item.paths.length] : []))[0] ?? 0;
+    const swum = p.paths[String(id)] ?? 0;
+    const dots = open && forks
+      ? h('span', { class: 'ways', 'aria-hidden': 'true' }, ...Array.from({ length: forks }, (_, k) => h('i', { class: swum & (1 << k) ? 'done' : '' })))
+      : '';
+    if (dots) label += `, ${t('paths', { n: [0, 1, 2].filter((k) => swum & (1 << k)).length, of: forks })}`;
+    const b = button(h('span', {}, h('b', {}, String(id)), h('small', {}, open ? starsText(stars) : ready ? '🔒' : t('soon')), dots),
       `node${id === next ? ' on' : ''}${ready ? '' : ' later'}`, () => ctx.go('prep', id), { 'aria-label': label, ...(open ? {} : { disabled: '' }) });
     b.style.left = `${sway(i)}%`;
     b.style.top = `${y(i)}px`;

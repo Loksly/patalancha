@@ -64,9 +64,23 @@ describe('store', () => {
     expect(migrate({}, steps, 3)).toBeNull();
   });
 
+  it('brings a version 1 save forward with no paths travelled', () => {
+    const old = JSON.stringify({ v: 1, active: 'a', profiles: [{ id: 'a', name: 'Ana', stars: { 2: 3 }, unlocked: 3, pearls: 40 }] });
+    const s = new Store(memory({ [KEY]: old }));
+    expect(s.recovered).toBe(false);
+    expect([s.data.v, s.profile.name, s.profile.pearls, s.profile.stars, s.profile.paths]).toEqual([2, 'Ana', 40, { 2: 3 }, {}]);
+  });
+
+  it('remembers every path travelled, won or not', () => {
+    const s = new Store(memory());
+    s.finish({ level: 2, won: false, stars: 0, score: 0, pearls: 0, paths: 1 });
+    s.finish({ level: 2, won: true, stars: 1, score: 10, pearls: 0, paths: 2 });
+    expect(s.profile.paths).toEqual({ 2: 3 });
+  });
+
   it('validates every field on the way in', () => {
     const data = validate({
-      v: 1, active: 'ghost',
+      v: 2, active: 'ghost',
       profiles: [
         {
           id: 'a', name: '  <b>Ana de los Patitos\u0007  ', skin: 'ninja', trail: 'plasma', difficulty: 'hard', unlocked: 400,
