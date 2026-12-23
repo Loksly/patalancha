@@ -237,7 +237,9 @@ export function contact(g: Game): void {
     }
   }
   f.blocked = false;
-  for (const j of g.brutes.slice()) {
+  // Backwards: a brute that dies leaves the list.
+  for (let n = g.brutes.length - 1; n >= 0; n--) {
+    const j = g.brutes[n]!;
     const radius = enemyRadius(g, j);
     let touching = -1;
     for (let i = 0; i < b.count && touching < 0; i++) {

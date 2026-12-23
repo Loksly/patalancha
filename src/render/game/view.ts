@@ -10,7 +10,7 @@ import { Fx } from '../fx';
 import { clock, Herd, toyMaterial } from '../materials';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, roleGeometry, type SkinId } from '../models';
 import { BATHROOM, Stage, type Quality } from '../stage';
-import { CASCADE_SECONDS, Cascade } from './cascade';
+import { Cascade } from './cascade';
 import { Debris } from './debris';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
@@ -113,7 +113,6 @@ export class GameView {
   skipCascade(): void { if (this.cascade.time > 0.4) this.cascade.skip(); }
   get drawCalls(): number { return this.stage.gl.info.render.calls; }
   get triangles(): number { return this.stage.gl.info.render.triangles; }
-  get seconds(): number { return CASCADE_SECONDS; }
 
   /** To be called after every sim step, while its events are still there. */
   consume(game: Game): void {
