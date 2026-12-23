@@ -1,9 +1,12 @@
 /** Giant bathroom things drifting in the sea below the channel. */
-import { BufferGeometry, CylinderGeometry, TorusGeometry } from 'three';
+import { BufferGeometry, Color, CylinderGeometry, TorusGeometry } from 'three';
 import { place } from './models';
 import { blend, carve, ellipsoid, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
+const SUDS = new Color(0xf6fdff);
 export function decorGeometry(kind: 'foam' | 'soap' | 'sponge' | 'bottle' | 'ring', color = 0xffffff): BufferGeometry {
-  if (kind === 'foam') { const b = [...Array(13)].map((_, i) => { const a = i * 2.4, r = Math.sqrt(i) * 0.95; return sphere(Math.cos(a) * r, 0.1 + Math.max(0, 0.9 - r * 0.25), Math.sin(a) * r, 1.25 - r * 0.17); }); return sculpt(blend(0.12, ...b), { bounds: [-4.6, -0.6, -4.6, 4.6, 2.6, 4.6], cell: 0.28, color: 0xf6fdff, ao: 0.45, aoDistance: 0.5 }); }
+  if (kind === 'foam') { const b = [...Array(13)].map((_, i) => { const a = i * 2.4, r = Math.sqrt(i) * 0.95; return sphere(Math.cos(a) * r, 0.1 + Math.max(0, 0.9 - r * 0.25), Math.sin(a) * r, 1.25 - r * 0.17); }); return sculpt(blend(0.12, ...b), { bounds: [-4.6, -0.6, -4.6, 4.6, 2.6, 4.6], cell: 0.28, ao: 0.16, aoDistance: 0.5,
+    // Suds pick up the blue of the sea in their folds; plain grey occlusion made them look like rocks.
+    color: (_x, y, _z, out) => out.setRGB(0.5, 0.78, 1).lerp(SUDS, Math.max(0, Math.min(1, (y + 0.1) / 1.3))) }); }
   if (kind === 'soap') return sculpt(carve(roundBox(0, 0.6, 0, 3, 0.9, 1.9, 0.7), ellipsoid(0, 1.62, 0, 2, 0.35, 1.1), 0.2), { bounds: [-3.4, -0.6, -2.4, 3.4, 2, 2.4], cell: 0.24, color, ao: 0.5, aoDistance: 0.5 });
   if (kind === 'sponge') { const holes = [...Array(16)].map((_, i) => sphere(((i * 53) % 50) / 10 - 2.5, 1.55 - (i % 3) * 0.35, ((i * 31) % 32) / 10 - 1.6, 0.26 + (i % 4) * 0.07)); const box = roundBox(0, 0.7, 0, 2.9, 1, 1.9, 0.35); return sculpt((x, y, z) => { let d = box(x, y, z); for (const h of holes) d = Math.max(d, -h(x, y, z)); return d; }, { bounds: [-3.3, -0.6, -2.3, 3.3, 2.1, 2.3], cell: 0.17, color, ao: 0.8, aoDistance: 0.4 }); }
   if (kind === 'bottle') return fuse(

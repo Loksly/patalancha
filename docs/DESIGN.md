@@ -214,7 +214,7 @@ src/store/    Perfiles y guardado.   src/i18n/  es, en.   src/app.ts  Une todo.
 - **hay marea**: hordas de 250 Pringues o más desde el nivel 1, y nunca más de 3 s sin nada que hacer en pantalla;
 - a partir del 7, el torpe pierde o acaba con menos del 60 % de los patos del experto (**elegir importa**);
 - duración entre 40 y 75 s (jefes, hasta 110 s);
-- estrellas: `stars[0]` = 45 % y `stars[1]` = 80 % de los patos finales del experto.
+- estrellas: `stars[0]` = 45 % y `stars[1]` = 80 % de los patos finales del experto (92 % en los niveles 4 y 5: la tercera hay que ganársela).
 
 ## 7. Imagen
 
@@ -255,4 +255,4 @@ Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récor
 
 ## 11. Fuera de alcance
 
-Multijugador, cuentas, clasificación en línea, servidor, telemetría de cualquier tipo y pagos. No es que falten: es que no van.
+Multijugador, cuentas, clasificación en línea, servidor, telemetría de los jugadores y pagos. (`npm run field` mide en los dispositivos propios durante el desarrollo; no se compila en la versión pública.) No es que falten: es que no van.

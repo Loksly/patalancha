@@ -13,7 +13,7 @@ export class Scenery {
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
     const later = (make: () => BufferGeometry, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), make);
     // The mounds are matte and dimmed: ducks and Grime must own the contrast.
-    this.foam = later(() => decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.12, bleed: 0 }), 70);
+    this.foam = later(() => decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.1, bleed: 0.08 }), 70);
     this.props = ([['soap', 0xff9ccf], ['sponge', 0xffd23c], ['bottle', 0xff7a3d], ['ring', 0xff4f6e], ['bottle', 0x7b6cff], ['soap', 0x9be36a]] as const)
       .map(([kind, color]) => later(() => decorGeometry(kind, color), rubber, 8));
     this.group.add(this.foam.mesh, ...this.props.map((p) => p.mesh));
@@ -29,7 +29,7 @@ export class Scenery {
         if (s > until) continue;
         const x = side * (9.5 + h * 17 + (side > 0 ? 0.6 : 0));
         const size = 0.4 + hash(k + 3, side) * 0.85;
-        this.foam.put(x, -9.2 + Math.sin(time * 0.8 + k) * 0.15, -s, h * 6, 0, 0, size, size, 0, 0.7);
+        this.foam.put(x, -9.2 + Math.sin(time * 0.8 + k) * 0.15, -s, h * 6, 0, 0, size, size, 0, 0.86);
       }
     }
     for (let k = Math.floor((near - 30) / 13); k < (near + 105) / 13; k++) {
