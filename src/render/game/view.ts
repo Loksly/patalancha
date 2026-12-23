@@ -564,7 +564,9 @@ export class GameView {
         const ahead = m.s - s;
         if (ahead < -12 || ahead > 70 || m.s < gone) continue;
         const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
-        (ahead > FAR ? this.far[m.kind]! : this.near[m.kind]!).put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
+        // Scenery until it is real: the low model, and half the crowd when it is far off.
+        if (ahead > 40 && m.phase < Math.PI) continue;
+        this.far[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }
       for (const b of g.brutes) {
         if (b.s - s < -12 || b.s - s > 70) continue;

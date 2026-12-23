@@ -71,9 +71,9 @@ export class Stage {
   private place(s: number): void {
     let n = 0;
     for (const p of this.pieces) {
-      if (n >= CHANNELS || p.to < s - 30 || p.from > s + 130) continue;
+      if (n >= CHANNELS || p.to < s - 30 || p.from > s + 90) continue;
       const c = this.channels[n++]!;
-      c.set(p);
+      c.set(p, s);
       c.group.position.z = -s;
       c.group.visible = true;
     }

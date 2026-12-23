@@ -7,7 +7,7 @@ import type { ForkItem, Sign, SignIcon } from '../../sim/types';
 import { place } from '../models';
 import { fuse, tinted } from '../sculpt';
 
-const BOARD = 3.5;
+const BOARD = 4.5;
 const TONE: Record<Sign['tone'], [string, string]> = { good: ['#1894ff', '#0b3f9e'], brave: ['#ff5a2c', '#8a1f06'], secret: ['#9b4dff', '#3d0f86'] };
 
 type Ctx = CanvasRenderingContext2D;
@@ -80,25 +80,30 @@ function board(sign: Sign): CanvasTexture {
   return t;
 }
 
-/** A sandbar shaped like a drop, its point facing whoever arrives, with a float and a few toys on it. */
+/** A round-backed islet of sand and grass, its point facing whoever arrives, with a palm and a float. */
 function islet(rubber: MeshStandardMaterial): Mesh {
-  const shape = new Shape();
-  shape.moveTo(0, 0);
-  shape.bezierCurveTo(0.5, 1.5, 1.3, 4, 1.2, 8);
-  shape.bezierCurveTo(1.1, 11, 0.5, 13, 0, 14);
-  shape.bezierCurveTo(-0.5, 13, -1.1, 11, -1.2, 8);
-  shape.bezierCurveTo(-1.3, 4, -0.5, 1.5, 0, 0);
+  const drop = (w: number, from: number, to: number) => {
+    const shape = new Shape(), mid = from + (to - from) * 0.62;
+    shape.moveTo(0, from);
+    shape.bezierCurveTo(w * 0.5, from + 1.2, w, mid - 2.4, w, mid);
+    shape.bezierCurveTo(w, to - 1, w * 0.55, to, 0, to);
+    shape.bezierCurveTo(-w * 0.55, to, -w, to - 1, -w, mid);
+    shape.bezierCurveTo(-w, mid - 2.4, -w * 0.5, from + 1.2, 0, from);
+    return shape;
+  };
   // Drawn in (x, forward) and laid flat: forward becomes -z.
-  const sand = new ExtrudeGeometry(shape, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.22, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
+  const slab = (w: number, from: number, to: number, depth: number, bevel: number) =>
+    new ExtrudeGeometry(drop(w, from, to), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
   const parts = [
-    tinted(sand, 0xffd98a, place(0, -0.1, 0)),
-    tinted(new TorusGeometry(0.75, 0.3, 12, 24), 0xff4f6e, place(0, 0.75, -3.4, Math.PI / 2.3)),
-    tinted(new SphereGeometry(0.55, 18, 14), 0x6fe36a, place(0.2, 0.75, -6.6)),
-    tinted(new CylinderGeometry(0.1, 0.13, 2.4, 10), 0xc98a3f, place(-0.15, 1.6, -9, 0, 0, 0.12)),
+    tinted(slab(1.55, 0, 10.5, 0.3, 0.3), 0xffd98a, place(0, -0.15, 0)),
+    tinted(slab(1, 2.6, 9.8, 0.4, 0.35), 0x5fd15a, place(0, 0.25, 0)),
+    tinted(new TorusGeometry(0.62, 0.26, 12, 24), 0xff4f6e, place(0.15, 0.85, -3.2, Math.PI / 2.3)),
+    tinted(new SphereGeometry(0.6, 18, 14), 0x47c94f, place(-0.35, 1, -8.6)),
+    tinted(new CylinderGeometry(0.13, 0.2, 2.8, 10), 0xc98a3f, place(0.1, 2.2, -6.4, 0, 0, -0.14)),
   ];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    parts.push(tinted(new SphereGeometry(0.5, 12, 8), i % 2 ? 0x2fbf71 : 0x47d98a, place(-0.3 + Math.cos(a) * 0.8, 2.85, -9 + Math.sin(a) * 0.8, 0.5 * Math.sin(a), 0, -0.5 * Math.cos(a), 1.3, 0.22, 0.7)));
+    parts.push(tinted(new SphereGeometry(0.65, 12, 8), i % 2 ? 0x2fbf71 : 0x47d98a, place(0.3 + Math.cos(a) * 0.95, 3.6, -6.4 + Math.sin(a) * 0.95, 0.5 * Math.sin(a), 0, -0.5 * Math.cos(a), 1.45, 0.22, 0.65)));
   }
   const mesh = new Mesh(fuse(...parts), rubber);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -126,13 +131,12 @@ export class Forks {
         const map = board(sign);
         this.textures.push(map);
         const face = new Mesh(new PlaneGeometry(BOARD, BOARD), new MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, side: DoubleSide, forceSinglePass: true, toneMapped: false }));
-        face.position.y = 3.6;
+        face.position.y = 4;
         face.rotation.x = -0.45;
         const post = new Mesh(fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45))), this.rubber);
-        post.castShadow = true;
         const g = new Group();
         g.add(post, face);
-        g.position.set(side ? 2.5 : -2.5, 0, -fork.s + 0.5);
+        g.position.set(side ? 3 : -3, 0, -fork.s + 0.5);
         this.group.add(g);
         return g;
       });
@@ -157,7 +161,7 @@ export class Forks {
         const taken = b.chosen === side, sign = side ? 1 : -1;
         // The board flown under pops away; the other drifts off with its side of the channel.
         const drift = b.chosen >= 0 && !taken ? Math.min(1, b.since / 2) : 0;
-        g.position.x = sign * (2.5 + drift * drift * (3 - 2 * drift) * 6.6);
+        g.position.x = sign * (3 + drift * drift * (3 - 2 * drift) * 6.6);
         g.position.y = height + Math.sin(time * 2.4 + side * 2) * 0.08;
         g.scale.setScalar(taken ? Math.max(0.001, 1 - b.since * 4) : 1);
         if (taken && b.since > 0.25) g.visible = false;

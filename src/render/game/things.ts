@@ -166,7 +166,9 @@ export class Things {
       if (!b.alive || ahead < -10 || ahead > 70) continue;
       const mesh = this.node(b, () => {
         const m = new Mesh(this.shapeOf(b), this.rubber);
-        m.castShadow = m.receiveShadow = true;
+        m.receiveShadow = true;
+        // Previews cast no shadow: two draw calls for what is only scenery would be too much.
+        m.castShadow = !!game;
         return m;
       });
       const o = at(b.s), i = b.s;

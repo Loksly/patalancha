@@ -1,5 +1,6 @@
 /** The waterfalls at every lip in the middle of a level: the fall itself, two side curtains and the mist below. */
 import { Color, Group, Mesh } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Fx } from '../fx';
 import { waterfallMesh } from '../props';
 import type { Lip } from './track';
@@ -9,31 +10,24 @@ const WHITE = new Color(1, 1, 1);
 
 export class Falls {
   readonly group = new Group();
-  private readonly sets: Group[];
+  private readonly sets: Mesh[];
   private lips: readonly Lip[] = [];
   private mist = 0;
 
   constructor() {
     const main = waterfallMesh(9.4, DROP, 6), curtain = waterfallMesh(1.5, DROP + 1.6, 7);
+    // Two sheets, one inside the other, so the water has some body seen from the side; a curtain off each rim.
+    const sheets = mergeGeometries([
+      ...[-5.3, 5.3].map((x) => curtain.geometry.clone().translate(x, 0.55, 0.3)),
+      main.geometry.clone().scale(1, 1, 0.72).translate(0, -0.25, 0),
+      main.geometry,
+    ])!;
     this.sets = Array.from({ length: POOL }, () => {
-      const g = new Group();
-      for (const x of [-5.3, 5.3]) {
-        const side = new Mesh(curtain.geometry, curtain.material);
-        side.position.set(x, 0.55, 0.3);
-        side.renderOrder = 1;
-        g.add(side);
-      }
-      // Two sheets, one inside the other, so the water has some body seen from the side.
-      for (const [x, y, reach] of [[0, 0, 1], [0, -0.25, 0.72]] as const) {
-        const fall = new Mesh(main.geometry, main.material);
-        fall.position.set(x, y, 0);
-        fall.scale.set(1, 1, reach);
-        fall.renderOrder = 1;
-        g.add(fall);
-      }
-      g.visible = false;
-      this.group.add(g);
-      return g;
+      const fall = new Mesh(sheets, main.material);
+      fall.renderOrder = 1;
+      fall.visible = false;
+      this.group.add(fall);
+      return fall;
     });
   }
 
@@ -45,7 +39,7 @@ export class Falls {
     const puff = this.mist > 0.045;
     if (puff) this.mist = 0;
     for (const lip of this.lips) {
-      if (n >= POOL || lip.s - s > 100 || s - lip.s > lip.span + 25) continue;
+      if (n >= POOL || lip.s - s > 80 || s - lip.s > lip.span + 25) continue;
       const g = this.sets[n++]!;
       g.visible = true;
       g.position.set(lip.x, lip.y + 0.02, -lip.s);

@@ -1,5 +1,6 @@
 /** One stretch of inflatable channel: water and two rims, cut to a range of `s` and bent along a fork. */
 import { Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, type Piece } from './game/track';
 import { waterMaterial, type WaterField, type WaterLook } from './water';
 
@@ -33,25 +34,21 @@ export class Channel {
   readonly group = new Group();
   readonly uniforms = channelUniforms();
   readonly water: MeshStandardMaterial & { sync?: () => void };
-  private readonly rims: Mesh[];
+  private readonly rims: Mesh;
 
-  constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry[] }, cells: Texture, field: WaterField) {
+  constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
     this.water = waterMaterial(cells, look.water, field, this.uniforms);
     const surface = new Mesh(shapes.surface, this.water);
     surface.receiveShadow = true;
     surface.frustumCulled = false;
-    const rim = this.rimMaterial(look);
-    this.rims = shapes.rims.map((g) => {
-      const mesh = new Mesh(g, rim);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      return mesh;
-    });
-    this.group.add(surface, ...this.rims);
+    this.rims = new Mesh(shapes.rims, this.rimMaterial(look));
+    this.rims.castShadow = this.rims.receiveShadow = true;
+    this.rims.frustumCulled = false;
+    this.group.add(surface, this.rims);
     this.group.visible = false;
   }
 
-  set(p: Piece): void {
+  set(p: Piece, s: number): void {
     const u = this.uniforms;
     u.uStart.value = -p.from;
     u.uEnd.value = -p.to;
@@ -60,7 +57,8 @@ export class Channel {
     u.uSibling.value = p.sibling;
     this.group.position.set(p.x, p.y, this.group.position.z);
     // The shadow pass does not bend, so a branch would cast its rims in the wrong place.
-    for (const r of this.rims) r.castShadow = !p.bend;
+    // Nor does a stretch beyond the reach of the shadow map need to pay for the pass.
+    this.rims.castShadow = !p.bend && p.from < s + 24;
   }
 
   /** Inflatable candy-striped edge. Stripes are painted in world space, so it can follow the camera for ever. */
@@ -85,9 +83,9 @@ export class Channel {
 }
 
 /** Geometry shared by every stretch: 150 long, from 130 ahead of where it is placed to 20 behind. */
-export function channelShapes(halfWidth: number): { surface: BufferGeometry; rims: BufferGeometry[] } {
+export function channelShapes(halfWidth: number): { surface: BufferGeometry; rims: BufferGeometry } {
   const surface = new PlaneGeometry(halfWidth * 2 + 0.3, 150, 1, 150).rotateX(-Math.PI / 2).translate(0, 0, -55);
-  const rims = [1, -1].map((side) => {
+  const sides = [1, -1].map((side) => {
     const s = new Shape();
     s.absarc(halfWidth + 0.52, 0.12, 0.62, 0, Math.PI * 2, false);
     const g = new ExtrudeGeometry(s, { depth: 150, steps: 100, bevelEnabled: false, curveSegments: 16 });
@@ -95,5 +93,5 @@ export function channelShapes(halfWidth: number): { surface: BufferGeometry; rim
     if (side < 0) g.rotateZ(Math.PI).translate(0, 0.24, 0);
     return g;
   });
-  return { surface, rims };
+  return { surface, rims: mergeGeometries(sides)! };
 }
