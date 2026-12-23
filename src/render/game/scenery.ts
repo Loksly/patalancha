@@ -1,7 +1,7 @@
 /** Giant bathroom things in the sea, recycled along the channel for ever from a hash of their slot. */
 import { BufferGeometry, Group, type MeshStandardMaterial } from 'three';
 import type { Forge } from '../forge';
-import { decorGeometry } from '../decor';
+import type { Recipe } from '../recipes';
 import { Herd, toyMaterial } from '../materials';
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -11,11 +11,11 @@ export class Scenery {
   private readonly foam: Herd;
   private readonly props: Herd[];
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
-    const later = (make: () => BufferGeometry, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), make);
+    const later = (recipe: Recipe, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), recipe);
     // The mounds are matte and dimmed: ducks and Grime must own the contrast.
-    this.foam = later(() => decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.1, bleed: 0.08 }), 70);
+    this.foam = later(['decor', 'foam', 0xffffff], toyMaterial({ roughness: 0.75, rim: 0.1, bleed: 0.08 }), 70);
     this.props = ([['soap', 0xff9ccf], ['sponge', 0xffd23c], ['bottle', 0xff7a3d], ['ring', 0xff4f6e], ['bottle', 0x7b6cff], ['soap', 0x9be36a]] as const)
-      .map(([kind, color]) => later(() => decorGeometry(kind, color), rubber, 8));
+      .map(([kind, color]) => later(['decor', kind, color], rubber, 8));
     this.group.add(this.foam.mesh, ...this.props.map((p) => p.mesh));
   }
 

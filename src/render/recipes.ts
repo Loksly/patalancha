@@ -1,0 +1,25 @@
+/**
+ * Every model that takes long enough to sculpt that it should not be made on the main thread, by
+ * name: a recipe can be sent to a worker, a function cannot.
+ */
+import type { BufferGeometry } from 'three';
+import { decorGeometry, type DecorKind } from './decor';
+import { grimeGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel } from './models';
+import { tubGlassGeometry, tubRimGeometry } from './tub';
+
+export type Recipe =
+  | ['grime', GrimeKind, Lod]
+  | ['role', RoleModel]
+  | ['decor', DecorKind, number]
+  | ['tubGlass']
+  | ['tubRim'];
+
+export function build(recipe: Recipe): BufferGeometry {
+  switch (recipe[0]) {
+    case 'grime': return grimeGeometry(recipe[1], recipe[2]);
+    case 'role': return roleGeometry(recipe[1]);
+    case 'decor': return decorGeometry(recipe[1], recipe[2]);
+    case 'tubGlass': return tubGlassGeometry();
+    case 'tubRim': return tubRimGeometry();
+  }
+}

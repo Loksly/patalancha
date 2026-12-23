@@ -1,35 +1,106 @@
 /**
  * Sculpting every model takes a while on a phone, so only what the menu shows is made at once. The
- * rest is queued and built one model per idle slice, or all at once if play starts first.
+ * rest is sculpted by a worker after the first frame. Should play start before it is done, whatever
+ * play cannot do without is made on the spot. Without a worker, one model per idle slice.
  */
 import { BufferGeometry } from 'three';
 import type { Herd } from './materials';
+import { unpack } from './geometryWire';
+import { build, type Recipe } from './recipes';
+import type { Delivery, Order } from './sculpt.worker';
+
+interface Job { id: number; recipe: Recipe; use: (g: BufferGeometry) => void; urgent: boolean }
 
 export class Forge {
-  private jobs: (() => void)[] = [];
+  private readonly waiting = new Map<number, Job>();
+  private next = 1;
+  private worker?: Worker;
+  private working = false;
+  private done?: () => void;
 
   /** Give `herd` its model later. It draws nothing until then. */
-  later(herd: Herd, make: () => BufferGeometry): Herd {
+  later(herd: Herd, recipe: Recipe): Herd {
     herd.mesh.visible = false;
-    this.job(() => { herd.shape(make()); herd.mesh.visible = true; });
+    this.order(recipe, (g) => { herd.shape(g); herd.mesh.visible = true; });
     return herd;
   }
 
-  job(run: () => void): void { this.jobs.push(run); }
+  /** `urgent` models are in play from the first second of a level; the others can arrive when they arrive. */
+  order(recipe: Recipe, use: (g: BufferGeometry) => void, urgent = true): void {
+    const job = { id: this.next++, recipe, use, urgent };
+    this.waiting.set(job.id, job);
+    if (this.working) this.send(job);
+  }
 
-  /** Build in idle time, then call `done`. */
+  /** Start on the queue, once the first frame is on screen, and call `done` when it is empty. */
   work(done: () => void): void {
+    this.done = done;
+    requestAnimationFrame(() => setTimeout(() => {
+      this.working = true;
+      this.hire();
+      for (const job of this.waiting.values()) this.send(job);
+      this.settle();
+    }, 0));
+  }
+
+  /** Make here and now whatever cannot wait. */
+  finish(): void {
+    for (const job of [...this.waiting.values()]) if (job.urgent || !this.worker) this.make(job);
+  }
+
+  private hire(): void {
+    if (this.worker || typeof Worker === 'undefined') return;
+    try {
+      const worker = new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<Delivery>) => {
+        const job = this.waiting.get(e.data.id);
+        if (!job) return;
+        this.waiting.delete(job.id);
+        job.use(unpack(e.data.wire));
+        this.settle();
+      };
+      // A worker that will not load or dies: carry on the old way.
+      worker.onerror = () => {
+        worker.terminate();
+        this.worker = undefined;
+        for (const job of this.waiting.values()) this.send(job);
+      };
+      this.worker = worker;
+    } catch {
+      // No workers here (a page opened from disk, an old browser).
+    }
+  }
+
+  private send(job: Job): void {
+    if (this.worker) this.worker.postMessage({ id: job.id, recipe: job.recipe } satisfies Order);
+    else this.idle(() => { if (this.waiting.has(job.id)) this.make(job); });
+  }
+
+  private make(job: Job): void {
+    this.waiting.delete(job.id);
+    job.use(build(job.recipe));
+    this.settle();
+  }
+
+  private settle(): void {
+    if (this.waiting.size || !this.done) return;
+    const done = this.done;
+    this.done = undefined;
+    done();
+  }
+
+  private queue: (() => void)[] = [];
+  /** One thing per idle slice, so a frame is never asked for two. */
+  private idle(run: () => void): void {
+    this.queue.push(run);
+    if (this.queue.length > 1) return;
     const slice = () => {
-      this.jobs.shift()?.();
-      if (this.jobs.length) schedule(); else done();
+      this.queue[0]!();
+      this.queue.shift();
+      if (this.queue.length) schedule();
     };
     // The timeout keeps it moving while the menu animation leaves no idle time.
     const schedule = () => ('requestIdleCallback' in window ? requestIdleCallback(slice, { timeout: 80 }) : setTimeout(slice, 30));
-    // Not before the first frame is on screen.
-    requestAnimationFrame(() => setTimeout(schedule, 0));
-  }
-
-  finish(): void {
-    for (const job of this.jobs.splice(0)) job();
+    schedule();
   }
 }

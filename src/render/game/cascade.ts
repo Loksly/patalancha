@@ -4,7 +4,8 @@ import { Color, Group, Mesh, Vector3, type MeshStandardMaterial, type Perspectiv
 import type { Game } from '../../sim/state';
 import type { Fx } from '../fx';
 import type { Herd } from '../materials';
-import { bathtub, TUB, waterfallMesh } from '../props';
+import { waterfallMesh } from '../props';
+import { bathtub, TUB } from '../tub';
 import type { Labels } from './labels';
 
 export const CASCADE_SECONDS = 5;
@@ -22,7 +23,7 @@ interface Jumper { x0: number; z0: number; x1: number; z1: number; delay: number
 
 export class Cascade {
   readonly group = new Group();
-  private water = new Mesh();
+  private readonly water: Mesh;
   private readonly tub = new Group();
   private readonly fall: Mesh;
   private jumpers: Jumper[] = [];
@@ -39,11 +40,11 @@ export class Cascade {
 
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
     // The tub is only seen at the end of a level.
-    forge.job(() => {
-      const t = bathtub(rubber);
-      this.water = t.water;
-      this.tub.add(t.group);
-    });
+    const tub = bathtub(rubber);
+    this.water = tub.water;
+    this.tub.add(tub.group);
+    forge.order(['tubGlass'], tub.glass);
+    forge.order(['tubRim'], tub.rim);
     this.fall = waterfallMesh(9.4, -FLOOR - 1.5, 4.5);
     this.group.add(this.tub, this.fall);
     this.group.visible = false;

@@ -6,7 +6,7 @@ import {
 import { labelTexture } from './gate';
 import { clock } from './materials';
 import { place } from './models';
-import { blend, carve, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
+import { blend, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
 
 export function toyBoxGeometry(): BufferGeometry {
   const body = sculpt(roundBox(0, 0.65, 0, 0.82, 0.65, 0.72, 0.22), { bounds: [-1, -0.1, -0.9, 1, 1.45, 0.9], cell: 0.09, color: 0xff7a1a, ao: 0.4, aoDistance: 0.3 });
@@ -104,22 +104,3 @@ export function waterfallMesh(width: number, drop: number, reach: number): Mesh 
   return m;
 }
 
-export const TUB = { width: 9, depth: 6, height: 6.4 };
-/** A glass bathtub: clear walls, a chunky white rim, gold feet, and a water block that rises. */
-export function bathtub(rubber: MeshStandardMaterial): { group: Group; water: Mesh } {
-  const { width: w, depth: d, height: h } = TUB;
-  const hollow = carve(roundBox(0, h / 2, 0, w / 2 + 0.25, h / 2, d / 2 + 0.25, 1.1), roundBox(0, h / 2 + 0.5, 0, w / 2 - 0.05, h / 2, d / 2 - 0.05, 0.9), 0.1);
-  const glass = new Mesh(sculpt(hollow, { bounds: [-w / 2 - 0.5, -0.2, -d / 2 - 0.5, w / 2 + 0.5, h + 0.3, d / 2 + 0.5], cell: 0.2, color: 0xbfeaff, ao: 0 }),
-    new MeshStandardMaterial({ color: 0xcdefff, transparent: true, opacity: 0.2, roughness: 0.04, depthWrite: false, envMapIntensity: 2.2 }));
-  glass.renderOrder = 4;
-  const lip = carve(roundBox(0, h, 0, w / 2 + 0.55, 0.3, d / 2 + 0.55, 0.3), roundBox(0, h, 0, w / 2 - 0.1, 1, d / 2 - 0.1, 0.9), 0.12);
-  const rim = new Mesh(fuse(
-    sculpt(lip, { bounds: [-w / 2 - 0.8, h - 0.5, -d / 2 - 0.8, w / 2 + 0.8, h + 0.5, d / 2 + 0.8], cell: 0.17, color: 0xffffff, ao: 0.3 }),
-    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => tinted(new SphereGeometry(0.62, 18, 14), 0xffc21a, place(sx * (w / 2 - 0.5), -0.1, sz * (d / 2 - 0.4), 0, 0, 0, 1, 0.8, 1)))),
-  ), rubber);
-  const water = new Mesh(new BoxGeometry(w - 0.3, 1, d - 0.3).translate(0, 0.5, 0),
-    new MeshStandardMaterial({ color: 0x3fe6ff, transparent: true, opacity: 0.8, roughness: 0.08, depthWrite: false, emissive: 0x12a8d8, emissiveIntensity: 0.55 }));
-  water.renderOrder = 2;
-  const g = new Group(); g.add(water, glass, rim);
-  return { group: g, water };
-}

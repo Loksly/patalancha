@@ -3,7 +3,8 @@ import { BufferGeometry, Color, CylinderGeometry, TorusGeometry } from 'three';
 import { place } from './models';
 import { blend, carve, ellipsoid, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
 const SUDS = new Color(0xf6fdff);
-export function decorGeometry(kind: 'foam' | 'soap' | 'sponge' | 'bottle' | 'ring', color = 0xffffff): BufferGeometry {
+export type DecorKind = 'foam' | 'soap' | 'sponge' | 'bottle' | 'ring';
+export function decorGeometry(kind: DecorKind, color = 0xffffff): BufferGeometry {
   if (kind === 'foam') { const b = [...Array(13)].map((_, i) => { const a = i * 2.4, r = Math.sqrt(i) * 0.95; return sphere(Math.cos(a) * r, 0.1 + Math.max(0, 0.9 - r * 0.25), Math.sin(a) * r, 1.25 - r * 0.17); }); return sculpt(blend(0.12, ...b), { bounds: [-4.6, -0.6, -4.6, 4.6, 2.6, 4.6], cell: 0.28, ao: 0.16, aoDistance: 0.5,
     // Suds pick up the blue of the sea in their folds; plain grey occlusion made them look like rocks.
     color: (_x, y, _z, out) => out.setRGB(0.5, 0.78, 1).lerp(SUDS, Math.max(0, Math.min(1, (y + 0.1) / 1.3))) }); }
