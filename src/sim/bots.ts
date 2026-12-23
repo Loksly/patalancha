@@ -39,7 +39,12 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
     }
     const fork = g.forks[g.choices.length];
     input.x = fork && fork.s - g.flock.s < 24 ? (route ? 2.2 : -2.2) : best;
+    // A sweep drawn on the water: nothing matters more than being on the other side.
+    const boss = g.boss;
+    if (boss && boss.move === 'chain' && (boss.mood === 'tell' || (boss.mood === 'strike' && boss.time < 0.1))) input.x = -boss.side * 3.6;
     input.formation = pickFormation(g);
+    // Narrow is what gets a big flock clear of a sweep.
+    if (boss && boss.move === 'chain' && boss.mood === 'tell' && g.flock.halfW > 2.4) input.formation = FILE;
     input.avalanche = wantsAvalanche(g);
     return input;
   };
@@ -51,10 +56,15 @@ function rate(g: Game, x: number): number {
   let score = 0;
   const seenPairs: number[] = [];
   // Only the next few gates matter; a nearer choice is a more certain one.
+  const boss = g.boss;
+  if (boss && boss.mood !== 'waiting' && boss.mood !== 'beaten') {
+    const off = Math.abs(x - boss.x);
+    score += off < 1.2 ? (boss.mood === 'open' ? 22 : 7) : off < 2.4 ? 3 : 0;
+  }
   for (const gate of g.gates) {
-    const ahead = gate.item.s - f.s;
+    const ahead = gate.s - f.s;
     if (gate.used || ahead < 0 || ahead > 25) continue;
-    const eta = ahead / SPEED, m = gate.item.move;
+    const eta = ahead / (gate.drift || SPEED), m = gate.item.move;
     const gx = m ? gate.item.x + Math.sin(((g.time + eta) * Math.PI * 2) / m.period) * m.amp : gate.x;
     const inside = Math.abs(x - gx) <= gate.item.w / 2 - 0.3;
     if (!inside) continue;

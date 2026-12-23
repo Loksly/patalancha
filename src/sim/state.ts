@@ -1,3 +1,4 @@
+import { createBoss, type Boss } from './boss/state';
 import { AVALANCHE_BASE, BODY_CAP } from './constants';
 import { EventQueue } from './events';
 import { Grid } from './grid';
@@ -9,7 +10,8 @@ import { ENEMY_CAP } from './constants';
 import { LEAP_SPAN } from './spans';
 import type { BlockItem, Difficulty, ForkItem, Formation, GateItem, HazardItem, HordeItem, Item, LeapItem, Level } from './types';
 
-export interface Gate { item: GateItem; x: number; value: number; hits: number; used: boolean; passed: boolean }
+/** `s` and `drift`: the gates a boss fight sends in swim towards the flock. */
+export interface Gate { item: GateItem; x: number; s: number; drift: number; value: number; hits: number; used: boolean; passed: boolean }
 export interface Block { item: BlockItem; type: BlockItem['t']; x: number; s: number; hp: number; max: number; alive: boolean; fuse: number }
 export interface Hazard { item: HazardItem; type: HazardItem['t']; x: number; s: number; r: number; wait: number }
 export interface Pearl { x: number; s: number; taken: boolean }
@@ -37,6 +39,7 @@ export const DIFFICULTY: Record<Difficulty, { grime: number; score: number }> = 
 export interface Game {
   level: Level; difficulty: Difficulty; mods: Modifiers; rng: Rng;
   time: number; ticks: number; phase: 'play' | 'won' | 'lost';
+  boss: Boss | null;
   flock: Flock; bodies: Bodies; enemies: Enemies; bullets: Bullets; grid: Grid; events: EventQueue;
   gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; hordes: Horde[];
   /** Items not yet materialised (hordes and brutes), sorted by s. */
@@ -70,13 +73,14 @@ export function createGame(level: Level, o: Options = {}): Game {
       rate: 1, range: 1, damage: 0, pierce: 0, shields: [], shieldWait: 0, firemen: [],
     },
     bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
-    gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [],
+    gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [], boss: null,
     forks: [], leaps: [], choices: [], air: null, landed: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
     kills: 0, pearlCount: 0, stars: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),
   };
   for (const item of [...level.items].sort((a, b) => a.s - b.s)) materialise(g, item);
+  if (level.boss) g.boss = createBoss(level, DIFFICULTY[difficulty].grime * mods.grimeHp);
   addDucks(g, level.start + mods.startBonus);
   layout(g, true);
   g.events.clear();
@@ -86,7 +90,7 @@ export function createGame(level: Level, o: Options = {}): Game {
 export function materialise(to: Stock, item: Item): void {
   switch (item.t) {
     case 'gate':
-      to.gates.push({ item, x: item.x, value: 'v' in item.op ? item.op.v : 0, hits: 0, used: false, passed: false });
+      to.gates.push({ item, x: item.x, s: item.s, drift: 0, value: 'v' in item.op ? item.op.v : 0, hits: 0, used: false, passed: false });
       break;
     case 'bomb': case 'soap': case 'box': {
       const hp = Math.max(1, Math.round(item.hp));

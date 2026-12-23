@@ -106,6 +106,7 @@ export function moveEnemies(g: Game): void {
 
 export function moveGates(g: Game): void {
   for (const gate of g.gates) {
+    if (gate.drift) gate.s -= gate.drift * DT;
     const m = gate.item.move;
     if (m && !gate.used) gate.x = gate.item.x + Math.sin((g.time * Math.PI * 2) / m.period) * m.amp;
   }
@@ -144,14 +145,14 @@ function applyGate(g: Game, gate: Gate, index: number): void {
   const delta = f.n - before;
   const good = op.k === 'upgrade' || op.k === 'role' || delta >= 0;
   if (good) g.score += 50;
-  g.events.push(Ev.Gate, gate.x, gate.item.s, delta, good ? 1 : 0, index);
+  g.events.push(Ev.Gate, gate.x, gate.s, delta, good ? 1 : 0, index);
 }
 
 export function crossGates(g: Game): void {
   const f = g.flock;
   for (let i = 0; i < g.gates.length; i++) {
     const gate = g.gates[i]!;
-    if (gate.passed || f.s < gate.item.s) continue;
+    if (gate.passed || f.s < gate.s) continue;
     gate.passed = true;
     if (gate.used || Math.abs(f.x - gate.x) > gate.item.w / 2) continue;
     gate.used = true;

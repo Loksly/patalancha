@@ -164,4 +164,21 @@ export const WORLD1: Level[] = [
       bomb(348, -2.4, 12), bomb(352, 2.4, 12),
     ],
   },
+  {
+    // The boss: a tide to warm up on, then Don Tapón at the plughole.
+    id: 6, world: 1, start: 30, length: 228, seed: 66, stars: [109, 224], boss: 'plug', bossHp: 4500,
+    tips: [{ s: 4, key: 'tip.boss' }, { s: 178, key: 'tip.ring' }],
+    items: [
+      ...gatePair(26, add(25), add(15)),
+      horde(52, 0, 7.5, 170),
+      ...gatePair(80, mul(2), add(30)),
+      bomb(100, -1.8, 8), bomb(103, 1.8, 8),
+      horde(108, 0, 8.4, 280),
+      ...gatePair(134, add(40), add(-10)),
+      brute(160, 0, 220),
+      horde(166, 0, 8, 120),
+      gate(184, L, add(30), { pair: 601 }), gate(184, R, up('rate'), { pair: 601 }),
+      pearls(190, 0, 8),
+    ],
+  },
 ];

@@ -4,6 +4,8 @@ import {
   DAMAGE, DT, EDGE, FIRE_RATE, GUNK_PER_DUCK,
 } from './constants';
 import { Cause, Ev } from './events';
+import { bossInWay, hitBoss } from './boss/hit';
+import { BOSS_RADIUS } from './boss/state';
 import { damageBody } from './flock';
 import { K_BRUTE, K_CRUST, K_GUNK, K_MOLD, KIND_HP, KIND_RADIUS } from './pools';
 import { avalancheNeed, type Block, type Game } from './state';
@@ -95,6 +97,7 @@ export function explode(g: Game, x: number, s: number, radius: number, damage: n
     if (b.type === 'bomb') { if (!(b.fuse > 0)) b.fuse = 0.14; }
     else hitBlock(g, b, damage);
   }
+  if (g.boss && Math.hypot(g.boss.x - x, g.boss.s - s) < radius + BOSS_RADIUS[g.boss.id] * 0.6) hitBoss(g, damage, Cause.Blast, x);
   if (duckShare <= 0) return;
   const bodies = g.bodies;
   for (let i = bodies.count - 1; i >= 0; i--) {
@@ -151,6 +154,11 @@ export function moveBullets(g: Game): void {
       break;
     }
     if (!u.alive[i]) continue;
+    if (u.alive[i] && g.boss && bossInWay(g.boss, x, to)) {
+      hitBoss(g, u.damage[i]!, Cause.Shot, x);
+      u.alive[i] = 0;
+      continue;
+    }
     for (const j of g.brutes) {
       const r = enemyRadius(g, j), dx = e.x[j]! - x, ds = e.s[j]! - to;
       if (dx * dx + ds * ds > r * r) continue;
@@ -172,7 +180,8 @@ function hitScenery(g: Game, x: number, from: number, to: number, damage: number
   }
   for (const gate of g.gates) {
     const c = gate.item.charge;
-    if (!c || gate.used || from > gate.item.s || to <= gate.item.s || Math.abs(x - gate.x) > gate.item.w / 2) continue;
+    // A gate on the move may have crept past a droplet between steps.
+    if (!c || gate.used || from > gate.s + gate.drift * DT || to <= gate.s || Math.abs(x - gate.x) > gate.item.w / 2) continue;
     chargeGate(g, gate, damage / c.per);
     return true;
   }
@@ -193,7 +202,7 @@ export function chargeGate(g: Game, gate: Game['gates'][number], amount: number)
   gate.hits -= whole;
   const before = gate.value;
   gate.value = Math.min(c.max, gate.value + whole);
-  if (before < 0 && gate.value >= 0) g.events.push(Ev.ChargeFlip, gate.x, gate.item.s, gate.value, 0, g.gates.indexOf(gate));
+  if (before < 0 && gate.value >= 0) g.events.push(Ev.ChargeFlip, gate.x, gate.s, gate.value, 0, g.gates.indexOf(gate));
 }
 
 export function startAvalanche(g: Game): void {
@@ -220,7 +229,11 @@ export function moveWave(g: Game): void {
     hitEnemy(g, i, damage, Cause.Avalanche);
   }
   for (const b of g.blocks) if (b.alive && b.s > before && b.s <= front) hitBlock(g, b, damage);
-  for (const gate of g.gates) if (gate.item.s > before && gate.item.s <= front) chargeGate(g, gate, 10 * g.mods.avalanchePower);
+  for (const gate of g.gates) if (gate.s > before && gate.s <= front) chargeGate(g, gate, 10 * g.mods.avalanchePower);
+  if (g.boss && g.boss.s <= front && g.boss.waveSeen !== g.uses) {
+    g.boss.waveSeen = g.uses;
+    hitBoss(g, AVALANCHE_DAMAGE * 8 * g.mods.avalanchePower, Cause.Avalanche, g.boss.x);
+  }
   if (g.wave >= AVALANCHE_REACH) g.wave = 0;
 }
 

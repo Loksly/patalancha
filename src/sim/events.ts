@@ -2,9 +2,10 @@
 export const enum Ev {
   Kill, Gate, Blast, Merge, Split, DuckLost, DuckGain, Hit, Pearl, Avalanche, Combo,
   DoorOpen, Break, Upgrade, Role, Shield, ChargeFlip, Bite, Win, Lose, Wake, Fork, Leap, Land,
+  BossEnter, BossTell, BossStrike, BossOpen, BossHit, BossRage, BossDie, BossGone,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
-export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing }
+export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss }
 
 export interface GameEvent { type: Ev; x: number; s: number; a: number; b: number; id: number }
 

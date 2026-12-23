@@ -33,6 +33,7 @@ function onScreen(g: Game, behind = 5, far = SCREEN): number {
 function busy(g: Game): boolean {
   const s = g.flock.s;
   // A leap is a show in itself, and so is the lip coming up.
+  if (g.boss && g.boss.mood !== 'beaten' && g.boss.stop - s < BUSY) return true;
   if (g.air || g.leaps.some((l) => l.from > s && l.from - s < BUSY) || g.forks.some((f) => f.s > s && f.s - s < BUSY)) return true;
   const near = (at: number) => at > s - 1 && at < s + BUSY;
   if (g.gates.some((x) => !x.used && !x.passed && near(x.item.s))) return true;
@@ -99,7 +100,7 @@ export function report(level: Level, play = playLevel): { line: string; failures
   experts.forEach((expert, route) => {
     const name = experts.length > 1 ? `${who}, path ${route + 1}` : who;
     if (!expert.won) failures.push(`${name}: the expert loses (at ${(expert.reached * 100).toFixed(0)} %)`);
-    if (expert.won && (expert.seconds < 40 || expert.seconds > 75)) failures.push(`${name}: lasts ${expert.seconds.toFixed(0)} s`);
+    if (expert.won && (expert.seconds < 40 || expert.seconds > (level.boss ? 110 : 75))) failures.push(`${name}: lasts ${expert.seconds.toFixed(0)} s`);
     if (expert.tide < 250) failures.push(`${name}: at most ${expert.tide} Grime on screen`);
     if (expert.lull > 3) failures.push(`${name}: ${expert.lull.toFixed(1)} s with nothing to do`);
     if (expert.lip > MAX_LIP_CROWD) failures.push(`${name}: a leap takes off with ${expert.lip} Grime around`);
@@ -114,7 +115,7 @@ export function report(level: Level, play = playLevel): { line: string; failures
   if (wins < (FORGIVES[level.id] ?? 0)) failures.push(`${who}: only ${wins} of 5 random players win`);
   const hordes = level.items.flatMap((i) => (i.t === 'horde' ? [i] : []));
   const last = hordes.reduce((a, b) => (b.s > a.s ? b : a));
-  if (last.n < 350 || last.n > 700) failures.push(`${who}: final horde of ${last.n}`);
+  if (!level.boss && (last.n < 350 || last.n > 700)) failures.push(`${who}: final horde of ${last.n}`);
   if (experts.every((r) => r.won)) level.stars.forEach((s, i) => {
     if (brave >= 0 && i === 1) return;
     if (Math.abs(s - stars[i]!) > Math.max(3, stars[i]! * 0.1)) failures.push(`${who}: stars[${i}] is ${s}, should be about ${stars[i]}`);

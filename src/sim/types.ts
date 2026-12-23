@@ -40,7 +40,9 @@ export type Item = GateItem | HordeItem | BruteItem | BlockItem | HazardItem | P
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
 export interface Level {
   id: number; world: 1 | 2 | 3 | 4; start: number; length: number; stars: [number, number]; seed: number;
-  items: Item[]; boss?: BossId; dark?: boolean;
+  items: Item[]; dark?: boolean;
+  /** A boss waits near the end: the flock stops before it and swims on once it is beaten. */
+  boss?: BossId; bossHp?: number;
   /** Tutorial signs: shown while the flock swims past `s`. The key is looked up in i18n. */
   tips?: { s: number; key: string }[];
 }

@@ -1,5 +1,6 @@
 /** One fixed step of the game. Pure: the same state and input always give the same result. */
 import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
+import { updateBoss } from './boss';
 import { contact, moveBullets, moveWave, popKamikazes, shoot, startAvalanche } from './combat';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
@@ -31,6 +32,7 @@ export function step(g: Game, input: Input): void {
   const want = Math.max(-limit, Math.min(limit, input.x));
   f.x += Math.max(-speed, Math.min(speed, want - f.x));
   if (!f.blocked) f.s += SPEED * DT;
+  if (g.boss && g.boss.mood !== 'beaten') f.s = Math.min(f.s, g.boss.stop);
   if (f.invuln > 0) f.invuln -= DT;
 
   updateForks(g);
@@ -73,6 +75,7 @@ function swim(g: Game, input: Input): void {
   moveEnemies(g);
   g.grid.clear();
   for (let i = 0; i < e.high; i++) if (e.alive[i] && e.kind[i] !== 4 && e.s[i]! - f.s < 50) g.grid.insert(i, e.x[i]!, e.s[i]!);
+  updateBoss(g);
   if (input.avalanche) startAvalanche(g);
   moveWave(g);
   shoot(g);
