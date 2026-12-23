@@ -442,9 +442,9 @@ export class GameView {
   private closeUp(s: number): void {
     const camera = this.stage.camera, portrait = camera.aspect < 0.9, w = this.width, h = this.height;
     camera.fov = 40;
-    camera.position.set(0, 4.2, -s + (portrait ? 10.5 : 8));
+    camera.position.set(0, 4.2, -s + (portrait ? 13 : 10));
     camera.lookAt(0, 0.9, -s);
-    camera.setViewOffset(w, h, portrait ? 0 : w * 0.24, portrait ? h * 0.22 : 0, w, h);
+    camera.setViewOffset(w, h, portrait ? 0 : w * 0.24, portrait ? h * 0.2 : 0, w, h);
   }
 
   private drawDebris(): void {
