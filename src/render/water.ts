@@ -6,7 +6,7 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter,
   Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RGBAFormat, RepeatWrapping,
-  Scene, ShaderMaterial, Texture, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget, ZeroFactor, type WebGLRenderer,
+  Scene, ShaderMaterial, Texture, type IUniform, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget, ZeroFactor, type WebGLRenderer,
 } from 'three';
 import { clock } from './materials';
 
@@ -113,12 +113,13 @@ export class WaterField {
 
 export interface WaterLook { shallow: number; deep: number; glow: number; flow: number; scale: number; halfWidth: number; }
 
-export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterField): MeshStandardMaterial & { sync?: () => void } {
+/** `end`: nothing of the channel is drawn beyond this z (the finish waterfall). */
+export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterField, end: IUniform<number> = { value: -1e7 }): MeshStandardMaterial & { sync?: () => void } {
   const m: MeshStandardMaterial & { sync?: () => void } = new MeshStandardMaterial({ roughness: 0.16, metalness: 0, envMapIntensity: 0.6 });
   const u = {
     uTime: clock, uCells: { value: cells }, uField: { value: field?.texture ?? null }, uWin: { value: field?.window ?? new Vector4() },
     uShallow: { value: new Color(look.shallow) }, uDeep: { value: new Color(look.deep) }, uGlow: { value: new Color(look.glow) },
-    uFlow: { value: look.flow }, uScale: { value: look.scale }, uHalf: { value: look.halfWidth },
+    uFlow: { value: look.flow }, uScale: { value: look.scale }, uHalf: { value: look.halfWidth }, uEnd: end,
   };
   if (field) m.sync = () => { u.uField.value = field.texture; };
   m.defines = { ...m.defines, ...(field ? { FIELD: '' } : {}) };
@@ -127,10 +128,11 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; uniform float uTime, uFlow, uScale, uHalf; uniform sampler2D uCells, uField; uniform vec4 uWin; uniform vec3 uShallow, uDeep, uGlow;
+      varying vec3 vW; uniform float uTime, uFlow, uScale, uHalf, uEnd; uniform sampler2D uCells, uField; uniform vec4 uWin; uniform vec3 uShallow, uDeep, uGlow;
       vec2 wuv; vec4 wField; float wFoam, wLines;
       vec2 wNoise(vec2 p){ return texture2D(uCells, p).ba - .5; }`)
       .replace('#include <color_fragment>', `
+        if (vW.z < uEnd) discard;
         wuv = vW.xz * uScale; vec2 drift = vec2(0., uTime * uFlow * uScale);
         vec2 warp = wNoise(wuv * .045 - drift * .02) * .22;
         float l1 = texture2D(uCells, wuv * .085 + warp - drift * .085).r;
@@ -147,7 +149,8 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
         float dye = max(wField.r, max(wField.g, wField.b));
         diffuseColor.rgb = diffuseColor.rgb * (1. - dye * .92) + wField.rgb * .92;
         float lip = 1. - smoothstep(.05, .5 + warp.y * 1.6, edge);
-        float cellFoam = smoothstep(l1 * .75 + .05, l1 * .75 + .3, wField.a);
+        // Capped so a slow crowd never fills whole cells and turns into blocky white patches.
+        float cellFoam = smoothstep(l1 * .75 + .05, l1 * .75 + .3, min(wField.a, .64));
         wFoam = clamp(max(cellFoam, lip * smoothstep(.15, .5, lip + .4 - l2 * .5)), 0., 1.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.96, .99, 1.), wFoam * .92);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .75, wFoam);')

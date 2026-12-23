@@ -75,11 +75,11 @@ function accessories(skin: SkinId, seg: number, cell: number): BufferGeometry[] 
         ball(0.085, 0xffffff, place(0, 1.31, 0.03, 0, 0, 0, 1, 1, 0.45), seg),
         tinted(new BoxGeometry(0.26, 0.045, 0.03), 0xffffff, place(0, 1.19, 0.055, 0, 0, 0.4)),
         tinted(new BoxGeometry(0.26, 0.045, 0.03), 0xffffff, place(0, 1.19, 0.055, 0, 0, -0.4)),
-        tinted(new TorusGeometry(0.345, 0.022, 5, round), 0xe5304a, place(0, 1.08, -0.23, Math.PI / 2 - 0.1)),
+        tinted(new TorusGeometry(0.28, 0.026, 5, round), 0xe5304a, place(0, 1.15, -0.23, Math.PI / 2 + 0.2)),
       ];
     }
     case 'ninja': return [
-      tinted(new TorusGeometry(0.325, 0.06, 6, round), 0xe5304a, place(0, 1.05, -0.24, Math.PI / 2, 0, 0, 1, 1, 1.1)),
+      tinted(new TorusGeometry(0.255, 0.045, 6, round), 0xe5304a, place(0, 1.175, -0.23, Math.PI / 2 + 0.22, 0, 0, 1.03, 1.08, 1)),
       tinted(new ConeGeometry(0.07, 0.42, 5), 0xe5304a, place(0.12, 1.1, 0.27, 1.9, 0, -0.35, 1, 1, 0.35)),
       tinted(new ConeGeometry(0.06, 0.36, 5), 0xc21f3a, place(-0.05, 1.05, 0.26, 2.1, 0, 0.3, 1, 1, 0.35)),
       tinted(new BoxGeometry(0.05, 0.62, 0.06), 0xdfe6f2, place(-0.06, 0.84, 0.26, 0.15, 0, 0.75)),
@@ -144,6 +144,37 @@ function accessories(skin: SkinId, seg: number, cell: number): BufferGeometry[] 
       ball(0.075, 0xffe98a, place(0, 0.58, -0.5), 8),
     ];
   }
+}
+
+export type RoleModel = 'fireman' | 'umbrella' | 'whistle';
+/** Specialists swim in front, so each one needs a silhouette readable from behind. */
+export function roleGeometry(role: RoleModel, lod: Lod = 'game'): BufferGeometry {
+  const seg = SEG[lod], round = seg * 2, cell = CELL[lod];
+  const duck = duckGeometry('classic', lod);
+  if (role === 'fireman') return fuse(duck,
+    sculpt(flatBottom(ellipsoid(0, 1.14, -0.21, 0.36, 0.33, 0.38), 1.12, 0.03), { bounds: [-0.5, 1.0, -0.7, 0.5, 1.6, 0.3], cell, color: 0xe5203c, ao: 0.3 }),
+    tinted(new CylinderGeometry(0.44, 0.46, 0.05, round), 0xe5203c, place(0, 1.14, -0.15, -0.12, 0, 0, 1, 1, 1.12)),
+    tinted(new BoxGeometry(0.07, 0.09, 0.74), 0xffd23c, place(0, 1.45, -0.2)),
+    ball(0.1, 0xffd23c, place(0, 1.3, -0.55, 0, 0, 0, 1, 1.1, 0.5), seg));
+  if (role === 'umbrella') return fuse(duck,
+    tinted(new CylinderGeometry(0.035, 0.035, 0.95, 6), 0xffffff, place(0.3, 1.2, 0.05, 0, 0, -0.2)),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => tinted(new ConeGeometry(0.78, 0.34, 4, 1, true, (i * Math.PI) / 4, Math.PI / 4), i % 2 ? 0xffffff : 0x2f9bff, place(0.4, 1.72, 0.05, 0, 0, -0.2))),
+    ball(0.07, 0xffd23c, place(0.44, 1.93, 0.05), seg));
+  return fuse(duck,
+    tinted(new CylinderGeometry(0.33, 0.29, 0.2, round), 0x1d4fd8, place(0, 1.25, -0.2, -0.08)),
+    tinted(new CylinderGeometry(0.4, 0.4, 0.07, round), 0xffffff, place(0, 1.36, -0.2, -0.08)),
+    ball(0.075, 0xffd23c, place(0, 1.26, -0.52, 0, 0, 0, 1, 1, 0.5), seg),
+    tinted(new TorusGeometry(0.31, 0.04, 6, round), 0x35f0c0, place(0, 0.66, -0.2, Math.PI / 2 - 0.3)),
+    tinted(new CylinderGeometry(0.09, 0.09, 0.14, round), 0xdfe8f5, place(0, 0.58, -0.56, 0, 0, Math.PI / 2)));
+}
+
+/** Gold crown for the hundred-duck bodies. */
+export function crownGeometry(): BufferGeometry {
+  return fuse(
+    tinted(new CylinderGeometry(0.22, 0.2, 0.13, 16, 1, true), 0xffc21a, place(0, 1.3, -0.23)),
+    tinted(new TorusGeometry(0.205, 0.03, 6, 20), 0xffd84a, place(0, 1.24, -0.23, Math.PI / 2)),
+    ...[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return tinted(new ConeGeometry(0.06, 0.17, 6), 0xffd23c, place(Math.cos(a) * 0.2, 1.43, -0.23 + Math.sin(a) * 0.2)); }),
+    ...[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return ball(0.035, 0xff4f6e, place(Math.cos(a) * 0.21, 1.3, -0.23 + Math.sin(a) * 0.21), 6); }));
 }
 
 export type GrimeKind = 'gunk' | 'fluff' | 'crust' | 'mold';
