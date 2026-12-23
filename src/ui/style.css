@@ -135,6 +135,9 @@ header h2 { flex: 1; font-size: clamp(28px, 7.5vmin, 42px); }
 .wardrobe header h2 { color: var(--white); -webkit-text-stroke-color: var(--ink); }
 .drawer { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 46%; min-height: 220px; background: linear-gradient(#f4fbff, #d8eefc); border: 5px solid var(--white); border-radius: 28px; padding: 10px; }
 .drawer .note { font-size: 14px; }
+/* Always takes its room, so the ducks below never jump under the finger. */
+.deal { min-height: 52px; display: grid; place-items: center; flex: none; }
+.btn.buy { min-height: 48px; padding: 4px 22px; font-size: 17px; }
 .items { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; gap: 10px; align-content: start; }
 .item { min-height: 58px; padding: 4px; border-radius: 16px; }
 .item span { display: flex; flex-direction: column; }
