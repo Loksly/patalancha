@@ -134,9 +134,9 @@ export function tacticGain(levels: readonly Level[], id: TacticId, plain: readon
   return sum / levels.length;
 }
 
-export function tacticReport(levels: readonly Level[]): { line: string; failures: string[] } {
+export function tacticReport(levels: readonly Level[], ids: readonly TacticId[] = TACTICS): { line: string; failures: string[] } {
   const plain = levels.map((level) => playLevel(level, 'expert'));
-  const gains = TACTICS.map((id) => [id, tacticGain(levels, id, plain)] as const);
+  const gains = ids.map((id) => [id, tacticGain(levels, id, plain)] as const);
   return {
     line: `tactics (expert's ducks against no tactic): ${gains.map(([id, g]) => `${id} ${g.toFixed(2)}`).join('  ')}`,
     failures: gains.filter(([, g]) => g > MAX_TACTIC_GAIN).map(([id, g]) => `tactic ${id} improves the expert by ${((g - 1) * 100).toFixed(0)} %`),
