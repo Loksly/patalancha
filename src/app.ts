@@ -137,7 +137,7 @@ export class App {
     let alpha = 1;
     if (this.mode === 'play' && this.game.phase === 'play') {
       // Hit-stop and slow motion change how many steps run, never the step.
-      if (this.view.hitStop > 0) { this.hold = this.view.hitStop; this.view.hitStop = 0; }
+      if (this.view.hitStop > 0) { this.hold = this.view.reducedMotion ? 0 : this.view.hitStop; this.view.hitStop = 0; }
       if (this.hold > 0) this.hold -= dt;
       else {
         this.acc = Math.min(this.acc + dt, DT * 5);

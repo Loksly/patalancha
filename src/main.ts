@@ -1,5 +1,7 @@
-import '@fontsource/lilita-one';
-import '@fontsource/baloo-2/800.css';
+// Only the alphabets the game is written in.
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/baloo-2/latin-800.css';
+import '@fontsource/baloo-2/latin-ext-800.css';
 import './ui/style.css';
 import { App } from './app';
 import { lang, setLang } from './i18n';

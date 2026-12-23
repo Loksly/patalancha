@@ -157,7 +157,7 @@ export class GameView {
         const gate = game.gates[e.id]!, w = gate.item.w, good = !!e.b;
         for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * w, 0.3 + Math.random() * 1.8, z + Math.random() * 0.3, 0.2 + Math.random() * 0.45, Math.random() * 0.1);
         for (let k = 0; k < 4; k++) fx.sparkle(x + (k / 3 - 0.5) * w * 0.9, 1.3, z, good ? BLUE : GOLD);
-        if (e.a && gate.item.op.k !== 'role') this.labels.pop(e.a > 0 ? `+${e.a}` : `−${-e.a}`, e.a > 0 ? 'gain' : 'loss', game.flock.x, 2.6, -game.flock.s - 1, 1);
+        if (e.a && gate.item.op.k !== 'role') this.labels.pop(e.a > 0 ? `+${e.a}` : `−${-e.a}`, e.a > 0 ? 'gain' : 'loss', game.flock.x + game.flock.halfW + 0.9, 2, -game.flock.s, 1);
         if (good) this.hop = 0.55;
         break;
       }
@@ -202,7 +202,7 @@ export class GameView {
         break;
       case Ev.Avalanche:
         this.fx.trauma = Math.min(1, this.fx.trauma + 0.6);
-        this.labels.pop(t('avalanche'), 'shout', x, 3, z - 4, 1.2);
+        this.labels.pop(t('avalanche'), 'shout', x, 3, z - 11, 1.2);
         break;
       case Ev.Combo:
         this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, 4, z - 5, 1.2);
@@ -316,7 +316,7 @@ export class GameView {
       const size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop;
       const squash = 1 + bob * 0.055 + jump * 0.2 + flash * -0.2;
       const herd = role ? this.roles[role - 1]! : !tier && (id % 5 === 4 || i === captain) ? this.mates : this.ducks;
-      herd.put(x, bob * 0.045 + jump, z, yaw, Math.cos(time * 5 + id) * 0.07, lean + bob * 0.04, size, size * squash, Math.max(0, flash) * 0.8);
+      herd.put(x, bob * 0.045 + jump, z, yaw, Math.cos(time * 5 + id) * 0.07, lean + bob * 0.04, size, size * squash, this.reducedMotion ? 0 : Math.max(0, flash) * 0.8);
       if (tier === 2) this.crowns.put(x, bob * 0.045 + jump, z, yaw, 0, lean, size, size * squash);
       if (moving && (i + this.frameCount) % 3 === 0) field.foam(x, z + size * 0.6, size * 0.55, 0.075);
     }
@@ -345,7 +345,7 @@ export class GameView {
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
       const herd = ahead > FAR ? this.far[kind]! : this.near[kind]!;
-      herd.put(x, hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * 0.7);
+      herd.put(x, hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
     }
   }

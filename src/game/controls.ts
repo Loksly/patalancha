@@ -83,7 +83,15 @@ export class Controls {
         return edge;
       };
       if (pressed(9)) this.onPause();
-      if (pressed(0)) { this.onAny(); if (this.enabled) this.avalanche = true; }
+      const a = pressed(0), prev = pressed(14) || pressed(12), next = pressed(15) || pressed(13);
+      if (a) { this.onAny(); if (this.enabled) this.avalanche = true; }
+      // In menus the pad walks the buttons and presses the focused one.
+      if (!this.enabled) {
+        const buttons = [...document.querySelectorAll<HTMLButtonElement>('.screen button')];
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if ((prev || next) && buttons.length) buttons[(at + (next ? 1 : buttons.length - 1)) % buttons.length]!.focus();
+        else if (a && at >= 0) buttons[at]!.click();
+      }
       if (pressed(4)) this.cycle = -1;
       if (pressed(5)) this.cycle = 1;
     }

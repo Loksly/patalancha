@@ -29,12 +29,12 @@ export class Hud {
     });
     this.wave = h('button', { class: 'btn wave', type: 'button', 'aria-label': t('avalanche') }, icon(ICONS.wave) as unknown as Node, h('small', {}, t('avalanche')));
     press(this.wave, actions.avalanche);
-    const pause = h('button', { class: 'btn pause', type: 'button', 'aria-label': t('pause'), onclick: actions.pause }, icon(ICONS.pause) as unknown as Node);
+    const pause = h('button', { class: 'btn pause-button', type: 'button', 'aria-label': t('pause'), onclick: actions.pause }, icon(ICONS.pause) as unknown as Node);
     this.root = h('div', { class: 'hud', hidden: '' },
       h('div', { class: 'top' },
         h('div', { class: 'score' }, this.score, this.combo),
         h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
-        h('div', { class: 'purse' }, h('i', { class: 'pearl' }), this.pearls),
+        h('div', { class: 'purse' }, h('i', { class: 'pearl-icon' }), this.pearls),
         pause),
       this.tip,
       h('div', { class: 'forms' }, ...this.forms),
