@@ -6,7 +6,7 @@ export function hashState(g: Game): string {
   const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
   const add = (v: number) => { f32[0] = v; h = Math.imul(h ^ u32[0]!, 0x01000193) >>> 0; };
   const f = g.flock, e = g.enemies, b = g.bodies;
-  for (const v of [g.ticks, g.rng.state, g.score, g.charge, g.kills, g.pearlCount, f.x, f.s, f.n, f.lost, f.formation, b.count, e.count]) add(v);
+  for (const v of [g.ticks, g.rng.state, g.score, g.charge, g.kills, g.pearlCount, f.x, f.s, f.n, f.lost, f.formation, b.count, e.count, g.landed, g.air ? 1 : 0, ...g.choices]) add(v);
   for (let i = 0; i < b.count; i++) { add(b.x[i]!); add(b.s[i]!); add(b.hp[i]!); }
   for (let i = 0; i < e.high; i++) if (e.alive[i]) { add(i); add(e.x[i]!); add(e.s[i]!); add(e.hp[i]!); }
   for (const gate of g.gates) add(gate.value);

@@ -3,7 +3,8 @@ import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
 import { contact, moveBullets, moveWave, popKamikazes, shoot, startAvalanche } from './combat';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
-import { DIFFICULTY, type Game } from './state';
+import { holdAtShore, land, updateForks, updateLeaps } from './leap';
+import { DIFFICULTY, type Game, type Leap } from './state';
 import type { Input } from './types';
 import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards } from './world';
 
@@ -32,15 +33,45 @@ export function step(g: Game, input: Input): void {
   if (!f.blocked) f.s += SPEED * DT;
   if (f.invuln > 0) f.invuln -= DT;
 
+  updateForks(g);
+  updateLeaps(g);
   spawn(g);
   openDoors(g);
   layout(g);
   placeBodies(g);
+  // In the air nothing can touch the flock: it only steers and picks up pearls.
+  if (g.air) fly(g, g.air);
+  else swim(g, input);
+  split(g);
+  merge(g);
+  f.vx = (f.x - f.px) / DT;
+  timers(g);
+
+  if (f.n <= 0) {
+    g.phase = 'lost';
+    g.events.push(Ev.Lose, f.x, f.s, 0, Cause.Contact);
+  } else if (f.s >= g.level.length) {
+    g.phase = 'won';
+    g.score += f.n * 25;
+    g.stars = 1 + (f.n >= g.level.stars[0] ? 1 : 0) + (f.n >= g.level.stars[1] ? 1 : 0);
+    g.events.push(Ev.Win, f.x, f.s, f.n, g.stars);
+  }
+}
+
+function fly(g: Game, leap: Leap): void {
+  moveGates(g);
+  moveEnemies(g);
+  holdAtShore(g);
+  collectPearls(g);
+  if (g.flock.s >= leap.to) land(g);
+}
+
+function swim(g: Game, input: Input): void {
+  const f = g.flock, e = g.enemies;
   updateBlocks(g);
   moveGates(g);
   moveEnemies(g);
   g.grid.clear();
-  const e = g.enemies;
   for (let i = 0; i < e.high; i++) if (e.alive[i] && e.kind[i] !== 4 && e.s[i]! - f.s < 50) g.grid.insert(i, e.x[i]!, e.s[i]!);
   if (input.avalanche) startAvalanche(g);
   moveWave(g);
@@ -57,28 +88,17 @@ export function step(g: Game, input: Input): void {
   }
   crossGates(g);
   collectPearls(g);
-  split(g);
-  merge(g);
-  f.vx = (f.x - f.px) / DT;
+}
 
+function timers(g: Game): void {
   if (g.comboTime > 0 && (g.comboTime -= DT) <= 0) g.combo = 1;
   if (g.chainTime > 0 && (g.chainTime -= DT) <= 0) {
     if (g.chain > 1) {
       const bonus = Math.min(2000, 5 * g.chain * g.chain);
       g.score += bonus;
-      g.events.push(Ev.Combo, f.x, f.s, g.chain, bonus);
+      g.events.push(Ev.Combo, g.flock.x, g.flock.s, g.chain, bonus);
     }
     g.chain = 0;
-  }
-
-  if (f.n <= 0) {
-    g.phase = 'lost';
-    g.events.push(Ev.Lose, f.x, f.s, 0, Cause.Contact);
-  } else if (f.s >= g.level.length) {
-    g.phase = 'won';
-    g.score += f.n * 25;
-    g.stars = 1 + (f.n >= g.level.stars[0] ? 1 : 0) + (f.n >= g.level.stars[1] ? 1 : 0);
-    g.events.push(Ev.Win, f.x, f.s, f.n, g.stars);
   }
 }
 

@@ -5,6 +5,7 @@ import { Cause, Ev } from './events';
 import { addDucks, addRole, damageBody, removeDucks, roleCount } from './flock';
 import { K_BRUTE, K_FLUFF, KIND_HP, KIND_SPEED, KINDS } from './pools';
 import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
+import { Rng } from './rng';
 import type { HordeItem, Op, UpgradeId } from './types';
 
 /** Spacing of a horde: across and along. */
@@ -25,23 +26,31 @@ function spawnHorde(g: Game, item: HordeItem, scale: number): void {
   const horde: Horde = { item, spawned: true, open: !item.door };
   const door = item.door ? g.hordes.length : -1;
   g.hordes.push(horde);
+  const seed = g.seeds.get(item);
+  hordeLayout(item, scale, seed === undefined ? g.rng : new Rng(seed), (kind, x, s, phase) => {
+    g.enemies.spawn(kind, x, s, KIND_HP[kind]!, phase, door);
+  });
+}
+
+/** Where each member of a horde goes. Shared with the view, which shows paths before they exist. */
+export function hordeLayout(item: HordeItem, scale: number, rng: Rng, put: (kind: number, x: number, s: number, phase: number) => void): void {
   const n = Math.round(item.n * scale);
   const cols = Math.max(1, Math.round(item.w / HORDE_GAP));
   const step = item.w / cols;
   const weights = Object.entries(item.mix ?? {}) as [(typeof KINDS)[number], number][];
-  const twist = g.rng.next() * 6.28;
+  const twist = rng.next() * 6.28;
   for (let i = 0; i < n; i++) {
-    let kind = KINDS.indexOf(item.kind), r = g.rng.next();
+    let kind = KINDS.indexOf(item.kind), r = rng.next();
     for (const [name, w] of weights) {
       if (r < w) { kind = KINDS.indexOf(name); break; }
       r -= w;
     }
     // A crowd, not a parade: staggered rows, heavy jitter and a front that bulges and lags.
     const row = Math.floor(i / cols);
-    const x = item.x - item.w / 2 + ((i % cols) + 0.25 + (row % 2) * 0.5) * step + g.rng.range(-0.26, 0.26);
+    const x = item.x - item.w / 2 + ((i % cols) + 0.25 + (row % 2) * 0.5) * step + rng.range(-0.26, 0.26);
     const bulge = Math.sin(x * 1.9 + twist) * 0.8 + Math.sin(x * 4.3 - twist * 2) * 0.35;
-    const s = Math.max(item.s - (item.door ? 0.3 : 1.2), item.s + row * HORDE_ROW + bulge + g.rng.range(-0.34, 0.34));
-    g.enemies.spawn(kind, Math.max(-EDGE, Math.min(EDGE, x)), s, KIND_HP[kind]!, g.rng.next() * Math.PI * 2, door);
+    const s = Math.max(item.s - (item.door ? 0.3 : 1.2), item.s + row * HORDE_ROW + bulge + rng.range(-0.34, 0.34));
+    put(kind, Math.max(-EDGE, Math.min(EDGE, x)), s, rng.next() * Math.PI * 2);
   }
 }
 

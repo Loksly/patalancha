@@ -1,10 +1,10 @@
 /** What happened during a step, for render, audio and haptics. Records are preallocated and reused. */
 export const enum Ev {
   Kill, Gate, Blast, Merge, Split, DuckLost, DuckGain, Hit, Pearl, Avalanche, Combo,
-  DoorOpen, Break, Upgrade, Role, Shield, ChargeFlip, Bite, Win, Lose, Wake,
+  DoorOpen, Break, Upgrade, Role, Shield, ChargeFlip, Bite, Win, Lose, Wake, Fork, Leap, Land,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
-export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate }
+export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing }
 
 export interface GameEvent { type: Ev; x: number; s: number; a: number; b: number; id: number }
 

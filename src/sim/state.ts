@@ -6,13 +6,17 @@ import { noModifiers, type Modifiers } from './modifiers';
 import { Bodies, Bullets, Enemies } from './pools';
 import { Rng } from './rng';
 import { ENEMY_CAP } from './constants';
-import type { BlockItem, Difficulty, Formation, GateItem, HazardItem, HordeItem, Item, Level } from './types';
+import { LEAP_SPAN } from './spans';
+import type { BlockItem, Difficulty, ForkItem, Formation, GateItem, HazardItem, HordeItem, Item, LeapItem, Level } from './types';
 
 export interface Gate { item: GateItem; x: number; value: number; hits: number; used: boolean; passed: boolean }
 export interface Block { item: BlockItem; type: BlockItem['t']; x: number; s: number; hp: number; max: number; alive: boolean; fuse: number }
 export interface Hazard { item: HazardItem; type: HazardItem['t']; x: number; s: number; r: number; wait: number }
 export interface Pearl { x: number; s: number; taken: boolean }
 export interface Horde { item: HordeItem; spawned: boolean; open: boolean }
+export interface Leap { item: LeapItem; from: number; to: number }
+/** What a list of items turns into. The game holds one; the view builds others to show paths not taken. */
+export interface Stock { gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; pending: Item[]; leaps: Leap[]; forks: ForkItem[] }
 
 export interface Flock {
   x: number; s: number; px: number; ps: number; vx: number;
@@ -37,6 +41,13 @@ export interface Game {
   gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; hordes: Horde[];
   /** Items not yet materialised (hordes and brutes), sorted by s. */
   pending: Item[]; cursor: number;
+  forks: ForkItem[]; leaps: Leap[];
+  /** The path taken at each fork passed so far. */
+  choices: number[];
+  /** The leap being flown, and how many are behind. */
+  air: Leap | null; landed: number;
+  /** Items of a fork path carry their own seed, so the view can show them exactly before they exist. */
+  seeds: Map<Item, number>;
   brutes: number[];
   /** Where kamikaze ducks fell this step, as x, s pairs: they blow up once everything has been hurt. */
   pops: number[];
@@ -60,41 +71,61 @@ export function createGame(level: Level, o: Options = {}): Game {
     },
     bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
     gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [],
+    forks: [], leaps: [], choices: [], air: null, landed: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
     kills: 0, pearlCount: 0, stars: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),
   };
-  const sorted = [...level.items].sort((a, b) => a.s - b.s);
-  for (const item of sorted) {
-    switch (item.t) {
-      case 'gate':
-        g.gates.push({ item, x: item.x, value: 'v' in item.op ? item.op.v : 0, hits: 0, used: false, passed: false });
-        break;
-      case 'bomb': case 'soap': case 'box': {
-        const hp = Math.max(1, Math.round(item.hp));
-        g.blocks.push({ item, type: item.t, x: item.x, s: item.s, hp, max: hp, alive: true, fuse: 0 });
-        break;
-      }
-      case 'drain': case 'brush':
-        g.hazards.push({ item, type: item.t, x: item.x, s: item.s, r: item.r ?? (item.t === 'drain' ? 3 : 1.15), wait: 0 });
-        break;
-      case 'pearls':
-        for (let i = 0; i < item.n; i++) {
-          const u = item.n > 1 ? i / (item.n - 1) : 0.5;
-          const dx = item.path === 'wave' ? Math.sin(u * Math.PI * 2) * 1.6 : item.path === 'arc' ? Math.sin(u * Math.PI) * 1.8 : 0;
-          g.pearls.push({ x: item.x + dx, s: item.s + i * 1.1, taken: false });
-        }
-        break;
-      case 'horde':
-      case 'brute':
-        g.pending.push(item);
-        break;
-    }
-  }
+  for (const item of [...level.items].sort((a, b) => a.s - b.s)) materialise(g, item);
   addDucks(g, level.start + mods.startBonus);
   layout(g, true);
   g.events.clear();
   return g;
+}
+
+export function materialise(to: Stock, item: Item): void {
+  switch (item.t) {
+    case 'gate':
+      to.gates.push({ item, x: item.x, value: 'v' in item.op ? item.op.v : 0, hits: 0, used: false, passed: false });
+      break;
+    case 'bomb': case 'soap': case 'box': {
+      const hp = Math.max(1, Math.round(item.hp));
+      to.blocks.push({ item, type: item.t, x: item.x, s: item.s, hp, max: hp, alive: true, fuse: 0 });
+      break;
+    }
+    case 'drain': case 'brush':
+      to.hazards.push({ item, type: item.t, x: item.x, s: item.s, r: item.r ?? (item.t === 'drain' ? 3 : 1.15), wait: 0 });
+      break;
+    case 'pearls':
+      for (let i = 0; i < item.n; i++) {
+        const u = item.n > 1 ? i / (item.n - 1) : 0.5;
+        const dx = item.path === 'wave' ? Math.sin(u * Math.PI * 2) * 1.6 : item.path === 'arc' ? Math.sin(u * Math.PI) * 1.8 : 0;
+        to.pearls.push({ x: item.x + dx, s: item.s + i * 1.1, taken: false });
+      }
+      break;
+    case 'horde':
+    case 'brute':
+      to.pending.push(item);
+      break;
+    case 'leap': {
+      const span = LEAP_SPAN[item.kind], n = item.pearls ?? 0;
+      to.leaps.push({ item, from: item.s, to: item.s + span });
+      // Floating in the air, weaving so they are worth steering for.
+      for (let i = 0; i < n; i++) {
+        const u = n > 1 ? i / (n - 1) : 0.5;
+        to.pearls.push({ x: Math.sin(u * Math.PI * 2) * 2.4, s: item.s + span * (0.18 + u * 0.66), taken: false });
+      }
+      break;
+    }
+    case 'fork':
+      to.forks.push(item);
+      break;
+  }
+}
+
+/** A seed for each item of a path, from the level and the place of the item alone. */
+export function pathSeeds(levelSeed: number, fork: number, path: number, items: readonly Item[]): [Item, number][] {
+  return items.map((item, i) => [item, (levelSeed * 7919 + (fork + 1) * 1009 + (path + 1) * 131 + i) >>> 0]);
 }
 
 export const avalancheNeed = (g: Game): number => Math.round((AVALANCHE_BASE + 15 * g.uses) * g.mods.avalancheCost);

@@ -28,6 +28,8 @@ function onScreen(g: Game): number {
 
 function busy(g: Game): boolean {
   const s = g.flock.s;
+  // A leap is a show in itself, and so is the lip coming up.
+  if (g.air || g.leaps.some((l) => l.from > s && l.from - s < BUSY) || g.forks.some((f) => f.s > s && f.s - s < BUSY)) return true;
   const near = (at: number) => at > s - 1 && at < s + BUSY;
   if (g.gates.some((x) => !x.used && !x.passed && near(x.item.s))) return true;
   if (g.blocks.some((x) => x.alive && near(x.s)) || g.hazards.some((x) => near(x.s))) return true;
@@ -38,8 +40,8 @@ function busy(g: Game): boolean {
   return g.level.length - s < BUSY;
 }
 
-export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers): Run {
-  const g = createGame(level, { modifiers }), bot = createBot(kind, seed);
+export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers, route = 0): Run {
+  const g = createGame(level, { modifiers }), bot = createBot(kind, seed, route);
   let peak = g.flock.n, tide = 0, lull = 0, quiet = 0;
   while (g.phase === 'play' && g.ticks < 60 * 240) {
     step(g, bot(g));
@@ -55,27 +57,39 @@ export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Mod
 /** How many of five random players must win each of the forgiving levels. */
 const FORGIVES: Record<number, number> = { 1: 5, 2: 4, 3: 3 };
 
+/** The routes worth telling apart: one per side of the forks. */
+export const routes = (level: Level): number[] => (level.items.some((i) => i.t === 'fork') ? [0, 1] : [0]);
+/** How far apart the two sides of a fork may leave the expert. */
+export const MAX_ROUTE_GAP = 0.35;
+
 export function report(level: Level, play = playLevel): { line: string; failures: string[] } {
-  const expert = play(level, 'expert'), idle = play(level, 'idle');
+  const experts = routes(level).map((route) => play(level, 'expert', 1, undefined, route));
+  const idle = play(level, 'idle');
   const clumsy = [1, 2, 3, 4, 5].map((seed) => play(level, 'clumsy', seed));
   const wins = clumsy.filter((r) => r.won).length;
-  // The third star of the later levels is meant to be worked for.
-  const stars = [Math.round(expert.ducks * 0.45), Math.round(expert.ducks * (level.id >= 4 ? 0.92 : 0.8))];
   const failures: string[] = [], who = `level ${level.id}`;
-  if (!expert.won) failures.push(`${who}: the expert loses (at ${(expert.reached * 100).toFixed(0)} %)`);
+  // Stars have to be within reach whichever way one goes. The third of the later levels is meant to be worked for.
+  const least = Math.min(...experts.map((r) => r.ducks));
+  const stars = [Math.round(least * 0.45), Math.round(least * (level.id >= 4 ? 0.92 : 0.8))];
+  experts.forEach((expert, route) => {
+    const name = experts.length > 1 ? `${who}, path ${route + 1}` : who;
+    if (!expert.won) failures.push(`${name}: the expert loses (at ${(expert.reached * 100).toFixed(0)} %)`);
+    if (expert.won && (expert.seconds < 40 || expert.seconds > 75)) failures.push(`${name}: lasts ${expert.seconds.toFixed(0)} s`);
+    if (expert.tide < 250) failures.push(`${name}: at most ${expert.tide} Grime on screen`);
+    if (expert.lull > 3) failures.push(`${name}: ${expert.lull.toFixed(1)} s with nothing to do`);
+  });
+  const gap = 1 - least / Math.max(1, ...experts.map((r) => r.ducks));
+  if (gap >= MAX_ROUTE_GAP) failures.push(`${who}: the paths end ${(gap * 100).toFixed(0)} % apart`);
   if (level.id >= 3 && idle.won) failures.push(`${who}: standing still wins`);
   if (wins < (FORGIVES[level.id] ?? 0)) failures.push(`${who}: only ${wins} of 5 random players win`);
-  if (expert.won && (expert.seconds < 40 || expert.seconds > 75)) failures.push(`${who}: lasts ${expert.seconds.toFixed(0)} s`);
-  if (expert.tide < 250) failures.push(`${who}: at most ${expert.tide} Grime on screen`);
-  if (expert.lull > 3) failures.push(`${who}: ${expert.lull.toFixed(1)} s with nothing to do`);
-  const hordes = level.items.filter((i) => i.t === 'horde');
+  const hordes = level.items.flatMap((i) => (i.t === 'horde' ? [i] : []));
   const last = hordes.reduce((a, b) => (b.s > a.s ? b : a));
   if (last.n < 350 || last.n > 700) failures.push(`${who}: final horde of ${last.n}`);
-  if (expert.won) level.stars.forEach((s, i) => {
+  if (experts.every((r) => r.won)) level.stars.forEach((s, i) => {
     if (Math.abs(s - stars[i]!) > Math.max(3, stars[i]! * 0.1)) failures.push(`${who}: stars[${i}] is ${s}, should be about ${stars[i]}`);
   });
   const fmt = (r: Run) => `${r.won ? 'won ' : 'lost'} ${String(r.ducks).padStart(4)} ducks ${r.seconds.toFixed(0).padStart(3)}s ${(r.reached * 100).toFixed(0).padStart(3)}% peak ${r.peak} tide ${r.tide} lull ${r.lull.toFixed(1)}`;
-  const line = `L${level.id}  expert ${fmt(expert)} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}`;
+  const line = `L${level.id}  ${experts.map((r, i) => `expert${experts.length > 1 ? i + 1 : ''} ${fmt(r)}`).join('\n    ')} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}`;
   return { line, failures };
 }
 

@@ -24,7 +24,18 @@ export interface BruteItem { t: 'brute'; s: number; x: number; hp: number }
 export interface BlockItem { t: 'bomb' | 'soap' | 'box'; s: number; x: number; hp: number; prize?: Prize }
 export interface HazardItem { t: 'drain' | 'brush'; s: number; x: number; r?: number }
 export interface PearlItem { t: 'pearls'; s: number; x: number; n: number; path: 'line' | 'wave' | 'arc' }
-export type Item = GateItem | HordeItem | BruteItem | BlockItem | HazardItem | PearlItem;
+export type LeapKind = 'waterfall' | 'catapult' | 'tube' | 'pipes';
+/** The channel ends at `s` and the flock flies to the next stretch. `dx` and `dy` only tell the view where that one lies. */
+export interface LeapItem { t: 'leap'; s: number; kind: LeapKind; pearls?: number; dx?: number; dy?: number }
+export type SignIcon = 'gunk' | 'big' | 'gate' | 'pearls' | 'brush' | 'mystery';
+/** A picture board at the mouth of a path: the shape and colour follow the tone. */
+export interface Sign { icons: SignIcon[]; tone: 'good' | 'brave' | 'secret' }
+/**
+ * An islet at `s` splits the channel for `length` units. Items of a path use the same absolute `s` as
+ * everything else, and only those of the path taken ever exist.
+ */
+export interface ForkItem { t: 'fork'; s: number; length: number; paths: Item[][]; signs: Sign[] }
+export type Item = GateItem | HordeItem | BruteItem | BlockItem | HazardItem | PearlItem | LeapItem | ForkItem;
 
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
 export interface Level {
