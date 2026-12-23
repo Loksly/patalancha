@@ -392,7 +392,7 @@ export class GameView {
       this.drawDrops(game, alpha);
     }
     this.drawGrime(game, alpha, fx, s);
-    this.drawGhosts(shownGhosts, s);
+    this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates);
@@ -495,25 +495,26 @@ export class GameView {
       const turn = Math.max(0, Math.sin(time * 0.55 + id * 1.7) - 0.93) / 0.07;
       const peek = id % 11 === 3 ? Math.min(1, turn * 2) * 2.7 : 0;
       let yaw = Math.sin(time * 1.7 + id) * 0.13 + lean * 0.7 + peek;
-      let pitch = Math.cos(time * 5 + id) * 0.07, roll = lean + bob * 0.04, spread = 0;
+      let pitch = Math.cos(time * 5 + id) * 0.07, roll = lean + bob * 0.04, spread = 0, swell = 1;
       let o = this.at(bs), lift = o.y, drift = o.x;
       if (air && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
-        const span = air.to - air.from, lag = (id % 9) * 0.32 + (id % 4) * 0.15;
+        const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
         o = this.at(air.from + u * span);
         lift = o.y;
         drift = o.x;
         const high = Math.sin(Math.PI * u);
-        spread = (x - f.x) * high * 0.7 + Math.sin(id * 7.3) * high * 0.8;
-        jump = high * (0.6 + (id % 5) * 0.28);
+        spread = (x - f.x) * high * 0.9 + Math.sin(id * 7.3) * high * 1.5;
+        jump = high * (0.4 + (id % 7) * 0.45);
+        swell = 1 + high * 0.3;
         // Flapping hard, a few going head over heels, most turning round to show their face.
         roll += Math.sin(time * 26 + id * 3) * 0.55 * high;
         if (id % 3 === 0) pitch += smooth((u - 0.15) / 0.7) * Math.PI * 2;
         else pitch -= high * 0.35;
         if (id % 4 !== 1) yaw += (Math.PI + SWING * this.shot.side) * smooth((u - 0.12) / 0.2) * (1 - smooth((u - 0.72) / 0.2)) + Math.sin(time * 9 + id) * 0.3 * high;
       }
-      const size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop;
+      const size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop * swell;
       const squash = 1 + bob * 0.055 + jump * 0.2 + flash * -0.2;
       const herd = role ? this.roles[role - 1]! : !tier && (id % 5 === 4 || i === captain) ? this.mates : this.ducks;
       const px = x + drift + spread, py = lift + bob * 0.045 + jump;
@@ -530,7 +531,8 @@ export class GameView {
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
-      if (ahead < -12 || ahead > 80) continue;
+      // In the air the view is wide and the frame busy: the far crowd can wait for the landing.
+      if (ahead < -12 || ahead > (game.air ? 55 : 80)) continue;
       const o = this.at(es), y = o.y, x = e.px[i]! + (e.x[i]! - e.px[i]!) * alpha + o.x, z = -es, p = e.phase[i]!, kind = e.kind[i]!;
       const moving = e.awake[i] && e.door[i]! < 0;
       const beat = time * (moving ? (kind === 1 ? 11 : 7) : 3) + p * 3;
@@ -554,12 +556,13 @@ export class GameView {
   }
 
   /** The Grime waiting down a path that does not exist in the sim: it only stands there and bobs. */
-  private drawGhosts(shown: readonly (Ghost & Shown)[], s: number): void {
+  /** `gone`: whatever stands before this has been left behind by a leap. */
+  private drawGhosts(shown: readonly (Ghost & Shown)[], s: number, gone: number): void {
     const time = this.time;
     for (const g of shown) {
       for (const m of g.grime) {
         const ahead = m.s - s;
-        if (ahead < -12 || ahead > 70) continue;
+        if (ahead < -12 || ahead > 70 || m.s < gone) continue;
         const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
         (ahead > FAR ? this.far[m.kind]! : this.near[m.kind]!).put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }

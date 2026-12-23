@@ -63,7 +63,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, new HemisphereLight(...world.ambient), new AmbientLight(0xffffff, 0.12));
     const cells = bakeCells(), shapes = channelShapes(world.channel.halfWidth);
     this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim }, shapes, cells, this.field));
-    this.sea = new Mesh(new PlaneGeometry(320, 260).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
+    this.sea = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
     this.scene.add(this.sea, ...this.channels.map((c) => c.group));
   }
   /** The stretches of channel of this level, as things stand. */
@@ -106,11 +106,11 @@ export class Stage {
     this.look.set(x + sway * 0.2, y, z - (portrait ? 7 : 8.5));
     this.camera.position.sub(this.look).multiplyScalar(zoom).add(this.look);
     if (leap) {
-      const far = portrait ? 24 : 19, angle = leap.angle * leap.side;
+      const far = portrait ? 27 : 20, angle = leap.angle * leap.side;
       this.swing.set(leap.x + Math.sin(angle) * far, leap.y + (portrait ? 10 : 7), leap.z + Math.cos(angle) * far);
       this.camera.position.lerp(this.swing, leap.amount);
       // Between the flock and the lip it left, so both are in the picture.
-      this.swing.set(leap.x, leap.y + (leap.lipY - leap.y) * 0.4 - 0.5, leap.z + (leap.lipZ - leap.z) * 0.28);
+      this.swing.set(leap.x, leap.y + (leap.lipY - leap.y) * 0.4 - 0.5, leap.z + (leap.lipZ - leap.z) * 0.4);
       this.look.lerp(this.swing, leap.amount);
     }
     this.camera.position.x += n(1) * k * 1.1; this.camera.position.y += n(2) * k * 0.9; this.camera.position.z += n(3) * k * 0.7; this.look.x += n(4) * k * 0.5;

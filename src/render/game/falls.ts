@@ -23,9 +23,14 @@ export class Falls {
         side.renderOrder = 1;
         g.add(side);
       }
-      const fall = new Mesh(main.geometry, main.material);
-      fall.renderOrder = 1;
-      g.add(fall);
+      // Two sheets, one inside the other, so the water has some body seen from the side.
+      for (const [x, y, reach] of [[0, 0, 1], [0, -0.25, 0.72]] as const) {
+        const fall = new Mesh(main.geometry, main.material);
+        fall.position.set(x, y, 0);
+        fall.scale.set(1, 1, reach);
+        fall.renderOrder = 1;
+        g.add(fall);
+      }
       g.visible = false;
       this.group.add(g);
       return g;
@@ -47,8 +52,11 @@ export class Falls {
       if (!puff || lip.s - s > 45) continue;
       fx.lift = 0;
       const x = lip.x + (Math.random() - 0.5) * 10, foot = Math.max(seaY, lip.y - DROP);
-      fx.spray(x, foot + 0.4, -lip.s - 4.2, 2);
-      if (Math.random() < 0.3) fx.bubble(x, foot + 0.6, -lip.s - 4, 0.3 + Math.random() * 0.7);
+      // A boiling bank of foam where it hits the sea, and drops thrown off the lip.
+      for (let k = 0; k < 2; k++) fx.foam(lip.x + (Math.random() - 0.5) * 11, foot + 0.7 + Math.random() * 0.7, -lip.s - 5 - Math.random() * 1.6, 0.6 + Math.random() * 0.9);
+      fx.spray(x, foot + 0.6, -lip.s - 5, 3);
+      fx.spray(x, lip.y + 0.15, -lip.s - 0.3, 5);
+      if (Math.random() < 0.3) fx.bubble(x, foot + 1, -lip.s - 5, 0.3 + Math.random() * 0.7);
       if (Math.random() < 0.25) fx.sparkle(x, lip.y + 0.1, -lip.s, WHITE);
     }
     for (; n < POOL; n++) this.sets[n]!.visible = false;

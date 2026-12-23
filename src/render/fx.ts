@@ -141,6 +141,8 @@ export class Fx {
     const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = 240 * k;
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
+  /** A soft cloud of spray. */
+  foam(x: number, y: number, z: number, size: number): void { this.bit(2, [x, y, z], [rnd(-0.6, 0.6), rnd(0.5, 2.2), rnd(-0.8, 0.2)], this.white, rnd(0.6, 1.1), size * 1.7, 2.5, 0.6); }
   bubble(x: number, y: number, z: number, size: number, delay = 0): void { this.bit(3, [x, y, z], [rnd(-0.5, 0.5), rnd(0.9, 2.2), rnd(-0.5, 0.5)], this.white, rnd(1, 2.6), size, 0.4, -0.3, delay); }
   /** One grime popping: goo blobs and a couple of bubbles. */
   splat(x: number, y: number, z: number, color: Color, size = 1): void {
