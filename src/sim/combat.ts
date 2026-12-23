@@ -1,7 +1,7 @@
 /** Everything that hurts: droplets, blasts, the foam wave and the touch of the Grime. */
 import {
   AVALANCHE_DAMAGE, AVALANCHE_REACH, AVALANCHE_SPEED, BODY_RADIUS, BOMB_DAMAGE, BOMB_RADIUS, BULLET_RANGE, BULLET_SPEED,
-  DAMAGE, DT, EDGE, FIRE_RATE,
+  DAMAGE, DT, EDGE, FIRE_RATE, GUNK_PER_DUCK,
 } from './constants';
 import { Cause, Ev } from './events';
 import { damageBody } from './flock';
@@ -229,11 +229,18 @@ export function contact(g: Game): void {
       if (!e.alive[j] || e.kind[j] === K_BRUTE || e.door[j]! >= 0) continue;
       const reach = r + KIND_RADIUS[e.kind[j]!]! * 0.8, dx = e.x[j]! - x, ds = e.s[j]! - s;
       if (dx * dx + ds * ds > reach * reach) continue;
-      const bite = Math.min(Math.ceil(e.hp[j]!), b.hp[i]!);
-      const dealt = f.invuln > 0 ? e.hp[j]! : damageBody(g, i, bite, Cause.Contact);
-      const died = i >= b.count || b.x[i] !== x || b.s[i] !== s;
-      hitEnemy(g, j, dealt, Cause.Contact);
-      if (died) break;
+      if (e.kind[j] === K_GUNK) {
+        // Gunk pops against any duck, but only every third one knocks it over.
+        hitEnemy(g, j, e.hp[j]!, Cause.Contact);
+        if (f.invuln > 0 || ++b.grime[i]! < GUNK_PER_DUCK) continue;
+        b.grime[i] = 0;
+        damageBody(g, i, 1, Cause.Contact);
+      } else {
+        const bite = Math.min(Math.ceil(e.hp[j]!), b.hp[i]!);
+        const dealt = f.invuln > 0 ? e.hp[j]! : damageBody(g, i, bite, Cause.Contact);
+        hitEnemy(g, j, dealt, Cause.Contact);
+      }
+      if (i >= b.count || b.x[i] !== x || b.s[i] !== s) break;
     }
   }
   f.blocked = false;

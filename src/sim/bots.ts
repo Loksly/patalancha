@@ -1,7 +1,7 @@
 /** Automatic players for balancing and demos. They only see what a player sees. */
-import { SPEED } from './constants';
+import { GUNK_PER_DUCK, SPEED } from './constants';
 import { enemyRadius } from './combat';
-import { K_BRUTE, KIND_HP } from './pools';
+import { K_BRUTE, K_GUNK, KIND_HP } from './pools';
 import { Rng } from './rng';
 import { avalancheNeed, type Game } from './state';
 import { LINE, FILE, WEDGE, type Formation, type Input } from './types';
@@ -96,7 +96,7 @@ function rate(g: Game, x: number): number {
       if (off < r + half * 0.5) score += killable ? 30 : -(n + 40) * (1 - Math.max(0, ahead - 4) / 30);
       continue;
     }
-    if (off < half + 0.3 && ahead < 7) threat += KIND_HP[e.kind[i]!]!;
+    if (off < half + 0.3 && ahead < 7) threat += e.kind[i] === K_GUNK ? 1 / GUNK_PER_DUCK : KIND_HP[e.kind[i]!]!;
     else if (off < 1.6 && ahead >= 7) prey++;
   }
   // Shooting a horde from range is good; meeting it head on costs ducks.

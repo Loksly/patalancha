@@ -37,9 +37,9 @@ export class Herd {
   private readonly flash: InstancedBufferAttribute;
   private n = 0;
   constructor(geometry: BufferGeometry, material: MeshStandardMaterial, readonly capacity: number, shadows = true) {
-    const g = geometry.clone();
     this.flash = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     this.flash.setUsage(DynamicDrawUsage);
+    const g = geometry.clone();
     g.setAttribute('aFlash', this.flash);
     this.mesh = new InstancedMesh(g, material, capacity);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -48,6 +48,13 @@ export class Herd {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = shadows;
     this.mesh.receiveShadow = shadows;
+  }
+  /** Replace the model, for herds created before it was sculpted. */
+  shape(geometry: BufferGeometry): void {
+    const g = geometry.clone();
+    g.setAttribute('aFlash', this.flash);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = g;
   }
   begin(): void { this.n = 0; }
   /** Yaw/pitch/roll in radians; `sy` squashes or stretches vertically. */

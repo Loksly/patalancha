@@ -1,7 +1,8 @@
 /** Giant bathroom things in the sea, recycled along the channel for ever from a hash of their slot. */
-import { Group, type MeshStandardMaterial } from 'three';
+import { BufferGeometry, Group, type MeshStandardMaterial } from 'three';
+import type { Forge } from '../forge';
 import { decorGeometry } from '../decor';
-import { Herd } from '../materials';
+import { Herd, toyMaterial } from '../materials';
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -9,10 +10,12 @@ export class Scenery {
   readonly group = new Group();
   private readonly foam: Herd;
   private readonly props: Herd[];
-  constructor(rubber: MeshStandardMaterial) {
-    this.foam = new Herd(decorGeometry('foam'), rubber, 70, false);
+  constructor(rubber: MeshStandardMaterial, forge: Forge) {
+    const later = (make: () => BufferGeometry, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), make);
+    // The mounds are matte and dimmed: ducks and Grime must own the contrast.
+    this.foam = later(() => decorGeometry('foam'), toyMaterial({ roughness: 0.75, rim: 0.12, bleed: 0 }), 70);
     this.props = ([['soap', 0xff9ccf], ['sponge', 0xffd23c], ['bottle', 0xff7a3d], ['ring', 0xff4f6e], ['bottle', 0x7b6cff], ['soap', 0x9be36a]] as const)
-      .map(([kind, color]) => new Herd(decorGeometry(kind, color), rubber, 8, false));
+      .map(([kind, color]) => later(() => decorGeometry(kind, color), rubber, 8));
     this.group.add(this.foam.mesh, ...this.props.map((p) => p.mesh));
   }
 
@@ -25,7 +28,8 @@ export class Scenery {
         const h = hash(k, side), s = k * 5 + hash(side, k) * 4;
         if (s > until) continue;
         const x = side * (9.5 + h * 17 + (side > 0 ? 0.6 : 0));
-        this.foam.put(x, -9.2 + Math.sin(time * 0.8 + k) * 0.15, -s, h * 6, 0, 0, 0.45 + hash(k + 3, side) * 0.95);
+        const size = 0.4 + hash(k + 3, side) * 0.85;
+        this.foam.put(x, -9.2 + Math.sin(time * 0.8 + k) * 0.15, -s, h * 6, 0, 0, size, size, 0, 0.7);
       }
     }
     for (let k = Math.floor((near - 30) / 13); k < (near + 105) / 13; k++) {
@@ -35,6 +39,6 @@ export class Scenery {
       this.props[type]!.put(x, -9 + Math.sin(time + k) * 0.25, -s, (hash(k, 5) - 0.5) * 1.6, Math.sin(time * 0.7 + k) * 0.03, Math.sin(time * 0.9 + k * 2) * 0.05, 1);
     }
     this.foam.commit();
-    for (const p of this.props) { p.commit(); p.mesh.visible = p.mesh.count > 0; }
+    for (const p of this.props) { p.commit(); p.mesh.visible = p.mesh.count > 0 && !!p.mesh.geometry.getAttribute('position'); }
   }
 }

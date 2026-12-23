@@ -8,7 +8,7 @@ export interface Flying {
 
 export class Debris {
   readonly list: Flying[] = [];
-  constructor(private readonly max = 260) {}
+  constructor(private readonly max = 420) {}
 
   throw(kind: number, x: number, z: number, fromX: number, fromZ: number, power: number, scale: number): void {
     if (this.list.length >= this.max) this.list.shift();
@@ -21,6 +21,17 @@ export class Debris {
       vy: 6 + Math.random() * 7 * Math.min(1.4, power / 6),
       yaw: Math.random() * 6.28, pitch: 0, spin: 7 + Math.random() * 10,
       age: 0, life: 0.85 + Math.random() * 0.35,
+    });
+  }
+
+  /** Scooped up by the wave: flung forward (-z) at about its speed, turning over and over. */
+  carry(kind: number, x: number, z: number, speed: number, scale: number): void {
+    if (this.list.length >= this.max) this.list.shift();
+    this.list.push({
+      kind, x, y: 1.8, z: z + 1.2, scale,
+      vx: (Math.random() - 0.5) * 9, vz: -speed * (0.65 + Math.random() * 0.35), vy: 8 + Math.random() * 8,
+      yaw: Math.random() * 6.28, pitch: 0, spin: 9 + Math.random() * 9,
+      age: 0, life: 0.6 + Math.random() * 0.4,
     });
   }
 

@@ -5,7 +5,7 @@ import { fuse, tinted } from './sculpt';
 import { place } from './models';
 
 export type GateTone = 'good' | 'bad' | 'power';
-export const TONES: Record<GateTone, [number, number, string]> = { good: [0x18b4ff, 0x0a63e8, '#0b3f9e'], bad: [0xff4a5e, 0xd01238, '#8a0b26'], power: [0xf7a600, 0xe85d00, '#7a2e00'] };
+export const TONES: Record<GateTone, [number, number, string]> = { good: [0x18b4ff, 0x0a63e8, '#0b3f9e'], bad: [0xff4a5e, 0xd01238, '#8a0b26'], power: [0xd98600, 0xa63e00, '#4a1800'] };
 
 export function labelTexture(text: string, stroke: string, fill = '#ffffff', w = 512, h = 256): CanvasTexture {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -68,9 +68,9 @@ export function iconTexture(icon: GateIcon, text: string, stroke: string): Canva
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.minFilter = LinearFilter; t.generateMipmaps = false;
   const g = c.getContext('2d')!;
-  g.font = '100px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = 30; g.strokeStyle = stroke; g.strokeText(text, 256, 200, 470); g.fillStyle = '#fff'; g.fillText(text, 256, 200, 470);
-  g.translate(256, 80); g.lineCap = 'round';
+  g.font = '128px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = 34; g.strokeStyle = stroke; g.strokeText(text, 256, 188, 480); g.fillStyle = '#fff'; g.fillText(text, 256, 188, 480);
+  g.translate(256, 64); g.scale(0.9, 0.9); g.lineCap = 'round';
   const shape = (draw: () => void) => { g.beginPath(); draw(); g.strokeStyle = stroke; g.lineWidth = 28; g.stroke(); g.fillStyle = '#fff'; g.fill(); };
   const dot = (x: number, y: number, r: number, color: string) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = color; g.fill(); };
   if (icon === 'rate') for (const [x, y] of [[-70, 18], [0, -8], [70, 18]] as const) shape(() => { g.moveTo(x, y - 55); g.bezierCurveTo(x + 14, y - 30, x + 30, y - 12, x + 30, y + 8); g.arc(x, y + 8, 30, 0, Math.PI); g.bezierCurveTo(x - 30, y - 12, x - 14, y - 30, x, y - 55); });

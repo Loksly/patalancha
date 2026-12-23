@@ -30,7 +30,7 @@ function gpuTimer(gl: WebGL2RenderingContext): GpuTimer | null {
   };
 }
 
-export function startField(app: App, canvas: HTMLCanvasElement): void {
+export function startField(app: App, canvas: HTMLCanvasElement, menuMs: number): void {
   const session = `${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
   let queue: Row[] = [];
   const log = (type: string, data: Row = {}) => { queue.push({ type, t: +(performance.now() / 1000).toFixed(1), ...data }); };
@@ -46,7 +46,7 @@ export function startField(app: App, canvas: HTMLCanvasElement): void {
   const nav = navigator as Navigator & { deviceMemory?: number };
   log('device', {
     ua: nav.userAgent, gpu: gl ? gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'none', cores: nav.hardwareConcurrency, memory: nav.deviceMemory,
-    screen: `${screen.width}x${screen.height}`, view: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, touch: nav.maxTouchPoints, readyMs: Math.round(performance.now()),
+    screen: `${screen.width}x${screen.height}`, view: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, touch: nav.maxTouchPoints, menuMs, readyMs: Math.round(performance.now()),
   });
 
   const chip = document.createElement('button');

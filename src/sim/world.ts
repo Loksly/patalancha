@@ -7,6 +7,9 @@ import { K_BRUTE, K_FLUFF, KIND_HP, KIND_SPEED, KINDS } from './pools';
 import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
 import type { HordeItem, Op, UpgradeId } from './types';
 
+/** Spacing of a horde: across and along. */
+const HORDE_GAP = 0.57, HORDE_ROW = 0.55;
+
 export function spawn(g: Game): void {
   const e = g.enemies, scale = DIFFICULTY[g.difficulty].grime * g.mods.grimeHp;
   while (g.cursor < g.pending.length && g.pending[g.cursor]!.s - g.flock.s < SPAWN_AHEAD) {
@@ -23,16 +26,21 @@ function spawnHorde(g: Game, item: HordeItem, scale: number): void {
   const door = item.door ? g.hordes.length : -1;
   g.hordes.push(horde);
   const n = Math.round(item.n * scale);
-  const cols = Math.max(1, Math.round(item.w / 0.62));
+  const cols = Math.max(1, Math.round(item.w / HORDE_GAP));
+  const step = item.w / cols;
   const weights = Object.entries(item.mix ?? {}) as [(typeof KINDS)[number], number][];
+  const twist = g.rng.next() * 6.28;
   for (let i = 0; i < n; i++) {
     let kind = KINDS.indexOf(item.kind), r = g.rng.next();
     for (const [name, w] of weights) {
       if (r < w) { kind = KINDS.indexOf(name); break; }
       r -= w;
     }
-    const x = item.x - item.w / 2 + ((i % cols) + 0.5) * (item.w / cols) + g.rng.range(-0.16, 0.16);
-    const s = item.s + Math.floor(i / cols) * 0.68 + g.rng.range(-0.18, 0.18);
+    // A crowd, not a parade: staggered rows, heavy jitter and a front that bulges and lags.
+    const row = Math.floor(i / cols);
+    const x = item.x - item.w / 2 + ((i % cols) + 0.25 + (row % 2) * 0.5) * step + g.rng.range(-0.26, 0.26);
+    const bulge = Math.sin(x * 1.9 + twist) * 0.8 + Math.sin(x * 4.3 - twist * 2) * 0.35;
+    const s = Math.max(item.s - (item.door ? 0.3 : 1.2), item.s + row * HORDE_ROW + bulge + g.rng.range(-0.34, 0.34));
     g.enemies.spawn(kind, Math.max(-EDGE, Math.min(EDGE, x)), s, KIND_HP[kind]!, g.rng.next() * Math.PI * 2, door);
   }
 }

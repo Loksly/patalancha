@@ -86,7 +86,7 @@ const bitMaterial = () => new ShaderMaterial({
       else if (vK == 2.) { float k = pow(1. - d, 1.4) * (1. - vA) * .75; o = vec4(vC * k, k); }
       else if (vK == 3.) { float rim = smoothstep(.55, .97, d) * smoothstep(1., .95, d); vec3 film = .5 + .5 * cos(6.28 * (d * .9 + vUv.y * .35 + vSeed + uTime * .12) + vec3(0., 2.1, 4.2));
         float hi = smoothstep(.2, .06, length(vUv - vec2(-.42, .45))) + smoothstep(.1, .03, length(vUv - vec2(.4, -.45))) * .6; float pop = 1. - smoothstep(.965, 1., vA);
-        o = vec4((film * vC * rim * 1.15 + hi * 1.3 + film * .06) * pop, (rim * .35 + hi * .8 + .03) * pop); }
+        o = vec4((film * vC * rim * .95 + hi * .85 + film * .05) * pop, (rim * .35 + hi * .8 + .03) * pop); }
       else if (vK == 4.) { float w = mix(.32, .06, vA); float k = smoothstep(w, 0., abs(d - (1. - w))) * pow(1. - vA, 1.3); o = vec4((vC * .6 + .9) * k, k * .75); }
       else { float k = pow(1. - d, 2.2) * pow(1. - vA, 2.); o = vec4((vC + .8) * k * 2.4, k * .4); }
       gl_FragColor = vec4(o.rgb, 1.);
@@ -140,8 +140,12 @@ export class Fx {
   splat(x: number, y: number, z: number, color: Color, size = 1): void {
     this.puffs.add([x, y, z], [0, 1.4, 0], color, 0.32, 0.5 * size, 3, 0);
     for (let i = 0; i < 6 * this.density; i++) { const t = rnd(0, 6.28); this.bit(0, [x, y, z], [Math.cos(t) * rnd(1.5, 4.5), rnd(2, 6.5), Math.sin(t) * rnd(1.5, 4.5)], color, rnd(0.35, 0.6), rnd(0.14, 0.32) * size, 0.8, 16); }
-    if (Math.random() < 0.5) this.bubble(x, y + 0.3, z, rnd(0.2, 0.5) * size);
+    if (Math.random() < 0.12) this.bubble(x, y + 0.3, z, rnd(0.18, 0.4) * size);
     this.field.foam(x, z, 0.6 * size, 0.6);
+  }
+  /** Droplets torn off the crest of a wave. */
+  spray(x: number, y: number, z: number, vz: number): void {
+    this.bit(0, [x, y, z], [rnd(-2, 2), rnd(2, 7), vz * rnd(0.5, 1.1)], Math.random() < 0.7 ? this.white : this.water, rnd(0.3, 0.6), rnd(0.12, 0.34), 1.2, 18);
   }
   sparkle(x: number, y: number, z: number, c: Color): void { for (let i = 0; i < 5; i++) { const t = rnd(0, 6.28); this.bit(1, [x, y, z], [Math.cos(t) * 5, rnd(1, 6), Math.sin(t) * 5], c, 0.28, 0.2, 2, 5); } }
   update(dt: number): void { this.trauma = Math.max(0, this.trauma - dt * 1.5); for (const l of this.lights) l.intensity *= Math.exp(-dt * 9); this.puffs.flush(); this.bits.flush(); }
