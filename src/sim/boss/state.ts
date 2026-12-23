@@ -9,7 +9,7 @@ export type Mood = 'waiting' | 'entering' | 'idle' | 'tell' | 'strike' | 'open' 
 /** Seconds each mood lasts. Every attack is drawn on the water for `tell` seconds before it lands. */
 export const DURATIONS = { entering: 2.4, idle: 0.5, tell: 0.9, strike: 0.45, open: 2, rest: 3.2, rage: 1.5, dying: 2.8 } as const;
 
-export const BOSS_RADIUS: Record<BossId, number> = { plug: 2.4, grease: 2.6, hairkraken: 2.6, clog: 2.8 };
+export const BOSS_RADIUS: Record<BossId, number> = { plug: 3, grease: 2.6, hairkraken: 2.6, clog: 2.8 };
 
 export interface Boss {
   id: BossId;

@@ -16,4 +16,4 @@ export const FORMATION_COOLDOWN = 0.6;
 export const BODY_RADIUS = [0.28, 0.5, 0.85] as const;
 export const TIER_HP = [1, 10, 100] as const;
 /** The flock stops this far short of the end of a boss level, and the boss waits this far beyond it. */
-export const BOSS_RUNOUT = 18, BOSS_AHEAD = 13;
+export const BOSS_RUNOUT = 18, BOSS_AHEAD = 12;

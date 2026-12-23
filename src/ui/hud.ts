@@ -15,6 +15,9 @@ export class Hud {
   private readonly wave: HTMLButtonElement;
   private readonly tip = h('div', { class: 'tip', role: 'status', 'aria-live': 'polite' });
   private readonly cache = new Map<string, string>();
+  private readonly bossName = h('b');
+  private readonly bossLife = h('i');
+  private readonly boss = h('div', { class: 'boss-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: '' }, this.bossName, h('span', {}, this.bossLife));
 
   constructor(actions: HudActions) {
     // Pointer events act on press: a runner cannot wait for the finger to lift.
@@ -36,6 +39,7 @@ export class Hud {
         h('div', { class: 'purse' }, h('i', { class: 'pearl-icon' }), this.pearls),
         pause),
       this.tip,
+      this.boss,
       h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
       h('div', { class: 'forms' }, ...this.forms),
       this.wave);
@@ -59,10 +63,20 @@ export class Hud {
     const charge = game.charge / avalancheNeed(game);
     this.set('charge', charge.toFixed(2), (v) => this.wave.style.setProperty('--charge', v));
     this.set('ready', String(charge >= 1), (v) => this.wave.classList.toggle('ready', v === 'true'));
+    const boss = game.boss;
+    const fighting = !!boss && boss.mood !== 'waiting' && boss.mood !== 'beaten';
+    this.set('boss', fighting ? boss.id : '', (v) => {
+      this.boss.hidden = !v;
+      if (v) { this.bossName.textContent = t(`boss.${v}`); this.boss.setAttribute('aria-label', t(`boss.${v}`)); }
+    });
+    if (fighting) {
+      this.set('bossLife', Math.max(0, (boss.hp / boss.max) * 100).toFixed(1), (v) => { this.bossLife.style.width = `${v}%`; this.boss.setAttribute('aria-valuenow', String(Math.round(Number(v)))); });
+      this.set('bossPhase', String(boss.phase), (v) => this.boss.classList.toggle('angry', v === '2'));
+    }
     let tip = '';
     for (const sign of game.level.tips ?? []) if (f.s >= sign.s && f.s < sign.s + 30) tip = sign.key;
     this.set('tip', tip, (v) => { this.tip.textContent = v ? t(v) : ''; this.tip.classList.toggle('on', !!v); });
   }
 
-  reset(): void { this.cache.clear(); this.tip.classList.remove('on'); }
+  reset(): void { this.cache.clear(); this.tip.classList.remove('on'); this.boss.hidden = true; }
 }

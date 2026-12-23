@@ -107,12 +107,30 @@ const munch: Effect = (rig, out, p) => noise(rig, out, { at: p.at, filter: 'lowp
 
 const tap: Effect = (rig, out, p) => tone(rig, out, { at: p.at, from: 520, to: 700, peak: 0.09 * p.level, attack: 0.003, decay: 0.07 });
 
+/** Something very big waking up: a low brass growl that bends upwards. */
+const roar: Effect = (rig, out, p) => {
+  for (const [from, to, peak] of [[58, 92, 0.5], [87, 139, 0.28], [117, 180, 0.16]] as const) {
+    const low = rig.ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(260, p.at);
+    low.frequency.exponentialRampToValueAtTime(1400, p.at + 0.5);
+    low.connect(out);
+    tone(rig, low, { type: 'sawtooth', at: p.at, from, to, peak: peak * p.level, attack: 0.12, decay: 0.9 });
+  }
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 300, to: 900, peak: 0.25 * p.level, attack: 0.3, decay: 0.7 });
+};
+
+/** Get out of the way: two sharp rising blips. */
+const warn: Effect = (rig, out, p) => {
+  for (const at of [p.at, p.at + 0.2]) tone(rig, out, { at, type: 'square', from: 660, to: 990, glide: 0.1, peak: 0.12 * p.level, attack: 0.005, decay: 0.12 });
+};
+
 export const EFFECTS = {
   quack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),
   flourish: arpeggio([76, 79, 84, 88], 0.045, 0.1),
   win: arpeggio([67, 72, 76, 79, 76, 79, 84], 0.12, 0.2),
-  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18), fall, splash,
+  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18), fall, splash, roar, warn,
 } satisfies Record<string, Effect>;
 export type EffectName = keyof typeof EFFECTS;

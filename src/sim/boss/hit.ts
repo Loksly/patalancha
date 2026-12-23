@@ -9,9 +9,9 @@ export const bossInWay = (b: Boss, x: number, s: number): boolean =>
   b.mood !== 'waiting' && b.mood !== 'dying' && b.mood !== 'beaten' && Math.hypot(x - b.x, s - b.s) < BOSS_RADIUS[b.id];
 
 /** While the weak point shows, hits close to the middle count double. */
-export const WEAK_REACH = 1.2, WEAK_BONUS = 2;
+export const WEAK_REACH = 1.5, WEAK_BONUS = 2;
 
-const SPLASH_FLOCK = 40;
+const SPLASH_FLOCK = 65;
 
 export function hitBoss(g: Game, damage: number, cause: Cause, x: number): void {
   const b = g.boss;

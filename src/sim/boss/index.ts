@@ -151,7 +151,7 @@ function sendGifts(g: Game, b: Boss): void {
     materialise(g, { t: 'gate', s, x: offer.x, w: 4.5, op: offer.op, charge: offer.charge, pair });
     g.gates[g.gates.length - 1]!.drift = GIFT_SPEED;
   }
-  const n = b.phase === 1 ? 60 : 90;
+  const n = b.phase === 1 ? 100 : 150;
   hordeLayout({ t: 'horde', s: b.s - 2, x: 0, w: 7.5, n, kind: 'gunk' }, 1, g.rng, (_kind, x, at, phase) => {
     const i = g.enemies.spawn(K_GUNK, x, at, KIND_HP[K_GUNK], phase, -1);
     if (i >= 0) g.enemies.awake[i] = 1;

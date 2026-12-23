@@ -3,6 +3,7 @@ import { Color, Vector3, BufferGeometry, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
+import { present } from '../../sim/boss/state';
 import { K_BRUTE, KINDS } from '../../sim/pools';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
@@ -13,7 +14,9 @@ import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
 import { BATHROOM, Stage, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
+import { BossShow } from './boss';
 import { Cascade } from './cascade';
+import { Telegraph } from './telegraph';
 import { Debris } from './debris';
 import { Falls } from './falls';
 import { Forks } from './forks';
@@ -67,6 +70,11 @@ export class GameView {
   private readonly falls = new Falls();
   private readonly crown = new Crown();
   private readonly lens: Lens;
+  private readonly boss: BossShow;
+  private readonly telegraph = new Telegraph();
+  /** 0..1 as the camera leans in towards a boss. */
+  private facing = 0;
+  private hitWait = 0;
   private track?: Track;
   private game?: Game;
   private ghosts: Ghost[] = [];
@@ -124,8 +132,9 @@ export class GameView {
     this.cascade = new Cascade(this.rubber, this.forge);
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
+    this.boss = new BossShow(this.forge, this.stage.field);
     this.stage.scene.add(
-      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group,
+      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -185,6 +194,8 @@ export class GameView {
     this.things.load(game, this.ghosts.map((g) => g.stock));
     this.forks.load(this.track.forks);
     this.cascade.load(game);
+    this.boss.load();
+    this.facing = 0;
     this.relay(game);
     this.lens.clear();
     this.crown.group.visible = false;
@@ -264,6 +275,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
+        // A boss goes out in every colour of the shelf.
+        else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
         Object.assign(this.blast, { x, z, radius: e.a, age: 0 });
         if (e.a >= 3) this.hitStop = 0.05;
@@ -334,6 +347,47 @@ export class GameView {
       case Ev.ChargeFlip:
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 3, 1.4, z, BLUE);
         break;
+      case Ev.BossEnter:
+        fx.trauma = Math.min(1, fx.trauma + 0.7);
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + 1, z + 7, 2.4);
+        break;
+      case Ev.BossStrike:
+        if (e.b === 0) {
+          // The chain comes down along the half that was painted.
+          for (let k = 0; k < 18; k++) {
+            const along = z + Math.random() * 14 - 2, across = o.x + e.a * (0.8 + Math.random() * 3.6);
+            fx.spray(across, 0.3, along, 3);
+            if (k % 3 === 0) { fx.splat(across, 0.4, along, WHITE, 1.3); this.stage.field.foam(across, along, 1.6, 0.9, 1); }
+          }
+          fx.trauma = Math.min(1, fx.trauma + 0.75);
+          this.hitStop = 0.05;
+        } else fx.trauma = Math.min(1, fx.trauma + 0.3);
+        break;
+      case Ev.BossHit:
+        if (this.hitWait <= 0) {
+          this.hitWait = e.a ? 0.07 : 0.14;
+          fx.sparkle(x + (Math.random() - 0.5) * 1.5, y + 1 + Math.random() * 2, z + 2.2, e.a ? GOLD : WHITE);
+        }
+        break;
+      case Ev.BossRage:
+        fx.trauma = Math.min(1, fx.trauma + 0.8);
+        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, z + 1, 0.4 + Math.random() * 0.6);
+        break;
+      case Ev.BossDie:
+        if (!this.reducedMotion) this.slow = 0.6;
+        fx.trauma = Math.min(1, fx.trauma + 0.6);
+        break;
+      case Ev.BossGone:
+        this.boss.depart();
+        this.crown.start(x, y, z);
+        this.stage.field.foam(x, z, 7, 1, 1);
+        for (let k = 0; k < 40; k++) {
+          fx.bathBomb(x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 5, 1.6, k % 2 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
+          if (k > 5) break;
+        }
+        for (let k = 0; k < 24; k++) fx.sparkle(x + (Math.random() - 0.5) * 8, y + 1 + Math.random() * 5, z + (Math.random() - 0.5) * 8, k % 2 ? GOLD : PINK);
+        fx.trauma = Math.min(1, fx.trauma + 0.9);
+        break;
       case Ev.Win:
         this.cascade.start(game, this.stage.camera, this.look);
         break;
@@ -375,6 +429,7 @@ export class GameView {
     if (!playing) alpha = 1;
     const fx = f.px + (f.x - f.px) * alpha, s = f.ps + (f.s - f.ps) * alpha;
     this.quackWait -= dt;
+    this.hitWait -= dt;
     this.clonkWait -= dt;
     this.blast.age += dt;
     this.hop = Math.max(0, this.hop - dt);
@@ -409,13 +464,16 @@ export class GameView {
     const wide = Math.max(0, Math.min(0.28, (f.halfD - 1.4) / 9));
     this.zoom += (1 + wide - this.zoom) * Math.min(1, dt * 2);
     // Behind the menu the flock swims closer, in the part of the screen the panel leaves free.
-    const rel = showcase ? (portrait ? 0.6 : -1.6) : portrait ? 0.4 : -1.2;
+    // Facing a boss, the camera steps forward so both sides of the fight are well in the picture.
+    const fighting = !!game.boss && present(game.boss);
+    this.facing += ((fighting ? 1 : 0) - this.facing) * Math.min(1, dt * 1.6);
+    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2);
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
     const here = this.at(s), centre = here.x;
     this.ride(game, s, here.y, dt);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX, trauma, time, showcase ? 0.72 : this.zoom, this.dive > 0.002 ? this.shot : null, this.seaY);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : -0.07), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -427,6 +485,11 @@ export class GameView {
     this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
+    // The finish line would only clutter the stage behind a boss.
+    if (fighting) this.things.hideFinish();
+    this.boss.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    const under = this.at(s);
+    this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown) this.tags(game, fx, s);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
@@ -466,7 +529,13 @@ export class GameView {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s - f.halfD - 0.9, camera, this.forks.boards());
+    if (game.boss?.mood === 'open') {
+      const at = this.boss.target;
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 1.5, at.z, camera);
+    }
+    // Ahead of the flock, unless that is where the boss's face is.
+    const over = this.facing > 0.5 ? f.halfD + 0.4 : -f.halfD - 0.9;
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;

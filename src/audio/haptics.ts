@@ -7,7 +7,8 @@ export function vibration(events: readonly GameEvent[], length: number): number 
     const e = events[i]!;
     if (e.type === Ev.Lose) return 120;
     if (e.type === Ev.Win) return [40, 40, 40, 40, 80];
-    if (e.type === Ev.Avalanche) best = [40, 30, 70];
+    if (e.type === Ev.BossGone) return [60, 40, 60, 40, 140];
+    if (e.type === Ev.Avalanche || e.type === Ev.BossStrike || e.type === Ev.BossRage) best = [40, 30, 70];
     else if (e.type === Ev.Blast && e.a >= 3) best ??= 35;
     else if (e.type === Ev.DuckLost) best ??= 12;
   }

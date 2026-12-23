@@ -98,12 +98,13 @@ export class Stage {
    * with the flock, far enough round to see the water it came over and near enough to behind that
    * steering right still goes right.
    */
-  frame(x: number, y: number, z: number, sway: number, trauma: number, time: number, zoom = 1, leap: LeapShot | null = null, seaY = -9): void {
+  frame(x: number, y: number, z: number, sway: number, trauma: number, time: number, zoom = 1, leap: LeapShot | null = null, seaY = -9, facing = 0): void {
     const portrait = this.camera.aspect < 0.9, k = trauma * trauma, n = (s: number) => Math.sin(time * 41 + s) * Math.sin(time * 27 + s * 2.3);
     this.camera.fov = portrait ? 52 : 40; this.camera.updateProjectionMatrix();
-    const up = portrait ? 19.5 : 12.5, back = portrait ? 13.5 : 14;
+    // Facing a boss the camera comes down, to meet it more nearly eye to eye.
+    const up = (portrait ? 19.5 : 12.5) - facing * (portrait ? 6 : 3), back = (portrait ? 13.5 : 14) + facing * (portrait ? 1.5 : 0);
     this.camera.position.set(x + sway * 0.35, y + up, z + back);
-    this.look.set(x + sway * 0.2, y, z - (portrait ? 7 : 8.5));
+    this.look.set(x + sway * 0.2, y + facing * 1.5, z - (portrait ? 7 : 8.5));
     this.camera.position.sub(this.look).multiplyScalar(zoom).add(this.look);
     if (leap) {
       const far = portrait ? 27 : 20, angle = leap.angle * leap.side;

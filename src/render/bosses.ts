@@ -18,14 +18,19 @@ const ramp = (low: number, mid: number, top: number, h: number) => {
 /** Rotates around Z about a point. */
 const swing = (x: number, y: number, z: number, a: number) => place(x, y, z, 0, 0, a).multiply(place(-x, -y, -z));
 /** Eyes, angry brows and a toothy grin, shared by the whole family. */
-function face(y: number, z: number, s: number, brow: number, mouth = true): BufferGeometry[] {
+const pupil = (y: number, z: number, s: number, k: number): BufferGeometry[] => [
+  orb(0.2 * s, 0x1a1020, k * 0.42 * s, y - 0.04 * s, z + 0.25 * s, 1, 1.15, 0.45),
+  orb(0.065 * s, 0xffffff, k * 0.42 * s + 0.08 * s, y + 0.07 * s, z + 0.34 * s),
+];
+const eyebrow = (y: number, z: number, s: number, k: number, color: number): BufferGeometry =>
+  sculpt(capsule([k * 0.12 * s, y + 0.34 * s, z + 0.24 * s], [k * 0.98 * s, y + 0.68 * s, z + 0.08 * s], 0.15 * s, 0.09 * s), {
+    bounds: [k < 0 ? -1.3 * s : -0.1 * s, y, z - 0.3 * s, k < 0 ? 0.1 * s : 1.3 * s, y + 1 * s, z + 0.6 * s], cell: 0.09 * s, color, ao: 0.2 });
+/** `still` leaves out what a living model moves by itself. */
+function face(y: number, z: number, s: number, brow: number, mouth = true, still = true): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   for (const k of [-1, 1]) {
     out.push(orb(0.46 * s, 0xffffff, k * 0.52 * s, y, z, 1, 1.12, 0.6));
-    out.push(orb(0.2 * s, 0x1a1020, k * 0.42 * s, y - 0.04 * s, z + 0.25 * s, 1, 1.15, 0.45));
-    out.push(orb(0.065 * s, 0xffffff, k * 0.42 * s + 0.08 * s, y + 0.07 * s, z + 0.34 * s));
-    out.push(sculpt(capsule([k * 0.12 * s, y + 0.34 * s, z + 0.24 * s], [k * 0.98 * s, y + 0.68 * s, z + 0.08 * s], 0.15 * s, 0.09 * s), {
-      bounds: [k < 0 ? -1.3 * s : -0.1 * s, y, z - 0.3 * s, k < 0 ? 0.1 * s : 1.3 * s, y + 1 * s, z + 0.6 * s], cell: 0.09 * s, color: brow, ao: 0.2 }));
+    if (still) out.push(...pupil(y, z, s, k), eyebrow(y, z, s, k, brow));
   }
   if (mouth) {
     out.push(orb(0.62 * s, 0x2a0d2e, 0, y - 0.95 * s, z + 0.02 * s, 1.35, 0.6, 0.5));
@@ -35,27 +40,54 @@ function face(y: number, z: number, s: number, brow: number, mouth = true): Buff
   return out;
 }
 
-export function bossGeometry(id: BossId): BufferGeometry {
-  if (id === 'plug') {
-    // A rubber bath plug: wide lip, tapered body, ring on top, magnificent moustache.
+/** Where Don Tapon's face is, and the ring on his head that is his weak point. */
+export const PLUG = { eyeY: 1.95, eyeZ: 1.7, eyeScale: 0.85, ringY: 3.85 };
+export type PlugPiece = 'body' | 'stacheLeft' | 'stacheRight' | 'browLeft' | 'browRight';
+
+/** The pieces that take a while to sculpt, each a mesh of its own so it can move. */
+export function plugPiece(piece: PlugPiece): BufferGeometry {
+  const { eyeY, eyeZ, eyeScale } = PLUG;
+  if (piece === 'body') {
+    // A rubber bath plug: wide lip, tapered body, ring on top.
     const disc = (y: number, r: number, h: number, round: number): Sdf => (x, py, z) => {
       const dx = Math.hypot(x, z) - r + round, dy = Math.abs(py - y) - h + round;
       return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - round;
     };
     const body = blend(0.35, disc(1.3, 1.75, 1.3, 0.4), disc(2.75, 2.35, 0.34, 0.3), disc(3.2, 0.8, 0.35, 0.25));
-    // The chain swings from the ring, over the lip and round the side, ending in a hook.
-    const path = (t: number): [number, number, number] => [0.3 + t * 3.1, 4.05 + Math.sin(t * 2.6) * 0.75 - t * t * 2.7, 0.15 + t * 1.5];
-    const chain = [...Array(13)].map((_, i) => {
-      const [x, y, z] = path(i / 12), [x2, y2] = path(i / 12 + 0.02);
-      return tinted(new TorusGeometry(0.19, 0.062, 7, 14), 0xdfe8f5, place(x, y, z, i % 2 ? Math.PI / 2 : 0, 0, 0, 1.45, 1, 1).premultiply(swing(x, y, z, Math.atan2(y2 - y, x2 - x))));
-    });
-    const stache = [-1, 1].map((k) => sculpt(blend(0.14,
-      capsule([k * 0.08, 1.18, 1.86], [k * 0.75, 1.02, 1.8], 0.23, 0.2), capsule([k * 0.75, 1.02, 1.8], [k * 1.35, 1.42, 1.5], 0.2, 0.05)),
-      { bounds: [k < 0 ? -1.8 : -0.3, 0.6, 1, k < 0 ? 0.3 : 1.8, 1.8, 2.4], cell: 0.09, color: 0x2a1830, ao: 0.4 }));
     return fuse(
       sculpt(body, { bounds: [-2.6, -0.3, -2.6, 2.6, 3.9, 2.6], cell: CELL, color: ramp(0x7a1230, 0xe8304a, 0xff6b5f, 3.4), ao: 0.6, aoDistance: 0.5 }),
-      ...face(1.95, 1.7, 0.85, 0x3d0a1c, false), ...stache, ...chain,
-      tinted(new TorusGeometry(0.38, 0.1, 8, 20), 0xe8eef8, place(0, 3.85, 0)),
+      ...face(eyeY, eyeZ, eyeScale, 0x3d0a1c, false, false),
+    );
+  }
+  if (piece === 'browLeft' || piece === 'browRight') return eyebrow(eyeY, eyeZ, eyeScale, piece === 'browLeft' ? -1 : 1, 0x3d0a1c);
+  const k = piece === 'stacheLeft' ? -1 : 1;
+  return sculpt(blend(0.14, capsule([k * 0.08, 1.18, 1.86], [k * 0.75, 1.02, 1.8], 0.23, 0.2), capsule([k * 0.75, 1.02, 1.8], [k * 1.35, 1.42, 1.5], 0.2, 0.05)),
+    { bounds: [k < 0 ? -1.8 : -0.3, 0.6, 1, k < 0 ? 0.3 : 1.8, 1.8, 2.4], cell: 0.09, color: 0x2a1830, ao: 0.4 });
+}
+
+export const plugPupils = (): BufferGeometry => fuse(...[-1, 1].flatMap((k) => pupil(PLUG.eyeY, PLUG.eyeZ, PLUG.eyeScale, k)));
+export const plugRing = (): BufferGeometry => tinted(new TorusGeometry(0.46, 0.13, 10, 24), 0xe8eef8);
+export const chainLink = (): BufferGeometry => tinted(new TorusGeometry(0.19, 0.062, 7, 14), 0xdfe8f5, place(0, 0, 0, 0, 0, 0, 1.45, 1, 1));
+/** The weight at the end of the chain: a little plug of its own. */
+export const chainWeight = (): BufferGeometry => fuse(
+  tinted(new CylinderGeometry(0.55, 0.42, 0.55, 18), 0xe8304a),
+  tinted(new CylinderGeometry(0.72, 0.72, 0.2, 20), 0xff6b5f, place(0, 0.32, 0)),
+  tinted(new TorusGeometry(0.18, 0.06, 7, 14), 0xdfe8f5, place(0, 0.55, 0)),
+);
+/** Links in the chain, and where each hangs at rest: from the ring, over the lip and round the side. */
+export const LINKS = 13;
+export const chainRest = (t: number): [number, number, number] => [0.3 + t * 3.1, 4.05 + Math.sin(t * 2.6) * 0.75 - t * t * 2.7, 0.15 + t * 1.5];
+
+/** The boss as one still piece, for the look development page. */
+export function bossGeometry(id: BossId): BufferGeometry {
+  if (id === 'plug') {
+    const chain = [...Array(LINKS)].map((_, i) => {
+      const [x, y, z] = chainRest(i / (LINKS - 1)), [x2, y2] = chainRest(i / (LINKS - 1) + 0.02);
+      return chainLink().applyMatrix4(place(x, y, z, i % 2 ? Math.PI / 2 : 0, 0, 0).premultiply(swing(x, y, z, Math.atan2(y2 - y, x2 - x))));
+    });
+    return fuse(
+      ...(['body', 'browLeft', 'browRight', 'stacheLeft', 'stacheRight'] as const).map(plugPiece),
+      plugPupils(), ...chain, plugRing().applyMatrix4(place(0, PLUG.ringY, 0)),
     );
   }
   if (id === 'grease') {

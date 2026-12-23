@@ -8,7 +8,7 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 [hidden] { display: none !important; }
 
 /* Text that follows things in the scene. */
-.count, .hp, .float, .mark, .charge, .pill, .delta { position: absolute; left: 0; top: 0; font-family: 'Lilita One', system-ui, sans-serif; white-space: nowrap; line-height: 1; will-change: transform; color: var(--white); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink); }
+.count, .hp, .float, .mark, .charge, .pill, .delta, .weak { position: absolute; left: 0; top: 0; font-family: 'Lilita One', system-ui, sans-serif; white-space: nowrap; line-height: 1; will-change: transform; color: var(--white); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink); }
 .count.tub { font-size: clamp(48px, 13vmin, 92px); color: var(--yellow); }
 .pill { z-index: 3; display: flex; align-items: center; gap: .18em; padding: .12em .5em .12em .3em; border-radius: 1em; background: linear-gradient(#2a4fa8, #16306b); border: 3px solid var(--white); box-shadow: 0 4px 0 rgba(6, 20, 60, .45); font-size: clamp(24px, 6.4vmin, 40px); -webkit-text-stroke: 0; text-shadow: none; }
 .pill svg { width: 1.1em; height: 1.1em; }
@@ -43,6 +43,18 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 .score b { font-weight: 400; }
 .combo { font-size: .6em; color: var(--yellow); min-height: 1em; }
 .progress { position: absolute; top: calc(4px + var(--safe-t)); left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); height: 8px; border-radius: 5px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 0 rgba(12, 50, 110, .35); overflow: hidden; }
+.boss-bar { position: absolute; left: 50%; top: calc(72px + var(--safe-t)); transform: translateX(-50%); width: min(78vw, 420px); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.boss-bar[hidden] { display: none; }
+.boss-bar b { font: 400 clamp(18px, 5vmin, 28px)/1 'Lilita One', system-ui, sans-serif; color: var(--white); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.boss-bar span { position: relative; display: block; width: 100%; height: 16px; border: 3px solid var(--white); border-radius: 10px; background: rgba(12, 30, 70, .72); box-shadow: 0 3px 0 rgba(6, 20, 60, .45); overflow: hidden; }
+/* The notch at half: where it loses its temper. */
+.boss-bar span::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--white); }
+.boss-bar i { display: block; height: 100%; background: linear-gradient(#ff8a5c, #e8203c); transition: width .12s; }
+.boss-bar.angry i { background: linear-gradient(#ffb347, #ff3b1f); animation: angry .5s steps(2) infinite; }
+@keyframes angry { 50% { filter: brightness(1.35); } }
+body.calm .boss-bar.angry i { animation: none; }
+.weak { color: var(--yellow); font-size: clamp(24px, 7vmin, 44px); }
+.float.boss { font-size: clamp(34px, 10vmin, 64px); color: #ff7a5c; }
 .progress i { display: block; height: 100%; width: 0; background: linear-gradient(#ffe85c, #ffb800); border-radius: 6px; }
 .purse { display: flex; align-items: center; gap: 5px; font: 400 clamp(18px, 4.6vmin, 26px) 'Lilita One', system-ui, sans-serif; color: var(--white); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 .purse b { font-weight: 400; }
@@ -195,6 +207,7 @@ input:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 4px solid
   .tip.on { transform: translate(0, 0); }
   .progress { right: auto; width: min(24vw, 340px); top: calc(8px + var(--safe-t)); height: 10px; }
   .top { top: calc(24px + var(--safe-t)); }
+  .boss-bar { top: calc(14px + var(--safe-t)); width: min(34vw, 420px); }
 }
 @media (max-height: 700px) { .screen.home .panel { gap: 8px; } .screen.home h1 { font-size: 52px; } .tiles { gap: 8px; } .drawer { height: 54%; } }
 /* A phone on its side. */

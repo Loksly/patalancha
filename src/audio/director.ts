@@ -12,6 +12,7 @@ export const LIMITS: Record<EffectName, Limit> = {
   tap: { voices: 2, gap: 0.05, length: 0.08 },
   gateUp: { voices: 2, gap: 0.2, length: 0.5 }, gateDown: { voices: 2, gap: 0.2, length: 0.55 },
   fall: { voices: 1, gap: 1, length: 1.6 }, splash: { voices: 1, gap: 0.5, length: 1 },
+  roar: { voices: 1, gap: 0.8, length: 1.2 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
 /** Across all effects. */
@@ -86,6 +87,13 @@ export class Director {
           this.cue(out, 'pearl', now, this.pearlStep);
           break;
         case Ev.Avalanche: this.cue(out, 'avalanche', now); break;
+        case Ev.BossEnter: case Ev.BossRage: this.cue(out, 'roar', now); break;
+        case Ev.BossTell: this.cue(out, 'warn', now); break;
+        case Ev.BossStrike: this.cue(out, e.b === 0 ? 'bomb' : 'splash', now); break;
+        case Ev.BossOpen: this.cue(out, 'flourish', now); break;
+        case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
+        case Ev.BossDie: this.cue(out, 'roar', now); break;
+        case Ev.BossGone: this.cue(out, 'splash', now); this.cue(out, 'win', now); break;
         case Ev.Break: case Ev.DoorOpen: this.cue(out, 'crack', now); break;
         case Ev.Shield: this.cue(out, 'tick', now); break;
         case Ev.Bite: this.cue(out, 'munch', now); break;

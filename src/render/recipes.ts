@@ -3,6 +3,7 @@
  * name: a recipe can be sent to a worker, a function cannot.
  */
 import type { BufferGeometry } from 'three';
+import { plugPiece, type PlugPiece } from './bosses';
 import { decorGeometry, type DecorKind } from './decor';
 import { grimeGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel } from './models';
 import { tubGlassGeometry, tubRimGeometry } from './tub';
@@ -12,7 +13,8 @@ export type Recipe =
   | ['role', RoleModel]
   | ['decor', DecorKind, number]
   | ['tubGlass']
-  | ['tubRim'];
+  | ['tubRim']
+  | ['plug', PlugPiece];
 
 export function build(recipe: Recipe): BufferGeometry {
   switch (recipe[0]) {
@@ -21,5 +23,6 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'decor': return decorGeometry(recipe[1], recipe[2]);
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();
+    case 'plug': return plugPiece(recipe[1]);
   }
 }

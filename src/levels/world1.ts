@@ -166,7 +166,7 @@ export const WORLD1: Level[] = [
   },
   {
     // The boss: a tide to warm up on, then Don Tapón at the plughole.
-    id: 6, world: 1, start: 30, length: 228, seed: 66, stars: [109, 224], boss: 'plug', bossHp: 4500,
+    id: 6, world: 1, start: 30, length: 228, seed: 66, stars: [94, 191], boss: 'plug', bossHp: 5500,
     tips: [{ s: 4, key: 'tip.boss' }, { s: 178, key: 'tip.ring' }],
     items: [
       ...gatePair(26, add(25), add(15)),

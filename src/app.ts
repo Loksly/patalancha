@@ -241,7 +241,7 @@ export class App {
       const e = g.enemies;
       for (let i = 0; i < e.high; i++) if (e.alive[i] && e.s[i]! < g.flock.s + 35) near++;
       // Heat stays for a few seconds, so the drums do not stutter in and out.
-      if (near > 60 || g.brutes.length) this.tense = 4;
+      if (near > 60 || g.brutes.length || (g.boss && g.boss.mood !== 'waiting' && g.boss.mood !== 'beaten')) this.tense = 4;
       else this.tense -= dt;
     }
     this.sound.scene(g.level.world, !playing ? 0 : this.tense > 0 && g.phase === 'play' ? 2 : 1, this.mode === 'pause');

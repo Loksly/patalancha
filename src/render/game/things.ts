@@ -60,6 +60,8 @@ export class Things {
     this.props.add(this.finish);
   }
 
+  hideFinish(): void { if (this.finish) this.finish.visible = false; }
+
   onHit(block: Block): void { this.hit.set(block, 0); }
 
   private shapeOf(b: Block): BufferGeometry {
@@ -95,7 +97,7 @@ export class Things {
       key = `${tone}:${text}`;
       paint = () => labelTexture(text, TONES[tone][2]);
     }
-    return { x: gate.x + at.x, y: at.y, z: -gate.item.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' ? 1.65 : 1 };
+    return { x: gate.x + at.x, y: at.y, z: -gate.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' ? 1.65 : 1 };
   }
 
   /** `at` places what exists in the sim; `ghosts` are the paths shown but not (or not yet) taken. */
@@ -147,7 +149,7 @@ export class Things {
   /** `game` is given for the real stock only: it alone is used up, hit and labelled. */
   private stock(stock: Stock, at: Place, s: number, time: number, dt: number, labels: Labels, camera: PerspectiveCamera, game?: Game): void {
     for (const gate of stock.gates) {
-      const ahead = gate.item.s - s;
+      const ahead = gate.s - s;
       if (ahead < -9 || ahead > 62) continue;
       let grow = 1;
       if (gate.used && game) {
@@ -156,9 +158,9 @@ export class Things {
         this.collapsed.set(gate, since);
         grow = Math.max(0, 1 - since * 4);
       }
-      const o = at(gate.item.s);
+      const o = at(gate.s);
       if (grow > 0) this.gates.put(this.gateDraw(gate, grow, o));
-      if (game && gate.item.charge && !gate.used && ahead < 40) labels.tag(`charge${gate.item.s}:${gate.item.x}`, '▲', 'charge', gate.x + o.x, o.y + 2.75 + Math.sin(time * 6) * 0.12, -gate.item.s, camera);
+      if (game && gate.item.charge && !gate.used && ahead < 40) labels.tag(`charge${gate.item.s}:${gate.item.x}`, '▲', 'charge', gate.x + o.x, o.y + 2.75 + Math.sin(time * 6) * 0.12, -gate.s, camera);
     }
 
     for (const b of stock.blocks) {
