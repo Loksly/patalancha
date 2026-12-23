@@ -1,0 +1,68 @@
+/** Progress, score, formation, avalanche and pause: thumbs at the bottom, information at the top. */
+import { avalancheNeed, finalScore, type Formation, type Game } from '../sim';
+import { t } from '../i18n';
+import { h, icon, ICONS } from './dom';
+
+export interface HudActions { formation: (f: Formation) => void; avalanche: () => void; pause: () => void }
+
+export class Hud {
+  readonly root: HTMLElement;
+  private readonly fill = h('i');
+  private readonly score = h('b', {}, '0');
+  private readonly combo = h('span', { class: 'combo' });
+  private readonly pearls = h('b', {}, '0');
+  private readonly forms: HTMLButtonElement[];
+  private readonly wave: HTMLButtonElement;
+  private readonly tip = h('div', { class: 'tip', role: 'status', 'aria-live': 'polite' });
+  private readonly cache = new Map<string, string>();
+
+  constructor(actions: HudActions) {
+    // Pointer events act on press: a runner cannot wait for the finger to lift.
+    const press = (button: HTMLButtonElement, act: () => void) => {
+      button.addEventListener('pointerdown', (e) => { e.preventDefault(); act(); });
+      button.addEventListener('click', (e) => { if (e.detail === 0) act(); });
+    };
+    this.forms = (['wedge', 'line', 'file'] as const).map((name, i) => {
+      const b = h('button', { class: 'btn form', type: 'button', 'aria-label': t(name), title: t(name) }, icon(ICONS[name]) as unknown as Node, h('small', {}, t(name)));
+      press(b, () => actions.formation(i as Formation));
+      return b;
+    });
+    this.wave = h('button', { class: 'btn wave', type: 'button', 'aria-label': t('avalanche') }, icon(ICONS.wave) as unknown as Node, h('small', {}, t('avalanche')));
+    press(this.wave, actions.avalanche);
+    const pause = h('button', { class: 'btn pause', type: 'button', 'aria-label': t('pause'), onclick: actions.pause }, icon(ICONS.pause) as unknown as Node);
+    this.root = h('div', { class: 'hud', hidden: '' },
+      h('div', { class: 'top' },
+        h('div', { class: 'score' }, this.score, this.combo),
+        h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
+        h('div', { class: 'purse' }, h('i', { class: 'pearl' }), this.pearls),
+        pause),
+      this.tip,
+      h('div', { class: 'forms' }, ...this.forms),
+      this.wave);
+  }
+
+  show(visible: boolean): void { this.root.hidden = !visible; }
+
+  private set(key: string, value: string, apply: (v: string) => void): void {
+    if (this.cache.get(key) === value) return;
+    this.cache.set(key, value);
+    apply(value);
+  }
+
+  update(game: Game): void {
+    const f = game.flock;
+    this.set('progress', Math.min(100, (f.s / game.level.length) * 100).toFixed(1), (v) => this.fill.style.width = `${v}%`);
+    this.set('score', String(finalScore(game)), (v) => this.score.textContent = v);
+    this.set('combo', game.combo >= 1.5 ? `${t('combo')} ×${game.combo.toFixed(1)}` : '', (v) => this.combo.textContent = v);
+    this.set('pearls', String(game.pearlCount), (v) => this.pearls.textContent = v);
+    this.set('form', String(f.formation), () => this.forms.forEach((b, i) => { b.classList.toggle('on', i === f.formation); b.setAttribute('aria-pressed', String(i === f.formation)); }));
+    const charge = game.charge / avalancheNeed(game);
+    this.set('charge', charge.toFixed(2), (v) => this.wave.style.setProperty('--charge', v));
+    this.set('ready', String(charge >= 1), (v) => this.wave.classList.toggle('ready', v === 'true'));
+    let tip = '';
+    for (const sign of game.level.tips ?? []) if (f.s >= sign.s && f.s < sign.s + 30) tip = sign.key;
+    this.set('tip', tip, (v) => { this.tip.textContent = v ? t(v) : ''; this.tip.classList.toggle('on', !!v); });
+  }
+
+  reset(): void { this.cache.clear(); this.tip.classList.remove('on'); }
+}

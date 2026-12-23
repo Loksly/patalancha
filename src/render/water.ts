@@ -86,6 +86,17 @@ export class WaterField {
   }
   get texture(): Texture { return this.a.texture; }
 
+  /** Forgets every wake and stain, for a new level. */
+  clear(gl: WebGLRenderer): void {
+    const prev = gl.getRenderTarget(), color = gl.getClearColor(new Color()), alpha = gl.getClearAlpha();
+    gl.setClearColor(0x000000, 0);
+    for (const target of [this.a, this.b]) { gl.setRenderTarget(target); gl.clear(); }
+    gl.setClearColor(color, alpha);
+    gl.setRenderTarget(prev);
+    this.originZ = NaN;
+    for (const p of this.pools) p.n = 0;
+  }
+
   foam(x: number, z: number, r: number, strength: number, ring = 0): void { this.push(0, x, z, r, ring, 1, 1, 1, strength); }
   dye(x: number, z: number, r: number, c: Color, strength: number): void { this.push(1, x, z, r, 0, c.r, c.g, c.b, strength); }
   private push(k: 0 | 1, x: number, z: number, r: number, ring: number, cr: number, cg: number, cb: number, s: number): void {

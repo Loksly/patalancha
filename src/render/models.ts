@@ -168,13 +168,17 @@ export function roleGeometry(role: RoleModel, lod: Lod = 'game'): BufferGeometry
     tinted(new CylinderGeometry(0.09, 0.09, 0.14, round), 0xdfe8f5, place(0, 0.58, -0.56, 0, 0, Math.PI / 2)));
 }
 
-/** Gold crown for the hundred-duck bodies. */
+/** Gold crown for the hundred-duck bodies. Wide and tall enough to read on a yellow head. */
 export function crownGeometry(): BufferGeometry {
+  const around = (n: number, r: number, f: (x: number, z: number, i: number) => BufferGeometry) =>
+    Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return f(Math.cos(a) * r, -0.23 + Math.sin(a) * r, i); });
   return fuse(
-    tinted(new CylinderGeometry(0.22, 0.2, 0.13, 16, 1, true), 0xffc21a, place(0, 1.3, -0.23)),
-    tinted(new TorusGeometry(0.205, 0.03, 6, 20), 0xffd84a, place(0, 1.24, -0.23, Math.PI / 2)),
-    ...[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return tinted(new ConeGeometry(0.06, 0.17, 6), 0xffd23c, place(Math.cos(a) * 0.2, 1.43, -0.23 + Math.sin(a) * 0.2)); }),
-    ...[0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2; return ball(0.035, 0xff4f6e, place(Math.cos(a) * 0.21, 1.3, -0.23 + Math.sin(a) * 0.21), 6); }));
+    tinted(new CylinderGeometry(0.29, 0.25, 0.17, 20, 1, true), 0xf29100, place(0, 1.33, -0.23)),
+    tinted(new CylinderGeometry(0.25, 0.29, 0.17, 20, 1, true), 0xf29100, place(0, 1.33, -0.23, Math.PI)),
+    tinted(new TorusGeometry(0.265, 0.04, 8, 24), 0xc96a00, place(0, 1.25, -0.23, Math.PI / 2)),
+    ...around(5, 0.26, (x, z) => tinted(new ConeGeometry(0.09, 0.26, 8), 0xf29100, place(x, 1.53, z))),
+    ...around(5, 0.26, (x, z) => ball(0.05, 0xffffff, place(x, 1.67, z), 7)),
+    ...around(5, 0.285, (x, z, i) => ball(0.055, i % 2 ? 0x1d6bff : 0xe5203c, place(x, 1.33, z), 8)));
 }
 
 export type GrimeKind = 'gunk' | 'fluff' | 'crust' | 'mold';

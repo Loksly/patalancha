@@ -143,6 +143,8 @@ export function layout(g: Game, snap = false): void {
   const R = Math.sqrt(area);
   let [kx, ks] = SHAPE[f.formation]!;
   const maxW = f.formation === 1 ? 3.95 : 3.1;
+  // A line must read as a line even with a handful of ducks: stretch it, keeping the density.
+  if (f.formation === 1 && R > 0 && R * kx < 2.9) { const k = Math.min(1.7, 2.9 / (R * kx)); kx *= k; ks /= k; }
   if (R * kx > maxW) { ks *= (R * kx) / maxW; kx = maxW / R; }
   f.halfW = R * kx + 0.28;
   f.halfD = R * ks + 0.28;

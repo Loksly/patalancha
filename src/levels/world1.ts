@@ -5,7 +5,7 @@ import { L, R, add, bomb, box, brute, div, drain, gate, gatePair, gateRow, horde
 export const WORLD1: Level[] = [
   {
     // The advert, for real: a row of +1 on the left, a horde behind a door on the right.
-    id: 1, world: 1, start: 5, length: 310, seed: 11, stars: [42, 75],
+    id: 1, world: 1, start: 5, length: 310, seed: 11, stars: [36, 65],
     tips: [{ s: 0, key: 'tip.move' }, { s: 34, key: 'tip.blue' }, { s: 92, key: 'tip.shoot' }, { s: 250, key: 'tip.tub' }],
     items: [
       ...gateRow(22, 18, 3.4, L, add(1)),
@@ -45,7 +45,7 @@ export const WORLD1: Level[] = [
   },
   {
     // Choosing between pairs: each side costs something.
-    id: 3, world: 1, start: 6, length: 355, seed: 33, stars: [47, 83],
+    id: 3, world: 1, start: 6, length: 355, seed: 33, stars: [48, 86],
     tips: [{ s: 6, key: 'tip.pairs' }, { s: 150, key: 'tip.red' }],
     items: [
       ...gatePair(28, add(9), mul(2)),
@@ -68,12 +68,12 @@ export const WORLD1: Level[] = [
   },
   {
     // The big one.
-    id: 4, world: 1, start: 10, length: 355, seed: 44, stars: [32, 56],
+    id: 4, world: 1, start: 10, length: 355, seed: 44, stars: [29, 52],
     tips: [{ s: 64, key: 'tip.brute' }, { s: 172, key: 'tip.upgrade' }],
     items: [
       ...gatePair(26, add(10), add(6)),
       ...gatePair(54, mul(2), add(12)),
-      brute(108, 0, 90),
+      brute(108, 0, 140),
       pearls(118, -2.4, 8),
       ...gatePair(140, add(20), add(-8)),
       horde(170, 0, 6.6, 100),
@@ -81,7 +81,7 @@ export const WORLD1: Level[] = [
       horde(222, -2, 4.2, 90),
       bomb(226, -2, 10),
       ...gatePair(244, mul(2), add(25)),
-      brute(292, 0.5, 220),
+      brute(292, 0.5, 300),
       horde(298, 0, 7.8, 110),
       bomb(283, -2.6, 10),
       pearls(322, 0, 10, 'arc'),
@@ -103,7 +103,7 @@ export const WORLD1: Level[] = [
       drain(214, -2.2), drain(232, 2.3),
       soap(246, 0, 30),
       gate(262, L, add(18), { pair: 901 }), gate(262, R, mul(2), { pair: 901 }),
-      brute(306, 0, 170),
+      brute(306, 0, 190),
       box(312, -3, 25, { t: 'upgrade', up: 'rate' }),
       horde(330, 0, 8.4, 230, 'gunk'),
       bomb(338, -2.4, 12), bomb(342, 2.4, 12),

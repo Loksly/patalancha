@@ -132,7 +132,7 @@ export class Fx {
     this.field.dye(x, z, radius * 1.25, a, 0.95); this.field.dye(x + rnd(-1, 1), z + rnd(-1, 1), radius * 0.6, b, 0.6);
     for (let i = 0; i < 7; i++) { const t = rnd(0, 6.28); this.field.dye(x + Math.cos(t) * radius, z + Math.sin(t) * radius, radius * rnd(0.2, 0.45), a, 0.8); }
     this.field.foam(x, z, radius * 1.5, 1, 1);
-    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3, z); l.intensity = 420 * k;
+    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3, z); l.intensity = 240 * k;
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
   bubble(x: number, y: number, z: number, size: number, delay = 0): void { this.bit(3, [x, y, z], [rnd(-0.5, 0.5), rnd(0.9, 2.2), rnd(-0.5, 0.5)], this.white, rnd(1, 2.6), size, 0.4, -0.3, delay); }

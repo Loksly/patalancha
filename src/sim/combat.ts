@@ -8,7 +8,7 @@ import { damageBody } from './flock';
 import { K_BRUTE, K_CRUST, K_GUNK, K_MOLD, KIND_HP, KIND_RADIUS } from './pools';
 import { avalancheNeed, type Block, type Game } from './state';
 
-export const bruteScale = (hp: number): number => Math.max(1.2, 0.52 * Math.cbrt(Math.max(0, hp)));
+export const bruteScale = (hp: number): number => Math.max(1.6, Math.min(5, 0.72 * Math.cbrt(Math.max(0, hp))));
 export const enemyRadius = (g: Game, i: number): number => {
   const k = g.enemies.kind[i]!;
   return k === K_BRUTE ? 0.5 * bruteScale(g.enemies.hp[i]!) : KIND_RADIUS[k]!;

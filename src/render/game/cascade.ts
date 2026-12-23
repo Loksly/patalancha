@@ -1,0 +1,136 @@
+/** The reward: the flock pours off the end of the channel into a glass bathtub, and the water rises to the stars. */
+import { Color, Group, Mesh, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
+import type { Game } from '../../sim/state';
+import type { Fx } from '../fx';
+import type { Herd } from '../materials';
+import { bathtub, TUB, waterfallMesh } from '../props';
+import type { Labels } from './labels';
+
+export const CASCADE_SECONDS = 5;
+const FLOOR = -9.3, FALL = 0.95, POUR = 2.2, MAX_DUCKS = 220;
+
+interface Jumper { x0: number; z0: number; x1: number; z1: number; delay: number; phase: number; landed: boolean }
+
+export class Cascade {
+  readonly group = new Group();
+  private readonly water: Mesh;
+  private readonly tub = new Group();
+  private readonly fall: Mesh;
+  private jumpers: Jumper[] = [];
+  private endZ = 0;
+  private fill = 0;
+  private level = 0;
+  private full = 1;
+  time = -1;
+  private readonly from = new Vector3();
+  private readonly fromLook = new Vector3();
+
+  constructor(rubber: MeshStandardMaterial) {
+    const t = bathtub(rubber);
+    this.water = t.water;
+    this.tub.add(t.group);
+    this.fall = waterfallMesh(9.4, -FLOOR - 1.5, 4.5);
+    this.group.add(this.tub, this.fall);
+    this.group.visible = false;
+  }
+
+  /** The tub stands ready before the end, so it comes into view on the way there. */
+  load(game: Game): void {
+    this.endZ = -(game.level.length + 2.5);
+    this.tub.position.set(0, FLOOR, this.endZ - 5.5);
+    this.fall.position.set(0, 0.02, this.endZ);
+    this.time = -1;
+    this.water.scale.y = 0.3;
+    this.group.visible = false;
+  }
+
+  get active(): boolean { return this.time >= 0; }
+  get done(): boolean { return this.time >= CASCADE_SECONDS; }
+
+  start(game: Game, camera: PerspectiveCamera, look: Vector3): void {
+    this.time = 0;
+    this.from.copy(camera.position);
+    this.fromLook.copy(look);
+    const b = game.bodies, n = Math.min(MAX_DUCKS, game.flock.n), three = game.level.stars[1];
+    this.full = Math.max(1, three * 1.18);
+    this.fill = Math.min(1, game.flock.n / this.full);
+    this.level = 0;
+    this.jumpers = Array.from({ length: n }, (_, i) => {
+      const k = i % Math.max(1, b.count);
+      const spread = () => (Math.random() - 0.5);
+      return {
+        x0: (b.x[k] ?? 0) + spread() * 0.7, z0: -(b.s[k] ?? game.flock.s) + spread() * 0.7,
+        x1: spread() * (TUB.width - 1.4), z1: this.tub.position.z + spread() * (TUB.depth - 1.4),
+        delay: (i / n) * POUR + Math.random() * 0.12, phase: Math.random() * 6.28, landed: false,
+      };
+    });
+  }
+
+  skip(): void {
+    if (this.active) { this.time = CASCADE_SECONDS; this.level = this.fill; }
+  }
+
+  private surface(): number { return FLOOR + 0.35 + (TUB.height - 0.9) * this.level; }
+
+  update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd): void {
+    this.group.visible = game.level.length - game.flock.s < 90;
+    if (!this.active) return;
+    this.time += dt;
+    let landed = 0;
+    for (const j of this.jumpers) if (j.landed) landed++;
+    const goal = this.jumpers.length ? this.fill * (landed / this.jumpers.length) : 0;
+    this.level += (goal - this.level) * Math.min(1, dt * 5);
+    this.water.scale.y = Math.max(0.3, this.surface() - FLOOR);
+    const surface = this.surface(), skipped = this.time >= CASCADE_SECONDS;
+    if (skipped) this.level = this.fill;
+    this.jumpers.forEach((j, i) => {
+      const swim = 0.45, t = this.time - j.delay;
+      let x = j.x0, y = 0, z = j.z0, pitch = 0, yaw = 0;
+      if (skipped || t > swim + FALL) {
+        if (!j.landed) {
+          j.landed = true;
+          if (!skipped && i % 3 === 0) { fx.bubble(j.x1, surface + 0.3, j.z1, 0.45); fx.sparkle(j.x1, surface + 0.3, j.z1, WHITE); }
+        }
+        x = j.x1; z = j.z1;
+        y = surface + Math.sin(time * 4 + j.phase) * 0.12 - 0.12;
+        yaw = Math.sin(time * 1.7 + j.phase) * 0.45;
+      } else if (t > swim) {
+        const u = (t - swim) / FALL;
+        x = j.x0 + (j.x1 - j.x0) * u;
+        z = this.endZ + (j.z1 - this.endZ) * u;
+        y = surface * u * u + Math.sin(u * Math.PI) * 3.2;
+        pitch = u * 6.28; yaw = Math.sin(j.phase) * u * 3;
+      } else if (t > 0) {
+        const u = t / swim;
+        z = j.z0 + (this.endZ - j.z0) * u * u;
+        y = Math.abs(Math.sin(t * 12)) * 0.2;
+      }
+      (i % 5 === 4 ? mates : ducks).put(x, y, z, yaw, pitch, 0, 0.62);
+    });
+  }
+
+  /** Flies the camera from where it was to a seat in front of the tub. */
+  aim(camera: PerspectiveCamera): void {
+    const u = Math.min(1, this.time / 1.5), e = u * u * (3 - 2 * u), portrait = camera.aspect < 0.9;
+    const z = this.tub.position.z;
+    const to = new Vector3(0, portrait ? 12 : 6, z - (portrait ? 29 : 20)), look = new Vector3(0, FLOOR + (portrait ? 5 : 4.4), z);
+    camera.position.copy(this.from).lerp(to, e);
+    // Swing wide on the way so the camera does not cut through the channel.
+    camera.position.x += Math.sin(e * Math.PI) * 17;
+    camera.position.y += Math.sin(e * Math.PI) * 7;
+    camera.lookAt(this.fromLook.clone().lerp(look, e));
+    camera.updateMatrixWorld();
+  }
+
+  labels(game: Game, labels: Labels, camera: PerspectiveCamera): void {
+    if (!this.active) return;
+    const [two, three] = game.level.stars;
+    [1, two, three].forEach((ducks, i) => {
+      const y = FLOOR + 0.35 + (TUB.height - 0.9) * Math.min(1, ducks / this.full);
+      const reached = this.level * this.full >= ducks - 0.5;
+      labels.tag(`mark${i}`, '★'.repeat(i + 1), reached ? 'mark reached' : 'mark', TUB.width / 2 + 0.3, y, this.tub.position.z - TUB.depth / 2 - 0.3, camera);
+    });
+    labels.tag('tubCount', String(Math.min(game.flock.n, Math.round(this.level * this.full))), 'count tub', 0, FLOOR + TUB.height + 1.6, this.tub.position.z, camera);
+  }
+}
+const WHITE = new Color(1, 1, 1);

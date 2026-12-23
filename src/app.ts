@@ -1,0 +1,190 @@
+/** Ties it all together: screens, the fixed-step loop and what the view shows. */
+import { AutoQuality } from './game/quality';
+import { Controls } from './game/controls';
+import { LEVELS, levelById } from './levels';
+import { t } from './i18n';
+import { GameView } from './render/game/view';
+import type { Quality } from './render/stage';
+import { createBot, createGame, DT, earnedPearls, finalScore, step, type Bot, type BotKind, type Difficulty, type Game, type Level } from './sim';
+import { h } from './ui/dom';
+import { Hud } from './ui/hud';
+import { Screens } from './ui/screens';
+
+const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
+type Mode = 'menu' | 'play' | 'pause' | 'result';
+
+export class App {
+  private mode: Mode = 'menu';
+  private game: Game;
+  private bot?: Bot;
+  private readonly view: GameView;
+  private readonly controls: Controls;
+  private readonly hud: Hud;
+  private readonly screens: Screens;
+  private readonly quality: AutoQuality;
+  private readonly skip = h('div', { class: 'skip', hidden: '' }, t('skip'));
+  private difficulty: Difficulty = 'normal';
+  private unlocked = 1;
+  private readonly stars = new Map<number, number>();
+  private acc = 0;
+  private hold = 0;
+  private last = 0;
+  private endWait = 0;
+
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality?: Quality) {
+    this.quality = new AutoQuality(() => this.applyQuality(), quality);
+    this.view = new GameView(canvas, overlay, this.quality.level);
+    this.view.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.controls = new Controls(canvas);
+    this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
+    this.screens = new Screens({
+      play: (id) => this.play(id),
+      resume: () => this.resume(),
+      retry: () => this.play(this.game.level.id),
+      next: () => this.play(this.game.level.id + 1),
+      menu: () => this.menu(),
+      difficulty: (d) => { this.difficulty = d; },
+    }, LEVELS);
+    document.body.append(this.hud.root, this.skip, this.screens.root);
+    this.controls.onPause = () => (this.mode === 'play' ? this.pause() : this.mode === 'pause' ? this.resume() : undefined);
+    this.controls.onAny = () => { if (this.mode === 'play' && this.view.cascading) this.view.skipCascade(); };
+    addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause(); });
+    this.game = createGame(LEVELS[0]!);
+    this.resize();
+    this.menu();
+  }
+
+  private applyQuality(): void {
+    this.view.setQuality(this.quality.level);
+    this.resize();
+  }
+
+  private resize(): void {
+    const w = innerWidth, height = innerHeight;
+    this.view.resize(w, height, this.quality.dpr);
+    // A swipe across most of the narrow side covers the whole channel.
+    this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
+  }
+
+  private load(level: number | Level): void {
+    this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level, { difficulty: this.difficulty });
+    this.view.load(this.game);
+    this.controls.reset();
+    this.hud.reset();
+    this.acc = this.hold = this.endWait = 0;
+    this.bot = undefined;
+  }
+
+  private setMode(mode: Mode): void {
+    this.mode = mode;
+    this.controls.enabled = mode === 'play';
+    this.hud.show(mode === 'play' || mode === 'pause');
+    if (mode === 'play') this.screens.hide();
+    if (mode !== 'play') this.skip.hidden = true;
+    document.body.dataset.mode = mode;
+  }
+
+  menu(): void {
+    this.load(SHOWCASE);
+    this.setMode('menu');
+    this.screens.start(this.unlocked, this.difficulty, (id) => this.stars.get(id) ?? 0);
+  }
+
+  play(id: number): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.load(id);
+    this.setMode('play');
+  }
+
+  pause(): void {
+    if (this.mode !== 'play' || this.game.phase !== 'play') return;
+    this.setMode('pause');
+    this.screens.pause();
+  }
+
+  resume(): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.setMode('play');
+  }
+
+  private finish(): void {
+    const g = this.game, won = g.phase === 'won';
+    if (won) {
+      this.unlocked = Math.max(this.unlocked, g.level.id + 1);
+      this.stars.set(g.level.id, Math.max(g.stars, this.stars.get(g.level.id) ?? 0));
+    }
+    this.setMode('result');
+    this.screens.result({ won, stars: g.stars, score: finalScore(g), pearls: earnedPearls(g), ducks: g.flock.n, hasNext: !!levelById(g.level.id + 1) });
+  }
+
+  private tick(): void {
+    const input = this.bot ? this.bot(this.game) : this.controls.read();
+    step(this.game, input);
+    this.view.consume(this.game);
+  }
+
+  /** One frame. `render: false` advances the show without paying for pixels (fast-forward). */
+  frame(dt: number, render = true): void {
+    if (this.mode === 'menu') {
+      // The flock keeps swimming behind the menu, weaving a little.
+      this.acc = Math.min(this.acc + dt, DT * 5);
+      while (this.acc >= DT) { step(this.game, { x: Math.sin(this.game.time * 0.5) * 1.6, formation: -1, avalanche: false }); this.view.consume(this.game); this.acc -= DT; }
+      this.view.draw(this.game, this.acc / DT, dt, render, true);
+      return;
+    }
+    if (this.mode === 'pause') { this.view.draw(this.game, 1, 0, render); return; }
+    let alpha = 1;
+    if (this.mode === 'play' && this.game.phase === 'play') {
+      // Hit-stop and slow motion change how many steps run, never the step.
+      if (this.view.hitStop > 0) { this.hold = this.view.hitStop; this.view.hitStop = 0; }
+      if (this.hold > 0) this.hold -= dt;
+      else {
+        this.acc = Math.min(this.acc + dt, DT * 5);
+        while (this.acc >= DT && this.game.phase === 'play') { this.tick(); this.acc -= DT; }
+      }
+      alpha = this.acc / DT;
+    }
+    this.view.draw(this.game, alpha, dt, render);
+    this.hud.update(this.game);
+    if (this.mode !== 'play') return;
+    const phase = this.game.phase;
+    this.skip.hidden = !(this.view.cascading && !this.view.cascadeDone);
+    if (phase === 'won') {
+      this.hud.show(false);
+      if (this.view.cascadeDone && (this.endWait += dt) > 0.5) this.finish();
+    } else if (phase === 'lost' && (this.endWait += dt) > 1.1) this.finish();
+  }
+
+  run(): void {
+    const loop = (now: number) => {
+      const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
+      this.last = now;
+      this.controls.poll(this.mode === 'play' ? this.game : null, dt);
+      this.frame(dt);
+      if (this.mode === 'play') this.quality.sample(dt);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  /** Development only: play `level` with a bot up to second `seconds`, deterministically. */
+  fastForward(level: number | Level, kind: BotKind, seconds: number, extra = 0, difficulty: Difficulty = 'normal'): void {
+    this.difficulty = difficulty;
+    this.play(typeof level === 'number' ? level : level.id);
+    if (typeof level !== 'number') { this.load(level); this.setMode('play'); }
+    this.bot = createBot(kind);
+    const frames = Math.round((seconds + extra) * 60);
+    for (let i = 0; i < frames; i++) {
+      // Only the last stretch needs to be seen; earlier frames just keep the sim and the effects going.
+      if (i < frames - 180 && this.game.phase === 'play' && i < seconds * 60 - 180) { this.tick(); continue; }
+      this.frame(DT, false);
+    }
+    this.frame(DT);
+  }
+
+  info(): Record<string, unknown> {
+    const g = this.game;
+    return { calls: this.view.drawCalls, triangles: this.view.triangles, ducks: g.flock.n, enemies: g.enemies.count, s: Math.round(g.flock.s), phase: g.phase, mode: this.mode, quality: this.quality.level };
+  }
+}
