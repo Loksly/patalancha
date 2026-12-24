@@ -9,7 +9,7 @@ import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
 import { clock, Herd, toyMaterial } from '../materials';
-import { bathBombGeometry, crownGeometry, duckGeometry, type SkinId } from '../models';
+import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
 import { BATHROOM, Stage, type LeapShot, type Quality } from '../stage';
@@ -19,6 +19,7 @@ import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
 import { Debris } from './debris';
 import { Falls } from './falls';
+import { hatch, HATCH_SECONDS, PLOP_AT, spiral, SPIRAL_DUCKS } from './hatch';
 import { Forks } from './forks';
 import { ghosts, type Ghost } from './ghosts';
 import { Lens } from './lens';
@@ -33,7 +34,7 @@ import { bombPalette, Things, type Shown } from './things';
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xaab3c2), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff);
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
-const DUCK_SCALE = [0.6, 1.02, 1.72];
+const DUCK_SCALE = [0.6, 2.9];
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
@@ -51,7 +52,12 @@ export class GameView {
   private readonly rubber = toyMaterial();
   private readonly ducks: Herd;
   private readonly mates: Herd;
-  private readonly crowns: Herd;
+  /** The patosaurios. */
+  private readonly kings: Herd;
+  /** Those whose birth has already splashed, and whether the flock has been told what they are. */
+  private readonly plopped = new Set<number>();
+  private told = false;
+  private readonly orbit = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly roles: Herd[];
   private readonly near: Herd[];
   private readonly far: Herd[];
@@ -123,7 +129,7 @@ export class GameView {
     this.skin = mate;
     this.mates = herd(this.duck(mate), 140);
     this.model = herd(this.duck('classic'), 1);
-    this.crowns = new Herd(crownGeometry(), toyMaterial({ metalness: 0.55, roughness: 0.2, rim: 0.35, bleed: 0.08 }), 110, false);
+    this.kings = later(['patosaurio', mate], 100);
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
     this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900));
     this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false));
@@ -155,7 +161,7 @@ export class GameView {
   }
 
   private herds(): Herd[] {
-    return [this.ducks, this.mates, this.crowns, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
+    return [this.ducks, this.mates, this.kings, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -170,6 +176,7 @@ export class GameView {
     if (skin === this.skin) return;
     this.skin = skin;
     this.mates.shape(this.duck(skin));
+    this.forge.order(['patosaurio', skin], (g) => this.kings.shape(g));
     this.lighten(this.mates, 'low', ['duck', skin, 'far']);
   }
 
@@ -204,6 +211,8 @@ export class GameView {
     this.debris.list.length = 0;
     this.flashes.clear();
     this.bruteShown.clear();
+    this.plopped.clear();
+    this.told = false;
     this.game = game;
     this.track = new Track(game.level);
     this.ghosts = ghosts(game, this.track.forks);
@@ -316,6 +325,11 @@ export class GameView {
         for (let k = 0; k < 10; k++) fx.bubble(x + (Math.random() - 0.5) * 2, 0.5, z + (Math.random() - 0.5) * 2, 0.35);
         break;
       case Ev.Merge:
+        if (!this.told) {
+          this.told = true;
+          this.labels.pop(t('patosaurio'), 'shout', x, y + 5, z - 6, 1.4);
+        }
+        break;
       case Ev.Split:
         fx.sparkle(x, 1, z, GOLD);
         fx.bubble(x, 0.9, z, 0.9);
@@ -470,7 +484,7 @@ export class GameView {
     this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
     this.drawWave(game);
-    this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates);
+    this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings);
     this.falls.update(s, dt, this.fx, this.seaY);
     this.ducks.light = crowded(this.ducks.light, this.ducks.size, 70);
     const grime = this.near.reduce((n, h) => n + h.size, 0), heavy = crowded(this.near[0]!.light, grime, 130);
@@ -555,8 +569,10 @@ export class GameView {
       const at = this.boss.target;
       this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
     }
-    // Ahead of the flock, except on a wide screen facing a boss: there it would cover the face.
-    const over = this.facing > 0.5 && camera.aspect >= 0.9 ? f.halfD + 0.4 : -f.halfD - 0.9;
+    // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
+    const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
+    // A long file would carry it off the bottom of the screen.
+    const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
@@ -589,6 +605,8 @@ export class GameView {
       let yaw = Math.sin(time * 1.7 + id) * 0.13 + lean * 0.7 + peek;
       let pitch = Math.cos(time * 5 + id) * 0.07, roll = lean + bob * 0.04, spread = 0, swell = 1;
       let o = this.at(bs), lift = o.y, drift = o.x;
+      const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
+      if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
       if (air && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
@@ -597,25 +615,61 @@ export class GameView {
         lift = o.y;
         drift = o.x;
         const high = Math.sin(Math.PI * u);
-        spread = (x - f.x) * high * 0.9 + Math.sin(id * 7.3) * high * 1.5;
+        spread = tier ? 0 : (x - f.x) * high * 0.9 + Math.sin(id * 7.3) * high * 1.5;
         jump = high * (0.4 + (id % 7) * 0.45);
         swell = 1 + high * 0.3;
         // Flapping hard, a few going head over heels, most turning round to show their face.
         roll += Math.sin(time * 26 + id * 3) * 0.55 * high;
-        if (id % 3 === 0) pitch += smooth((u - 0.15) / 0.7) * Math.PI * 2;
+        if (tier) pitch -= high * 0.2;
+        else if (id % 3 === 0) pitch += smooth((u - 0.15) / 0.7) * Math.PI * 2;
         else pitch -= high * 0.35;
         if (id % 4 !== 1) yaw += (Math.PI + SWING * this.shot.side) * smooth((u - 0.12) / 0.2) * (1 - smooth((u - 0.72) / 0.2)) + Math.sin(time * 9 + id) * 0.3 * high;
       }
-      const size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop * swell;
-      const squash = 1 + bob * 0.055 + jump * 0.2 + flash * -0.2;
-      const herd = role ? this.roles[role - 1]! : !tier && (id % 5 === 4 || i === captain) ? this.mates : this.ducks;
+      let size = DUCK_SCALE[tier]! * (role ? 1.4 : 1) * pop * swell, white = this.reducedMotion ? 0 : Math.max(0, flash) * 0.8;
+      let squash = 1 + bob * 0.055 + jump * 0.2 + flash * -0.2;
+      if (tier) {
+        // Wounded it shrinks a little. It looks where it is going and waddles with all its weight.
+        // Facing an enemy boss they make themselves a little smaller, or they would hide it.
+        size = DUCK_SCALE[1]! * (0.82 + 0.18 * (b.hp[i]! / 100)) * swell * (born?.size ?? 1) * (1 - this.facing * 0.22);
+        // Every few seconds it glances back over its shoulder, so its face is not a stranger.
+        const glance = smooth((Math.sin(time * 0.8 + id * 1.7) - 0.8) / 0.15);
+        yaw = lean * 0.9 + Math.sin(time * 1.3 + id) * 0.05 + glance * 2.5;
+        roll = lean * 0.4 + Math.sin(time * 4.2 + id) * 0.085;
+        pitch = air ? pitch : Math.sin(time * 8.4 + id) * 0.035;
+        squash = 1 + Math.abs(Math.sin(time * 4.2 + id)) * 0.04 - flash * 0.1;
+        white = Math.max(white * 0.4, born?.flash ?? 0);
+        jump = (air ? jump * 0.6 : jump * 0.5) + (born?.lift ?? 0);
+        if (born && !born.size) continue;
+      }
+      const herd = tier ? this.kings : role ? this.roles[role - 1]! : id % 5 === 4 || i === captain ? this.mates : this.ducks;
       const px = x + drift + spread, py = lift + bob * 0.045 + jump;
-      herd.put(px, py, z, yaw, pitch, roll, size, size * squash, this.reducedMotion ? 0 : Math.max(0, flash) * 0.8);
-      if (tier === 2) this.crowns.put(px, py, z, yaw, 0, lean, size, size * squash);
-      if (moving && !air && (i + this.frameCount) % 3 === 0) field.foam(px, z + size * 0.6, size * 0.55, 0.075);
+      herd.put(px, py, z, yaw, pitch, roll, size, size * squash, white);
+      if (moving && !air && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
+  }
+
+  /** Ducklings spiralling together and, once, the splash the patosaurio comes out of. */
+  private hatching(age: number, id: number, x: number, y: number, z: number): void {
+    if (age >= HATCH_SECONDS) return;
+    const at = this.orbit;
+    if (age < PLOP_AT) {
+      for (let k = 0; k < SPIRAL_DUCKS; k++) {
+        spiral(k, age, at);
+        (k % 5 === 4 ? this.mates : this.ducks).put(x + at.x, y + at.y, z + at.z, at.yaw, 0, 0, DUCK_SCALE[0]!);
+      }
+      return;
+    }
+    if (this.plopped.has(id)) return;
+    this.plopped.add(id);
+    const fx = this.fx;
+    fx.lift = y;
+    this.crown.start(x, y, z);
+    this.stage.field.foam(x, z, 4, 1, 1);
+    for (let k = 0; k < 12; k++) fx.spray(x + Math.cos(k / 2) * 1.5, 0.4, z + Math.sin(k / 2) * 1.5, Math.sin(k / 2) * 6);
+    for (let k = 0; k < 8; k++) fx.sparkle(x + (Math.random() - 0.5) * 4, y + 1 + Math.random() * 3, z + (Math.random() - 0.5) * 3, GOLD);
+    fx.trauma = Math.min(1, fx.trauma + 0.45);
   }
 
   private drawGrime(game: Game, alpha: number, fx: number, s: number): void {
@@ -676,7 +730,9 @@ export class GameView {
     for (let i = 0; i < u.alive.length; i++) {
       if (!u.alive[i]) continue;
       const at = u.ps[i]! + (u.s[i]! - u.ps[i]!) * alpha, o = this.at(at);
-      this.drops.put(u.x[i]! + o.x, o.y + 0.7, -at, 0, 0, 0, size, size);
+      // A ball of water shrinks as its droplets are spent.
+      const ball = u.hits[i] ? size * (1 + 0.62 * Math.cbrt(u.hits[i]! / (u.pierce[i]! + 1))) : size;
+      this.drops.put(u.x[i]! + o.x, o.y + (u.hits[i] ? 0.9 : 0.7), -at, 0, 0, 0, ball, ball);
       const c = dropColor(this.trail, i, this.time);
       this.drops.tint(c.r, c.g, c.b);
     }

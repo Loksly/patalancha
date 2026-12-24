@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
 import { SKINS, type SkinId } from '../store/catalog';
-import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted } from './sculpt';
+import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
 /** `mid` is for a crowd too big to look at one by one: it keeps the whole face. */
 export type Lod = 'hero' | 'game' | 'mid' | 'far';
@@ -143,6 +143,52 @@ function accessories(skin: SkinId, seg: number, cell: number): BufferGeometry[] 
       ball(0.075, 0xffe98a, place(0, 0.58, -0.5), 8),
     ];
   }
+}
+
+/** How far each hat lifts the crown of a patosaurio, so it sits on top of it. */
+const CROWN_LIFT: Partial<Record<SkinId, number>> = { pirate: 0.3, viking: 0.16, wizard: -0.06, chef: 0.5, punk: 0.26, robot: 0.14, disco: 0.24, astronaut: 0.14 };
+
+/**
+ * The patosaurio, our own boss: not a duckling made bigger but a broad, proud bird, chest out, wings like
+ * fists on hips, a determined frown and a crown. Its head sits where a duck's does, so every skin fits.
+ */
+export function patosaurioGeometry(skin: SkinId = 'classic'): BufferGeometry {
+  const pal = SKIN_PALETTE[skin], cell = 0.062, seg = 14;
+  let body = blend(0.2,
+    ellipsoid(0, 0.33, 0.1, 0.48, 0.36, 0.54),
+    ellipsoid(0, 0.46, -0.2, 0.4, 0.34, 0.33),
+    capsule([0, 0.42, 0.42], [0, 0.86, 0.72], 0.19, 0.05),
+  );
+  body = join(body, sphere(0, 0.93, -0.24, 0.345), 0.15);
+  body = join(body, mirrorX(ellipsoid(0.47, 0.45, 0.06, 0.13, 0.23, 0.34, -0.3, -0.42)), 0.045);
+  body = join(body, mirrorX(capsule([0.45, 0.33, -0.08], [0.55, 0.27, -0.3], 0.1, 0.06)), 0.05);
+  body = flatBottom(body, 0.03, 0.12);
+  const beak = join(
+    ellipsoid(0, 0.885, -0.62, 0.22, 0.065, 0.19, 0.18),
+    ellipsoid(0, 0.8, -0.58, 0.16, 0.05, 0.14, -0.16), 0.025,
+  );
+  // A cape down the back and a collar: from above and behind, that is what says who is in charge.
+  const under = body;
+  const cape: Sdf = (x, y, z) => Math.max(under(x, y, z) - 0.055, -0.1 - z, 0.34 + Math.abs(x) * 0.25 - y, z - 0.58);
+  const parts: BufferGeometry[] = [
+    sculpt(body, { bounds: [-0.85, -0.1, -0.75, 0.85, 1.42, 0.95], cell, color: pal.body, ao: 0.65 }),
+    sculpt(cape, { bounds: [-0.75, 0.25, -0.2, 0.75, 1.0, 0.7], cell: 0.05, color: 0xd91f3d, ao: 0.3 }),
+    tinted(new TorusGeometry(0.3, 0.06, 8, 28), 0xffc21a, place(0, 0.69, -0.18, Math.PI / 2 - 0.3)),
+    sculpt(beak, { bounds: [-0.34, 0.62, -0.95, 0.34, 1.05, -0.3], cell: 0.036, color: pal.beak, ao: 0.4 }),
+  ];
+  // Dark skins need a pale frown to show it.
+  const brow = skin === 'ninja' ? 0xf3f6ff : 0x4a2608;
+  for (const s of [-1, 1]) {
+    parts.push(ball(0.08, 0x15131f, place(s * 0.165, 0.995, -0.525, 0, 0, 0, 0.82, 1.05, 0.6), seg));
+    parts.push(ball(0.027, 0xffffff, place(s * 0.165 + 0.022, 1.025, -0.575), 8));
+    parts.push(tinted(new BoxGeometry(0.25, 0.07, 0.09), brow, place(s * 0.16, 1.1, -0.545, -0.3, s * -0.3, s * 0.42)));
+  }
+  parts.push(...accessories(skin, seg, cell));
+  const crown = crownGeometry();
+  // A size up from its head, about the point where it sits.
+  crown.translate(0, -1.25, 0.23).scale(1.25, 1.25, 1.25).translate(0, 1.25 + (CROWN_LIFT[skin] ?? 0), -0.23);
+  parts.push(crown);
+  return fuse(...parts);
 }
 
 export type RoleModel = 'fireman' | 'umbrella' | 'whistle';

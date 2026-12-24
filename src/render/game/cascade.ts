@@ -19,7 +19,7 @@ export function tubFill(ducks: number, [two, three]: readonly [number, number]):
 }
 const FLOOR = -9.3, FALL = 0.95, POUR = 2.2, MAX_DUCKS = 220;
 
-interface Jumper { x0: number; z0: number; x1: number; z1: number; delay: number; phase: number; landed: boolean }
+interface Jumper { big: boolean; x0: number; z0: number; x1: number; z1: number; delay: number; phase: number; landed: boolean }
 
 export class Cascade {
   readonly group = new Group();
@@ -74,13 +74,19 @@ export class Cascade {
     this.splashes = 0;
     this.from.copy(camera.position);
     this.fromLook.copy(look);
-    const b = game.bodies, n = Math.min(MAX_DUCKS, game.flock.n);
+    const b = game.bodies;
+    // The patosaurios jump as themselves, at the head of the queue; only the rest as ducklings.
+    const bigs: number[] = [], small: number[] = [];
+    for (let i = 0; i < b.count; i++) (b.tier[i] ? bigs : small).push(i);
+    const big = Math.min(bigs.length, 8);
+    const n = big + Math.min(MAX_DUCKS, game.flock.n - bigs.reduce((sum, i) => sum + b.hp[i]!, 0));
     this.fill = tubFill(game.flock.n, game.level.stars);
     this.level = 0;
     this.jumpers = Array.from({ length: n }, (_, i) => {
-      const k = i % Math.max(1, b.count);
+      const k = i < big ? bigs[i]! : small[i % Math.max(1, small.length)] ?? 0;
       const spread = () => (Math.random() - 0.5);
       return {
+        big: i < big,
         x0: (b.x[k] ?? 0) + spread() * 0.7, z0: -(b.s[k] ?? game.flock.s) + spread() * 0.7,
         x1: spread() * (TUB.width - 1.4), z1: this.tub.position.z + spread() * (TUB.depth - 1.4),
         delay: (i / n) * POUR + Math.random() * 0.12, phase: Math.random() * 6.28, landed: false,
@@ -94,7 +100,7 @@ export class Cascade {
 
   private surface(): number { return FLOOR + 0.35 + (TUB.height - 0.9) * this.level; }
 
-  update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd): void {
+  update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd, kings: Herd): void {
     this.group.visible = game.level.length - game.flock.s < 90;
     if (!this.active) return;
     this.time += dt;
@@ -130,7 +136,8 @@ export class Cascade {
         z = j.z0 + (this.endZ - j.z0) * u * u;
         y = Math.abs(Math.sin(t * 12)) * 0.2;
       }
-      (i % 5 === 4 ? mates : ducks).put(x + o.x, y + o.y, z, yaw, pitch, 0, 0.62);
+      if (j.big) kings.put(x + o.x, y + o.y, z, yaw, pitch * 0.2, 0, 1.7);
+      else (i % 5 === 4 ? mates : ducks).put(x + o.x, y + o.y, z, yaw, pitch, 0, 0.62);
     });
   }
 
