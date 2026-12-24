@@ -3,9 +3,11 @@ import { CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedBuf
 import { clock } from './materials';
 import { fuse, tinted } from './sculpt';
 import { place } from './models';
+import { drawWeaponIcon } from './weapon-icons';
+import { WEAPONS, type WeaponId } from '../sim';
 
-export type GateTone = 'good' | 'bad' | 'power';
-export const TONES: Record<GateTone, [number, number, string]> = { good: [0x18b4ff, 0x0a63e8, '#0b3f9e'], bad: [0xff4a5e, 0xd01238, '#8a0b26'], power: [0xd98600, 0xa63e00, '#4a1800'] };
+export type GateTone = 'good' | 'bad' | 'power' | 'weapon';
+export const TONES: Record<GateTone, [number, number, string]> = { good: [0x18b4ff, 0x0a63e8, '#0b3f9e'], bad: [0xff4a5e, 0xd01238, '#8a0b26'], power: [0xd98600, 0xa63e00, '#4a1800'], weapon: [0x9d4dff, 0x5a16c9, '#2a0764'] };
 
 export function labelTexture(text: string, stroke: string, fill = '#ffffff', w = 512, h = 256): CanvasTexture {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -62,7 +64,7 @@ export function gateMesh(text: string, tone: GateTone, width: number, rubber: Me
 }
 const labelMaterial = (map: CanvasTexture) => new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 
-export type GateIcon = 'rate' | 'range' | 'damage' | 'pierce' | 'fireman' | 'umbrella' | 'whistle';
+export type GateIcon = 'rate' | 'range' | 'damage' | 'pierce' | 'fireman' | 'umbrella' | 'whistle' | WeaponId;
 /** A gate label with a hand-drawn icon on top of a short word. */
 export function iconTexture(icon: GateIcon, text: string, stroke: string): CanvasTexture {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -73,7 +75,8 @@ export function iconTexture(icon: GateIcon, text: string, stroke: string): Canva
   g.translate(256, 64); g.scale(0.9, 0.9); g.lineCap = 'round';
   const shape = (draw: () => void) => { g.beginPath(); draw(); g.strokeStyle = stroke; g.lineWidth = 28; g.stroke(); g.fillStyle = '#fff'; g.fill(); };
   const dot = (x: number, y: number, r: number, color: string) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = color; g.fill(); };
-  if (icon === 'rate') for (const [x, y] of [[-70, 18], [0, -8], [70, 18]] as const) shape(() => { g.moveTo(x, y - 55); g.bezierCurveTo(x + 14, y - 30, x + 30, y - 12, x + 30, y + 8); g.arc(x, y + 8, 30, 0, Math.PI); g.bezierCurveTo(x - 30, y - 12, x - 14, y - 30, x, y - 55); });
+  if ((WEAPONS as readonly string[]).includes(icon)) drawWeaponIcon(g, icon as WeaponId, stroke);
+  else if (icon === 'rate') for (const [x, y] of [[-70, 18], [0, -8], [70, 18]] as const) shape(() => { g.moveTo(x, y - 55); g.bezierCurveTo(x + 14, y - 30, x + 30, y - 12, x + 30, y + 8); g.arc(x, y + 8, 30, 0, Math.PI); g.bezierCurveTo(x - 30, y - 12, x - 14, y - 30, x, y - 55); });
   else if (icon === 'range') { dot(0, 0, 70, stroke); dot(0, 0, 60, '#fff'); dot(0, 0, 40, stroke); dot(0, 0, 19, '#fff'); }
   else if (icon === 'damage') shape(() => { for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 30 : 68; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); });
   else if (icon === 'pierce') shape(() => { g.moveTo(-90, -13); g.lineTo(30, -13); g.lineTo(30, -48); g.lineTo(95, 0); g.lineTo(30, 48); g.lineTo(30, 13); g.lineTo(-90, 13); g.closePath(); });
@@ -104,7 +107,7 @@ export class GateSet {
   private readonly tilt = new Matrix4().makeRotationX(-0.16);
   private frame = 0;
   constructor(rubber: MeshStandardMaterial, private readonly capacity = 40) {
-    for (const tone of ['good', 'bad', 'power'] as const) {
+    for (const tone of ['good', 'bad', 'power', 'weapon'] as const) {
       const poles = new InstancedMesh(fuse(...pole(tone, HEIGHT, 0)), rubber, capacity * 2);
       const bar = new InstancedMesh(fuse(tinted(new CylinderGeometry(0.07, 0.07, 1, 8), 0xffffff, place(0, HEIGHT + 0.12, 0, 0, 0, Math.PI / 2))), rubber, capacity);
       const geo = new PlaneGeometry(1, 1, 14, 8), size = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);

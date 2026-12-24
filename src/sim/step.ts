@@ -3,6 +3,7 @@ import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
 import { updateBoss } from './boss';
 import { contact, moveBullets, moveWave, popKamikazes, startAvalanche } from './combat';
 import { shoot } from './shooting';
+import { moveToys } from './weapons';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';
@@ -81,6 +82,7 @@ function swim(g: Game, input: Input): void {
   moveWave(g);
   shoot(g);
   moveBullets(g);
+  moveToys(g);
   contact(g);
   updateHazards(g);
   specialists(g);

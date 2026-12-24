@@ -23,6 +23,8 @@ export class Enemies {
   readonly kx = new Float32Array(ENEMY_CAP);
   readonly ks = new Float32Array(ENEMY_CAP);
   readonly flash = new Float32Array(ENEMY_CAP);
+  /** Seconds it still wades at half pace, after bursting a bubble. */
+  readonly slow = new Float32Array(ENEMY_CAP);
   private readonly free = new Int16Array(ENEMY_CAP);
   private freeCount = ENEMY_CAP;
   /** One past the highest slot ever used, to bound loops. */
@@ -34,7 +36,7 @@ export class Enemies {
     const i = this.free[--this.freeCount]!;
     this.alive[i] = 1; this.kind[i] = kind; this.awake[i] = 0; this.door[i] = door;
     this.x[i] = this.px[i] = x; this.s[i] = this.ps[i] = s; this.hp[i] = this.max[i] = hp;
-    this.phase[i] = phase; this.kx[i] = this.ks[i] = this.flash[i] = 0;
+    this.phase[i] = phase; this.kx[i] = this.ks[i] = this.flash[i] = this.slow[i] = 0;
     if (i >= this.high) this.high = i + 1;
     this.count++;
     return i;

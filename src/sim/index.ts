@@ -10,4 +10,5 @@ export { LANDING_RADIUS } from './leap';
 export { hordeLayout } from './world';
 export { step, finalScore, earnedPearls, lateralLimit } from './step';
 export { hashState } from './hash';
+export { WEAPONS, WEAPON_SECONDS, type WeaponId } from './weapons/state';
 export { createBot, type Bot, type BotKind } from './bots';

@@ -52,6 +52,7 @@ export function updateLeaps(g: Game): void {
     if (k >= 0) g.brutes.splice(k, 1);
   }
   g.bullets.alive.fill(0);
+  g.toys.alive.fill(0);
   g.wave = 0;
   g.flock.blocked = false;
   g.events.push(Ev.Leap, g.flock.x, leap.from, leap.to - leap.from, 0, g.landed);

@@ -7,6 +7,7 @@ import { K_BRUTE, K_FLUFF, KIND_HP, KIND_SPEED, KINDS } from './pools';
 import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
 import { Rng } from './rng';
 import type { HordeItem, Op, UpgradeId } from './types';
+import { pickWeapon } from './weapons';
 
 /** Spacing of a horde: across and along. */
 const HORDE_GAP = 0.57, HORDE_ROW = 0.55;
@@ -88,6 +89,7 @@ export function moveEnemies(g: Game): void {
     const kind = e.kind[i]!, brute = kind === K_BRUTE;
     let speed = brute ? 1.2 + 1.2 * (1 - e.hp[i]! / e.max[i]!) : KIND_SPEED[kind]!;
     if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < 8) speed *= slow;
+    if (e.slow[i]! > 0) { e.slow[i]! -= DT; speed *= 0.5; }
     let dx = 0;
     if (ahead < HOMING_AT && ahead > -1) {
       // Each one aims at its own spot in the flock, so a horde spreads instead of forming a queue.
@@ -137,13 +139,14 @@ function applyGate(g: Game, gate: Gate, index: number): void {
   else if (op.k === 'role') {
     addRole(g, op.role, 1);
     g.events.push(Ev.Role, f.x, f.s, 0, ['fireman', 'umbrella', 'whistle'].indexOf(op.role));
-  } else {
+  } else if (op.k === 'weapon') pickWeapon(g, op.weapon);
+  else {
     const after = gateResult(op, gate.value, f.n, g.mods.addBonusPer, g.mods.mulPenaltyPer);
     if (after > f.n) addDucks(g, after - f.n);
     else removeDucks(g, f.n - after);
   }
   const delta = f.n - before;
-  const good = op.k === 'upgrade' || op.k === 'role' || delta >= 0;
+  const good = op.k === 'upgrade' || op.k === 'role' || op.k === 'weapon' || delta >= 0;
   if (good) g.score += 50;
   g.events.push(Ev.Gate, gate.x, gate.s, delta, good ? 1 : 0, index);
 }
@@ -254,7 +257,8 @@ export function openBox(g: Game, index: number): void {
   } else if (prize.t === 'pearls') {
     g.pearlCount += prize.n;
     g.events.push(Ev.Pearl, block.x, block.s, prize.n);
-  } else upgrade(g, prize.up);
+  } else if (prize.t === 'weapon') pickWeapon(g, prize.weapon);
+  else upgrade(g, prize.up);
 }
 
 export function specialists(g: Game): void {

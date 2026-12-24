@@ -1,5 +1,5 @@
 /** Small vocabulary to keep level files short and readable. */
-import type { BlockItem, ForkItem, GateItem, GrimeKind, HordeItem, Item, LeapItem, Op, Prize, PearlItem, RoleId, Sign, UpgradeId } from '../sim/types';
+import type { BlockItem, ForkItem, GateItem, GrimeKind, HordeItem, Item, LeapItem, Op, Prize, PearlItem, RoleId, Sign, UpgradeId, WeaponId } from '../sim/types';
 
 /** Lane centres: a pair of gates fills the channel. */
 export const L = -2.35, R = 2.35, HALF_GATE = 4.5;
@@ -8,6 +8,7 @@ export const add = (v: number): Op => ({ k: 'add', v });
 export const mul = (v: number): Op => ({ k: 'mul', v });
 export const div = (v: number): Op => ({ k: 'div', v });
 export const up = (u: UpgradeId): Op => ({ k: 'upgrade', up: u });
+export const arm = (weapon: WeaponId): Op => ({ k: 'weapon', weapon });
 export const role = (r: RoleId): Op => ({ k: 'role', role: r });
 
 export const gate = (s: number, x: number, op: Op, extra: Partial<GateItem> = {}): GateItem => ({ t: 'gate', s, x, w: HALF_GATE, op, ...extra });
