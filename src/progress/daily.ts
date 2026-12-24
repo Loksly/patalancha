@@ -46,14 +46,17 @@ const dayNumber = (date: string): number => Date.UTC(+date.slice(0, 4), +date.sl
 export const isDay = (v: unknown): v is string =>
   typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(dayNumber(v) * 86_400_000).toISOString().slice(0, 10) === v;
 
+/** Never negative: a device that lost its clock may wake up on the last day of 1969. */
+const around = (n: number, size: number): number => ((n % size) + size) % size;
+
 /** 0 on Monday. 1 January 1970 was a Thursday. */
-export const weekday = (date: string): number => (((dayNumber(date) + 3) % 7) + 7) % 7;
+export const weekday = (date: string): number => around(dayNumber(date) + 3, 7);
 
 export function waveOf(date: string): Wave {
   const day = dayNumber(date), rank = weekday(date) + 1;
   // One place along the list each day, and one more each week, or a weekday would see only three courses.
-  const at = (day + Math.floor((day + 3) / 7)) % WAVE_COURSES;
-  return { date, rank, seed: APPROVED[rank]![at]![0], tactics: PAIRS[(day * 7) % PAIRS.length]! };
+  const at = around(day + Math.floor((day + 3) / 7), WAVE_COURSES);
+  return { date, rank, seed: APPROVED[rank]![at]![0], tactics: PAIRS[around(day * 7, PAIRS.length)]! };
 }
 
 /** A day is paid once. With the memory full, one older than all of it counts as paid. */

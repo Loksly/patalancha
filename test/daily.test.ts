@@ -19,6 +19,14 @@ const memory = (): StorageLike & { map: Map<string, string> } => {
 const run = (n: number, h = '0000abcd'): Recording => ({ h, d: 'normal', t: 3, n, s: n * 10, c: '', k: 'ZAAB' });
 
 describe('the wave of a date', () => {
+  it('exists on any date a lost clock can show', () => {
+    for (const date of ['1969-12-31', '1970-01-01', '0001-01-01', '9999-12-31']) {
+      const { rank, seed, tactics } = waveOf(date);
+      expect([date, courseOf(rank, seed).course]).toEqual([date, { rank, seed }]);
+      expect(tactics).toHaveLength(2);
+    }
+  });
+
   it('is the same in every version', () => {
     const seen = ['2026-12-24', '2027-01-01', '2027-01-04', '2027-06-20', '2028-02-29'].map((date) => {
       const { rank, seed, tactics } = waveOf(date);
