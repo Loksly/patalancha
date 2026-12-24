@@ -730,7 +730,7 @@ export class GameView {
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
-    const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 2.4 : 0.9);
+    const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 3 : 0.9);
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
@@ -754,7 +754,7 @@ export class GameView {
     const field = this.stage.field, moving = game.phase === 'play';
     let captain = -1, lead = -Infinity;
     for (let i = 0; i < b.count; i++) if (!b.tier[i] && !b.role[i] && b.os[i]! > lead) { lead = b.os[i]!; captain = i; }
-    const air = game.air;
+    const air = game.air, kings = b.tier.subarray(0, b.count).includes(1);
     for (let i = 0; i < b.count; i++) {
       const tier = b.tier[i]!, id = b.id[i]!, role = b.role[i]!;
       const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
@@ -827,7 +827,8 @@ export class GameView {
       const skinned = id % 5 === 4 || i === captain;
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
       const px = x + drift + spread, py = lift + bob * 0.045 + jump + float * (tier ? 2 : 1);
-      herd.put(px, py, z, yaw, pitch, roll, size, size * squash, white);
+      // The specialists swim further out when a patosaurio would stand between them and the player.
+      herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
