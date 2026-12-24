@@ -1,6 +1,7 @@
 /** The big ones. Same toolkit as the small fry, looking towards +Z (the player). Authored about 5 units wide. */
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, sculpt, sphere, tinted, type Sdf } from './sculpt';
+import { GREASE, greaseFork, greaseLid, greasePan, greasePiece } from './greaseModels';
 import { place } from './models';
 
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
@@ -78,6 +79,14 @@ export const chainWeight = (): BufferGeometry => fuse(
 export const LINKS = 13;
 export const chainRest = (t: number): [number, number, number] => [0.3 + t * 3.1, 4.05 + Math.sin(t * 2.6) * 0.75 - t * t * 2.7, 0.15 + t * 1.5];
 
+/** Amber at the bottom, gold up the belly, pale at the tip. */
+export const OIL = ramp(0xc96a00, 0xffb612, 0xffe680, 5.4);
+
+/** The whites of his eyes and a smug little mouth; what moves is added by whoever draws him alive. */
+export const greaseFace = (still = true): BufferGeometry[] => face(GREASE.eyeY, GREASE.eyeZ, 0.82, 0x6b3208, false, still);
+export const greaseBrow = (k: number): BufferGeometry => eyebrow(GREASE.eyeY, GREASE.eyeZ, 0.82, k, 0x6b3208);
+export const greasePupils = (): BufferGeometry => fuse(...[-1, 1].flatMap((k) => pupil(GREASE.eyeY, GREASE.eyeZ, 0.82, k)));
+
 /** The boss as one still piece, for the look development page. */
 export function bossGeometry(id: BossId): BufferGeometry {
   if (id === 'plug') {
@@ -91,26 +100,12 @@ export function bossGeometry(id: BossId): BufferGeometry {
     );
   }
   if (id === 'grease') {
-    const drips = [...Array(8)].map((_, i) => {
-      const a = Math.PI * 0.5 + 0.95 + i * 0.63, l = 0.5 + ((i * 37) % 10) / 12;
-      return capsule([Math.cos(a) * 2, 1.5, Math.sin(a) * 1.7], [Math.cos(a) * 2.15, 1.5 - l, Math.sin(a) * 1.85], 0.3, 0.22);
-    });
-    const body = flatBottom(blend(0.4, ellipsoid(0, 1.75, 0, 2.1, 1.75, 1.8), ellipsoid(0, 0.15, 0, 2.7, 0.3, 2.3),
-      capsule([1.7, 1.7, 0.4], [2.6, 1.6, 1.3], 0.45, 0.36), capsule([-1.7, 1.7, 0.2], [-2.5, 2.5, 0.8], 0.45, 0.36), ...drips), 0, 0.1);
-    const hat = blend(0.25, sphere(0, 4.35, 0, 0.75), sphere(0.65, 4.2, 0, 0.6), sphere(-0.65, 4.2, 0, 0.6), sphere(0, 4.2, 0.6, 0.6), sphere(0, 4.2, -0.6, 0.6));
     return fuse(
-      sculpt(body, { bounds: [-3.4, -0.2, -2.8, 3.4, 3.8, 2.8], cell: CELL, color: ramp(0xa3560f, 0xf0a51c, 0xffe07a, 3.4), ao: 0.7, aoDistance: 0.5 }),
-      sculpt(hat, { bounds: [-1.6, 3.4, -1.5, 1.6, 5.4, 1.5], cell: 0.13, color: 0xffffff, ao: 0.6, aoDistance: 0.3 }),
-      tinted(new CylinderGeometry(0.92, 0.86, 0.75, 26), 0xffffff, place(0, 3.62, 0)),
-      tinted(new CylinderGeometry(0.95, 0.95, 0.16, 26), 0xe5304a, place(0, 3.36, 0)),
-      ...face(2.25, 1.5, 0.95, 0x6b3208),
-      // Pot lid shield.
-      sculpt(ellipsoid(2.65, 1.65, 1.75, 1.3, 1.3, 0.35), { bounds: [1.2, 0.2, 1.2, 4.1, 3.1, 2.3], cell: 0.13, color: 0xc4d0de, ao: 0.2 }),
-      tinted(new TorusGeometry(1.28, 0.1, 8, 32), 0x8fa0b5, place(2.65, 1.65, 1.72)), orb(0.24, 0x33394a, 2.65, 1.65, 2.18),
-      // Fork.
-      tinted(new CylinderGeometry(0.08, 0.1, 2.6, 8), 0xdfe6f2, place(-2.6, 3.1, 0.95, 0, 0, 0.12)),
-      tinted(new BoxGeometry(0.72, 0.14, 0.12), 0xdfe6f2, place(-2.76, 4.4, 0.95, 0, 0, 0.12)),
-      ...[-0.29, 0, 0.29].map((d) => tinted(new ConeGeometry(0.075, 0.75, 6), 0xdfe6f2, place(-2.8 + d, 4.78 + d * 0.12, 0.95, 0, 0, 0.12))),
+      greasePiece('body', OIL), greasePiece('stacheLeft', OIL), greasePiece('stacheRight', OIL), ...greaseFace(),
+      greasePiece('hat', OIL).applyMatrix4(place(0.15, GREASE.tipY - 0.25, 0, 0, 0, -0.14)),
+      greaseLid().applyMatrix4(place(2.4, 2, 2.2, 0, 0.25, 0)),
+      greaseFork().applyMatrix4(place(-3, 0.2, 0.8, 0, 0, 0.1)),
+      greasePan().applyMatrix4(place(-2.3, 5.3, -0.6, 0.5, 0, 0.25)),
     );
   }
   if (id === 'hairkraken') {

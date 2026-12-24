@@ -64,6 +64,7 @@ const swell = (group: number): number => Math.min(1.3, 1 + Math.log2(group) * 0.
 export class Director {
   readonly voices = new Voices();
   private pearlStep = 0;
+  private lastClonk = -1;
   private lastPearl = -9;
 
   reset(): void { this.voices.reset(); this.pearlStep = 0; this.lastPearl = -9; }
@@ -105,7 +106,10 @@ export class Director {
         case Ev.Avalanche: this.cue(out, 'avalanche', now); break;
         case Ev.BossEnter: case Ev.BossRage: this.cue(out, 'roar', now); break;
         case Ev.BossTell: this.cue(out, 'warn', now); break;
-        case Ev.BossStrike: this.cue(out, e.b === 0 ? 'bomb' : 'splash', now); break;
+        case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : 'splash', now); break;
+        case Ev.BossBlock: if (now - this.lastClonk > 0.35) { this.lastClonk = now; this.cue(out, 'crack', now, 0, 0.5); } break;
+        case Ev.BossBubble: this.cue(out, 'soak', now); break;
+        case Ev.BossTurn: this.cue(out, 'boing', now); break;
         case Ev.BossOpen: this.cue(out, 'flourish', now); break;
         case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
         case Ev.BossDie: this.cue(out, 'roar', now); break;

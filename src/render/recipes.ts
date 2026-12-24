@@ -3,7 +3,8 @@
  * name: a recipe can be sent to a worker, a function cannot.
  */
 import type { BufferGeometry } from 'three';
-import { bossGeometry, plugPiece, type BossId, type PlugPiece } from './bosses';
+import { greasePiece, type GreasePiece } from './greaseModels';
+import { OIL, bossGeometry, plugPiece, type BossId, type PlugPiece } from './bosses';
 import { decorGeometry, type DecorKind } from './decor';
 import { kitchenGeometry, type KitchenKind } from './kitchenDecor';
 import { journeyGeometry, type JourneyModel } from './journeyModels';
@@ -26,6 +27,7 @@ export type Recipe =
   | ['plug', PlugPiece]
   // Portraits of the journey.
   | ['boss', BossId]
+  | ['grease', GreasePiece]
   | ['crown']
   | ['toybox']
   | ['bathbomb']
@@ -46,6 +48,7 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'dishRim': return dishRimGeometry();
     case 'plug': return plugPiece(recipe[1]);
     case 'boss': return bossGeometry(recipe[1]);
+    case 'grease': return greasePiece(recipe[1], OIL);
     case 'crown': return crownGeometry();
     case 'toybox': return toyBoxGeometry();
     case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');

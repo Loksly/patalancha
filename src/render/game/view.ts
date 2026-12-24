@@ -18,6 +18,7 @@ import { Crown } from '../splash';
 import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { BossShow } from './boss';
+import { GreaseShow } from './grease';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
 import { Debris } from './debris';
@@ -97,6 +98,7 @@ export class GameView {
   /** The recorded run that swims beside the flock. */
   readonly rival: GhostFlock;
   private readonly boss: BossShow;
+  private readonly chef: GreaseShow;
   private readonly telegraph = new Telegraph();
   /** 0..1 as the camera leans in towards a boss. */
   private facing = 0;
@@ -170,10 +172,11 @@ export class GameView {
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
     this.boss = new BossShow(this.forge, this.stage.field);
+    this.chef = new GreaseShow(this.forge, this.stage.field);
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.kitchen.group, this.catapults.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.kitchen.group, this.catapults.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.chef.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -249,6 +252,7 @@ export class GameView {
     this.forks.load(this.track.forks, kitchen);
     this.cascade.load(game);
     this.boss.load();
+    this.chef.load(game);
     this.rival.restart();
     this.facing = 0;
     this.relay(game);
@@ -446,13 +450,31 @@ export class GameView {
           }
           fx.trauma = Math.min(1, fx.trauma + 0.75);
           this.hitStop = 0.05;
-        } else fx.trauma = Math.min(1, fx.trauma + 0.3);
+        } else if (e.b === 2) {
+          // The fork goes in.
+          for (let k = 0; k < 12; k++) fx.spray(o.x + e.x + (Math.random() - 0.5) * 3, 0.3, z + (Math.random() - 0.5) * 6, 3);
+          this.stage.field.foam(o.x + e.x, z, 2.2, 0.9, 1);
+          fx.trauma = Math.min(1, fx.trauma + 0.75);
+          this.hitStop = 0.05;
+        } else if (e.b === 3) {
+          for (const at of game.boss!.marks) for (let k = 0; k < 4; k++) fx.splat(o.x + at + (Math.random() - 0.5), 0.5, z, GOLD, 1.4);
+        } else if (e.b === 1) fx.trauma = Math.min(1, fx.trauma + 0.3);
+        break;
+      case Ev.BossBlock:
+        if (this.clonkWait <= 0) {
+          this.clonkWait = 0.5;
+          this.labels.pop(t('clonk'), 'quack', x, y + 2.4, z + 3.6, 0.6);
+          fx.sparkle(x, y + 1.6, z + 3.6, WHITE);
+        }
+        break;
+      case Ev.BossTurn:
+        for (let k = 0; k < 10; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 3, z + 3, 0.4 + Math.random() * 0.5);
         break;
       case Ev.BossHit:
         if (this.hitWait <= 0) {
           this.hitWait = e.a ? 0.07 : 0.14;
           // In front of its belly, or off the ring when the hit counts double.
-          const ring = this.boss.target;
+          const ring = (game.boss!.id === 'grease' ? this.chef : this.boss).target;
           if (e.a) fx.sparkle(ring.x + (Math.random() - 0.5) * 2, ring.y + (Math.random() - 0.5) * 2, ring.z + 0.8, GOLD);
           else fx.sparkle(x + (Math.random() - 0.5) * 1.5, y + 1 + Math.random() * 2.5, z + 4, WHITE);
         }
@@ -466,7 +488,7 @@ export class GameView {
         fx.trauma = Math.min(1, fx.trauma + 0.6);
         break;
       case Ev.BossGone:
-        this.boss.depart();
+        (game.boss!.id === 'grease' ? this.chef : this.boss).depart();
         this.crown.start(x, y, z);
         this.stage.field.foam(x, z, 7, 1, 1);
         for (let k = 0; k < 40; k++) {
@@ -617,7 +639,10 @@ export class GameView {
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting) this.things.hideFinish();
-    this.boss.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    const shows = game.boss?.id === 'grease' ? this.chef : this.boss;
+    this.boss.group.visible &&= shows === this.boss;
+    this.chef.group.visible &&= shows === this.chef;
+    shows.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown) this.tags(game, fx, s);
@@ -666,7 +691,7 @@ export class GameView {
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
     if (game.boss?.mood === 'open') {
-      const at = this.boss.target;
+      const at = (game.boss.id === 'grease' ? this.chef : this.boss).target;
       this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
