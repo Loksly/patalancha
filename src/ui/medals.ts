@@ -43,3 +43,10 @@ export function progressOf(id: BadgeId, p: Profile, levels: readonly Level[]): {
   }
   return { need, have: `${Math.min(value, at)}/${at}`, part: done ? 1 : Math.min(1, value / at), done };
 }
+
+const FEATHER = '<path d="M42 4C22 6 10 18 9 34l-6 9 3 2 6-8c17 1 29-9 30-33z"/><path d="M14 34C22 24 29 17 37 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
+export const featherIcon = (): SVGSVGElement => {
+  const svg = icon(FEATHER);
+  svg.classList.add('feather');
+  return svg;
+};

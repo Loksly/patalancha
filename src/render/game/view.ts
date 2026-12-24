@@ -6,9 +6,8 @@ import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { K_BRUTE, KINDS } from '../../sim/pools';
 import { LEAP_LOAD } from '../../sim/spans';
-import { Catapults } from './catapults';
-import { Kitchen } from './kitchen';
-import { POOL_NIGHT, Poolside } from './poolside';
+import type { BossStage, WorldPart, WorldScenery } from './worlds';
+import type { World } from '../../parts';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
@@ -18,8 +17,6 @@ import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
 import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
-import { BossShow } from './boss';
-import { GreaseShow } from './grease';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
 import { Debris } from './debris';
@@ -33,7 +30,7 @@ import { smooth, Track, type Offset } from './track';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
-import { SlideShow } from '../slide/show';
+import type { SlideShow } from '../slide/show';
 import type { Slide } from '../../sim/slide';
 import type { TrailId } from '../../store/catalog';
 import { dropColor, wakeColor } from '../trails';
@@ -85,10 +82,11 @@ export class GameView {
   private shown: { skin: SkinId; trail: TrailId } | null = null;
   private readonly wave = waveMesh(9.6);
   private readonly scenery: Scenery;
-  private readonly kitchen: Kitchen;
-  /** La Piscina is only built by somebody who gets there. */
-  private poolside?: Poolside;
-  private readonly catapults: Catapults;
+  /** The worlds whose part is on stage, and the ones being put there. */
+  private readonly worlds = new Map<World, { boss?: BossStage; scenery?: WorldScenery }>();
+  private readonly mounting = new Map<World, Promise<void>>();
+  private boss?: BossStage;
+  private scenes?: WorldScenery;
   private readonly things: Things;
   private readonly cascade: Cascade;
   private readonly weapons: Weapons;
@@ -100,8 +98,6 @@ export class GameView {
   private readonly lens: Lens;
   /** The recorded run that swims beside the flock. */
   readonly rival: GhostFlock;
-  private readonly boss: BossShow;
-  private readonly chef: GreaseShow;
   private readonly telegraph = new Telegraph();
   /** 0..1 as the camera leans in towards a boss. */
   private facing = 0;
@@ -167,19 +163,15 @@ export class GameView {
     });
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
-    this.kitchen = new Kitchen(this.rubber, this.forge);
-    this.catapults = new Catapults(this.rubber, this.forge);
     this.things = new Things(this.rubber);
     this.weapons = new Weapons(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
-    this.boss = new BossShow(this.forge, this.stage.field);
-    this.chef = new GreaseShow(this.forge, this.stage.field);
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.kitchen.group, this.catapults.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.chef.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -226,6 +218,25 @@ export class GameView {
       return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
     });
   }
+  mounted(world: World): boolean { return this.worlds.has(world); }
+
+  /** Puts a world's share on stage, sculpted and compiled, ahead of its levels. */
+  mount(world: World, part: WorldPart): Promise<void> {
+    let done = this.mounting.get(world);
+    if (!done) this.mounting.set(world, done = this.build(world, part));
+    return done;
+  }
+
+  private async build(world: World, part: WorldPart): Promise<void> {
+    const boss = part.boss?.(this.forge, this.stage.field);
+    const scenery = part.scenery?.(this.rubber, this.forge, this.cascade);
+    scenery?.show(false);
+    this.stage.scene.add(...(scenery?.groups ?? []), ...(boss ? [boss.group] : []));
+    await this.forge.settled();
+    await this.stage.compile();
+    this.worlds.set(world, { boss, scenery });
+  }
+
   get gpuMs(): number { return this.stage.timer.ms; }
 
   resize(w: number, h: number, dpr: number): void {
@@ -247,21 +258,23 @@ export class GameView {
     this.game = game;
     this.track = new Track(game.level, this.reducedMotion);
     const kitchen = game.level.world === 2;
-    const night = game.level.world === 3;
-    this.stage.setWorld(night ? POOL_NIGHT : kitchen ? KITCHEN : BATHROOM);
-    this.scenery.group.visible = !kitchen && !night;
-    this.kitchen.group.visible = kitchen;
-    if (night && !this.poolside) this.stage.scene.add((this.poolside = new Poolside()).group);
-    if (this.poolside) this.poolside.group.visible = night;
-    this.things.wrap = night ? (s, x) => this.poolside!.tubes.wrap(s, x) : undefined;
-    // Purple on a blue night gets lost: there the Grime wears a lilac rim.
-    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = night ? this.poolside!.grime : this.rubber;
+    const world = this.worlds.get(game.level.world as World);
+    this.scenes = world?.scenery;
+    this.boss = world?.boss;
+    const look = this.scenes?.look;
+    this.stage.setWorld(look ?? (kitchen ? KITCHEN : BATHROOM));
+    this.scenery.group.visible = !kitchen && !look;
+    this.things.wrap = this.scenes?.wall;
+    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.rubber;
+    for (const other of this.worlds.values()) {
+      other.scenery?.show(other === world);
+      if (other.boss) other.boss.group.visible = false;
+    }
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
     this.forks.load(this.track.forks, kitchen);
     this.cascade.load(game);
-    this.boss.load();
-    this.chef.load(game);
+    this.boss?.load(game);
     this.rival.restart();
     this.facing = 0;
     this.relay(game);
@@ -289,8 +302,7 @@ export class GameView {
     const { pieces, lips } = this.track!.layout(game.choices);
     this.stage.setPieces(pieces);
     this.falls.set(lips);
-    this.catapults.set(lips);
-    if (this.poolside?.group.visible) this.poolside.tubes.set(lips, this.at, this.reducedMotion);
+    this.scenes?.lips(lips, this.at, this.reducedMotion);
     for (const g of this.ghosts) {
       g.route = [...game.choices];
       g.route[g.fork] = g.path;
@@ -309,13 +321,15 @@ export class GameView {
   skipCascade(): void { if (this.cascade.time > 0.4) this.cascade.skip(); }
   /** The slide has a scene of its own; it shares the renderer, the labels and the duck. */
   private sliding?: SlideShow;
+  /** Set once the slide's part has arrived; it has to be before `slide`. */
+  slideScene?: typeof SlideShow;
   private slideSkin?: SkinId;
   slide(run: Slide): SlideShow {
     this.labels.clear();
     if (!this.sliding) {
-      const show = (this.sliding = new SlideShow(this.stage, this.labels, this.rubber));
+      const show = (this.sliding = new this.slideScene!(this.stage, this.labels, this.rubber));
       this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
-      for (const [kind, color] of SlideShow.TOYS) this.forge.order(['decor', kind, color], (g) => show.toy(kind, color, g));
+      for (const [kind, color] of this.slideScene!.TOYS) this.forge.order(['decor', kind, color], (g) => show.toy(kind, color, g));
     }
     const show = this.sliding;
     if (this.slideSkin !== this.skin) {
@@ -491,7 +505,7 @@ export class GameView {
         if (this.hitWait <= 0) {
           this.hitWait = e.a ? 0.07 : 0.14;
           // In front of its belly, or off the ring when the hit counts double.
-          const ring = (game.boss!.id === 'grease' ? this.chef : this.boss).target;
+          const ring = this.boss!.target;
           if (e.a) fx.sparkle(ring.x + (Math.random() - 0.5) * 2, ring.y + (Math.random() - 0.5) * 2, ring.z + 0.8, GOLD);
           else fx.sparkle(x + (Math.random() - 0.5) * 1.5, y + 1 + Math.random() * 2.5, z + 4, WHITE);
         }
@@ -505,7 +519,7 @@ export class GameView {
         fx.trauma = Math.min(1, fx.trauma + 0.6);
         break;
       case Ev.BossGone:
-        (game.boss!.id === 'grease' ? this.chef : this.boss).depart();
+        this.boss!.depart();
         this.crown.start(x, y, z);
         this.stage.field.foam(x, z, 7, 1, 1);
         for (let k = 0; k < 40; k++) {
@@ -641,7 +655,7 @@ export class GameView {
     this.ride(game, s, this.at(s).y, dt);
     // In a tube the camera follows the bends from a distance, or it would be seasickness.
     // It does lean after the flock up the wall, or a narrow screen would lose it.
-    const climbed = this.poolside?.group.visible ? this.poolside.tubes.wrap(s, game.flock.x) : null;
+    const climbed = this.scenes?.wall?.(s, game.flock.x);
     const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
     this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
@@ -653,18 +667,12 @@ export class GameView {
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.cascade.active);
-    this.catapults.update(s, game.load, time, this.seaY);
-    if (this.poolside?.group.visible) this.poolside.rails.update(game.gates, s, this.at);
-    if (this.poolside?.group.visible) this.poolside.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.at(s).y, time, this.cascade.active, portrait, this.reducedMotion);
+    this.scenes?.update(game, time, this.seaY, (at) => this.at(at).x, this.cascade.active, { s, at: this.at, portrait, calm: this.reducedMotion });
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting) this.things.hideFinish();
-    const shows = game.boss?.id === 'grease' ? this.chef : this.boss;
-    this.boss.group.visible &&= shows === this.boss;
-    this.chef.group.visible &&= shows === this.chef;
-    shows.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown) this.tags(game, fx, s);
@@ -714,14 +722,14 @@ export class GameView {
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
     if (game.boss?.mood === 'open') {
-      const at = (game.boss.id === 'grease' ? this.chef : this.boss).target;
+      const at = this.boss!.target;
       this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
-    const wall = this.poolside?.group.visible ? this.poolside.tubes.wrap(s, fx) : null;
+    const wall = this.scenes?.wall?.(s, fx);
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + 1.6, -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
@@ -810,7 +818,7 @@ export class GameView {
       const skinned = id % 5 === 4 || i === captain;
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
       // Down a tube they ride its round wall.
-      const wall = this.poolside?.group.visible ? this.poolside.tubes.wrap(bs, x) : null;
+      const wall = this.scenes?.wall?.(bs, x);
       if (wall) {
         roll += wall.roll;
         // Mostly the bend of the flock as a whole: each duck's own would draw it out into a string.

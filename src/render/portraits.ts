@@ -42,7 +42,7 @@ export type PortraitKey = DuckPortrait | StatuePortrait | ThingPortrait;
 function duck(rank: RankId, skin: SkinId): Shot {
   const finish = rank === 'egg' || rank === 'duckling' ? 'natural' : RANK_FINISH[rank];
   const parts: Part[] = [{ recipe: ['duck', skin, 'hero'], finish, ...(rank === 'egg' ? { at: [0, 0.14, 0] as [number, number, number] } : {}) }];
-  if (rank === 'egg') parts.push({ recipe: ['journey', 'shell'], finish: 'natural' });
+  if (rank === 'egg') parts.push({ recipe: ['shell'], finish: 'natural' });
   if (rank === 'legend') parts.push({ recipe: ['crown'], finish: 'natural', at: [0, 0.03, 0] });
   return { parts, yaw: duckShot(0.55), pitch: 0.24, size: 320, tight: 0.86 };
 }

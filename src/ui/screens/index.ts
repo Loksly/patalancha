@@ -1,21 +1,20 @@
 /** Shows one screen at a time and remembers how to leave it. */
+import { t } from '../../i18n';
 import { h } from '../dom';
-import { challenge } from './challenge';
 import { home, who } from './home';
 import type { Ctx, Dare, ResultData, SlideData, ScreenName, View } from './kit';
-import { journey } from './journey';
-import { levels } from './levels';
 import type { Level } from '../../sim/types';
 import { prep } from './prep';
-import { records } from './records';
-import { showcase } from './showcase';
 import { pause, result } from './result';
-import { about, settings } from './settings';
-import { drain, slideResult } from './slide';
-import { wardrobe } from './wardrobe';
-import { wave } from './wave';
+import { parts, type PartName } from '../../parts';
 
 export type { AppActions, ResultData, ScreenName } from './kit';
+
+/** The screens that come with a later part of the game, and which. */
+const PART_OF: Partial<Record<ScreenName, PartName>> = {
+  journey: 'menus', levels: 'menus', wardrobe: 'menus', records: 'menus', showcase: 'menus', settings: 'menus', about: 'menus', challenge: 'menus', wave: 'menus',
+  drain: 'slide', slide: 'slide',
+};
 
 export class Screens {
   readonly root = h('div', { class: 'screens' });
@@ -29,13 +28,24 @@ export class Screens {
   set update(apply: () => void) { this.ctx.update = apply; }
   private readonly ctx: Ctx;
 
-  constructor(ctx: Omit<Ctx, 'go' | 'refresh'>) {
+  /** Counts the screens left behind: what waited for something can tell whether it still is wanted. */
+  visit = 0;
+  private busy = false;
+
+  constructor(ctx: Omit<Ctx, 'go' | 'refresh'>, private readonly need: (part: PartName) => Promise<boolean>) {
     this.ctx = { ...ctx, go: (name, level) => this.show(name, level), refresh: () => this.refresh() };
   }
 
   get name(): ScreenName | null { return this.current?.name ?? null; }
 
   show(name: ScreenName, level?: Level): void {
+    const part = PART_OF[name];
+    // The screen in front stays until the next one can be drawn.
+    if (part && !parts.get(part)) {
+      const visit = ++this.visit;
+      void this.need(part).then((ok) => { if (ok && visit === this.visit) this.show(name, level); });
+      return;
+    }
     if (name === 'prep' && this.name !== 'prep') this.from = this.name === 'journey' || this.name === 'levels' ? this.name : 'home';
     this.hide();
     this.mount(name, level);
@@ -59,7 +69,30 @@ export class Screens {
     this.show('challenge');
   }
 
+  /** The main button of this screen is waiting for something; returns the visit to check afterwards. */
+  wait(): number {
+    this.busy = true;
+    this.markBusy();
+    return this.visit;
+  }
+
+  /** It was not to be. */
+  idle(): void {
+    this.busy = false;
+    this.refresh();
+  }
+
+  private markBusy(): void {
+    const button = this.busy ? this.root.querySelector<HTMLButtonElement>('button[data-main]') : null;
+    if (!button) return;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = t('loading');
+  }
+
   hide(): void {
+    this.visit++;
+    this.busy = false;
     this.current?.view.dispose?.();
     this.current = null;
     this.root.replaceChildren();
@@ -86,9 +119,12 @@ export class Screens {
 
   private mount(name: ScreenName, level?: Level, animate = true): void {
     const c = this.ctx;
-    const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slideResult(c, this.ridden!) : name === 'challenge' ? challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
-      : { drain, wave, who, home, journey, levels, wardrobe, records, showcase, settings, about, pause }[name](c);
+    const menus = parts.get('menus'), slide = parts.get('slide');
+    const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slide!.slideResult(c, this.ridden!) : name === 'drain' ? slide!.drain(c)
+      : name === 'challenge' ? menus!.challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
+      : name === 'who' ? who(c) : name === 'home' ? home(c) : name === 'pause' ? pause(c) : menus![name](c);
     this.current = { name, level, view };
     this.root.append(h('div', { class: `screen ${view.cls}${animate ? '' : ' still'}` }, h('div', { class: 'panel' }, ...view.nodes), ...(view.over ? [view.over] : [])));
+    this.markBusy();
   }
 }

@@ -6,7 +6,7 @@ import {
 import { labelTexture } from './gate';
 import { clock } from './materials';
 import { place } from './models';
-import { blend, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
+import { blend, ellipsoid, fuse, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
 export function toyBoxGeometry(): BufferGeometry {
   const body = sculpt(roundBox(0, 0.65, 0, 0.82, 0.65, 0.72, 0.22), { bounds: [-1, -0.1, -0.9, 1, 1.45, 0.9], cell: 0.09, color: 0xff7a1a, ao: 0.4, aoDistance: 0.3 });
@@ -104,3 +104,16 @@ export function waterfallMesh(width: number, drop: number, reach: number): Mesh 
   return m;
 }
 
+/** The bottom half of an egg, broken in a zigzag, big enough for a duck to sit in. */
+export function eggShellGeometry(): BufferGeometry {
+  const orb = (r: number, color: number, x: number, y: number, z: number, sx = 1, sy = sx, sz = sx) =>
+    tinted(new SphereGeometry(r, 20, 14), color, place(x, y, z, 0, 0, 0, sx, sy, sz));
+  const outer = ellipsoid(0, 0.55, 0, 0.82, 0.86, 0.9), inner = ellipsoid(0, 0.55, 0, 0.74, 0.78, 0.82);
+  const cut: Sdf = (x, y, z) => {
+    const a = (Math.atan2(x, z) / (Math.PI * 2)) * 9, tooth = Math.abs((a - Math.floor(a)) * 2 - 1);
+    return (0.5 + tooth * 0.3 - y) * 0.6;
+  };
+  const half: Sdf = (x, y, z) => Math.max(outer(x, y, z), -inner(x, y, z), -cut(x, y, z));
+  return fuse(sculpt(half, { bounds: [-0.95, -0.35, -1.05, 0.95, 1.0, 1.05], cell: 0.038, color: 0xfff1d8, ao: 0.45 }),
+    orb(0.1, 0xf2cf96, 0.5, 0.25, 0.68, 1, 1, 0.3), orb(0.07, 0xf2cf96, -0.35, 0.05, 0.72, 1, 1, 0.3), orb(0.06, 0xf2cf96, -0.66, 0.4, 0.42, 0.4, 1, 1));
+}

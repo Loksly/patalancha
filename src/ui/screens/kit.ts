@@ -38,6 +38,9 @@ export interface AppActions {
   preview: (look: { skin: SkinId; trail: TrailId } | null) => void;
 }
 
+/** How many medals the home screen wears. */
+export const WORN = 3;
+
 export interface Ctx {
   store: Store;
   levels: Level[];

@@ -4,6 +4,9 @@ import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, sculpt, spher
 import { GREASE, greaseBase, greaseFork, greaseLid, greasePiece } from './greaseModels';
 import { place } from './models';
 
+// Sculpted by name, along with the rest of the bosses.
+export { greasePiece };
+
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
 const CELL = 0.14;
 

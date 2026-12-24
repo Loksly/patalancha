@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { duckKey, type PortraitKey } from '../../render/portraits';
 import { LAST_RANK, LEGEND_START, place, rankOfTile, RANKS, tileNumber, TILES_PER_RANK, type Place } from '../../progress';
 import { h, icon, ICONS } from '../dom';
+import { featherIcon } from '../medals';
 import { button, header, main, playerName, type Ctx, type View } from './kit';
 
 /** Pixels between tiles, and the room each landscape opens with, for its name. */
@@ -51,13 +52,6 @@ const SCENERY: readonly { statues: string[]; things: string[] }[] = [
   { statues: ['duck-punk', 'boss-clog'], things: ['pipe', 'mushroom', 'gunk', 'pipe', 'mushroom', 'mold'] },
   { statues: ['duck-wizard', 'boss-clog', 'duck-astronaut'], things: ['cloud', 'cloud', 'cloud', 'foam'] },
 ];
-
-const FEATHER = '<path d="M42 4C22 6 10 18 9 34l-6 9 3 2 6-8c17 1 29-9 30-33z"/><path d="M14 34C22 24 29 17 37 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
-export const featherIcon = (): SVGSVGElement => {
-  const svg = icon(FEATHER);
-  svg.classList.add('feather');
-  return svg;
-};
 
 /** A little water slide: a ladder, the bend of the tube and the water at its foot. */
 const SLIDE = '<path d="M10 44V10M20 44V10M10 20h10M10 31h10" fill="none" stroke="#14104a" stroke-width="4" stroke-linecap="round"/><path d="M14 10C34 6 20 34 44 36" fill="none" stroke="#14104a" stroke-width="13" stroke-linecap="round"/><path d="M15 10C34 7 20 34 43 36" fill="none" stroke="#ff3f6c" stroke-width="7" stroke-linecap="round"/><path d="M30 45q4-4 8 0t8 0" fill="none" stroke="#1697d6" stroke-width="4" stroke-linecap="round"/>';

@@ -5,8 +5,7 @@ import { duckKey } from '../../render/portraits';
 import { h, icon, ICONS } from '../dom';
 import { badgeName, medal } from '../medals';
 import { welcome } from './celebrate';
-import { WORN } from './showcase';
-import { button, main, pearls, playerName, type Ctx, type View } from './kit';
+import { button, main, pearls, playerName, WORN, type Ctx, type View } from './kit';
 
 export function home(ctx: Ctx): View {
   const p = ctx.store.profile, here = place(p.feathers), name = playerName(ctx, p.id);

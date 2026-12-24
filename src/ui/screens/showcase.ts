@@ -3,9 +3,8 @@ import { t } from '../../i18n';
 import { BADGES, type BadgeId } from '../../progress';
 import { h } from '../dom';
 import { badgeName, medal, progressOf, tierName } from '../medals';
-import { button, header, main, type Ctx, type View } from './kit';
+import { button, header, main, WORN, type Ctx, type View } from './kit';
 
-export const WORN = 3;
 
 export function showcase(ctx: Ctx): View {
   const p = ctx.store.profile;

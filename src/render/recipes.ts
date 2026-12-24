@@ -3,12 +3,13 @@
  * name: a recipe can be sent to a worker, a function cannot.
  */
 import type { BufferGeometry } from 'three';
-import { greasePiece, type GreasePiece } from './greaseModels';
-import { OIL, bossGeometry, plugPiece, type BossId, type PlugPiece } from './bosses';
+import type { BossId, PlugPiece } from './bosses';
+import type { GreasePiece } from './greaseModels';
 import { decorGeometry, type DecorKind } from './decor';
-import { kitchenGeometry, type KitchenKind } from './kitchenDecor';
-import { journeyGeometry, type JourneyModel } from './journeyModels';
-import { toyBoxGeometry } from './props';
+import type { KitchenKind } from './kitchenDecor';
+import type { JourneyModel } from './journeyModels';
+import { eggShellGeometry, toyBoxGeometry } from './props';
+import { shapes } from './shapes';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, patosaurioGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
 import { dishRimGeometry, tubGlassGeometry, tubRimGeometry } from './tub';
 
@@ -31,6 +32,7 @@ export type Recipe =
   | ['crown']
   | ['toybox']
   | ['bathbomb']
+  | ['shell']
   | ['journey', JourneyModel];
 
 export function build(recipe: Recipe): BufferGeometry {
@@ -42,16 +44,17 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'patosaurio': return patosaurioGeometry(recipe[1]);
     case 'role': return roleGeometry(recipe[1]);
     case 'decor': return decorGeometry(recipe[1], recipe[2]);
-    case 'kitchen': return kitchenGeometry(recipe[1], recipe[2]);
+    case 'kitchen': return shapes.kitchen!.kitchenGeometry(recipe[1], recipe[2]);
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();
     case 'dishRim': return dishRimGeometry();
-    case 'plug': return plugPiece(recipe[1]);
-    case 'boss': return bossGeometry(recipe[1]);
-    case 'grease': return greasePiece(recipe[1], OIL);
+    case 'plug': return shapes.boss!.plugPiece(recipe[1]);
+    case 'boss': return shapes.boss!.bossGeometry(recipe[1]);
+    case 'grease': return shapes.boss!.greasePiece(recipe[1], shapes.boss!.OIL);
     case 'crown': return crownGeometry();
     case 'toybox': return toyBoxGeometry();
     case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');
-    case 'journey': return journeyGeometry(recipe[1]);
+    case 'shell': return eggShellGeometry();
+    case 'journey': return shapes.journey!.journeyGeometry(recipe[1]);
   }
 }

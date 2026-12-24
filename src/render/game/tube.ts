@@ -4,6 +4,7 @@
  */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
 import type { Lip, Offset } from './track';
+import type { Wall } from './worlds';
 
 /** Radius of the tube, and how much higher up the wall a bend throws the flock, in radians. */
 const R = 6.2, BANK = 0.7, CALM_BANK = 0.2;
@@ -12,9 +13,6 @@ const EASE = 0.14;
 const ALONG = 80, AROUND = 40, POOL = 2;
 
 const ramp = (v: number): number => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
-
-/** Where something `x` across the lane at `s` sits on the wall of a tube. */
-export interface Wall { x: number; y: number; roll: number }
 
 function material(): ShaderMaterial {
   return new ShaderMaterial({
