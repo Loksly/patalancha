@@ -24,12 +24,15 @@
 .frame-button, .worn-button { background: none; border: 0; box-shadow: none; padding: 0; }
 .frame-button:active, .worn-button:active { box-shadow: none; }
 .frame-button { border-radius: 50%; }
-.card-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
-.card-lines .chip { min-height: 48px; max-width: 100%; }
+.card-lines { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-lines .chip { min-height: 48px; min-width: 0; }
+.clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .worn-button { min-height: 48px; border-radius: 26px; }
 .worn-row { display: flex; gap: 6px; padding: 4px 2px; }
 .worn-row .medal { width: 36px; height: 36px; }
-.tiles .wide { grid-column: span 2; }
+.gear { flex: none; width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.gear svg { width: 26px; height: 26px; }
 
 /* A layer over a screen, for what must be looked at once. */
 .veil { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; overflow: auto; padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l)); background: rgba(8, 30, 80, .72); pointer-events: auto; }
@@ -113,10 +116,14 @@
 /* A phone on its side: news on the left, the way on at the right. */
 @media (max-height: 560px) {
   .framed { width: 50px; height: 50px; }
-  .card-lines { flex-direction: row; align-items: center; }
-  .worn-row .medal { width: 30px; height: 30px; }
+  .player-card { gap: 6px; width: min(100vw - 24px, 440px); max-width: none; align-self: flex-start; }
+  .worn-button { flex: none; }
+  .card-lines, .card-row { display: contents; }
+  .card-lines .chip { flex: 0 1 auto; padding: 4px 12px; margin-right: auto; }
+  .gear { order: 1; }
+  .worn-row { gap: 3px; }
+  .worn-row .medal { width: 26px; height: 26px; }
   .screen.home h1 { font-size: 36px; }
-  .tiles .wide { grid-column: auto; }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 5/4) {
   .screen.result .panel { width: min(100%, 540px); }

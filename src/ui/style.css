@@ -210,7 +210,7 @@ input:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 4px solid
   .stars { font-size: 42px; } h2 { font-size: 32px; }
   .screen { padding-top: calc(6px + var(--safe-t)); padding-bottom: calc(6px + var(--safe-b)); }
   .screen.home .panel { width: min(100%, 380px); gap: 6px; } .screen.home h1 { font-size: 40px; } .screen.home .tagline { display: none; }
-  .screen.home .tiles { grid-template-columns: 1fr 1fr 1fr; width: 100%; gap: 6px; } .screen.home .tile { padding: 4px 6px; font-size: 15px; }
+  .screen.home .tiles { grid-template-columns: repeat(4, 1fr); width: 100%; gap: 6px; } .screen.home .tile { padding: 4px 6px; font-size: 15px; }
   .sheet .panel { padding: 8px 12px; } .sheet .big { min-height: 48px; padding: 4px 20px; }
   .drawer { height: 100%; }
 }
