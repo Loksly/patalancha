@@ -178,3 +178,26 @@ body.calm .figures .old, body.calm .burst, body.calm .tile-up { display: none; }
   .prep .scroll h3 { display: none; }
   .prep .goal { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
 }
+
+/* Challenges: the card a link opens, and the one that sends it. */
+.dare .panel { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(100%, 400px); text-align: center; }
+.dare-from, .dare-where { display: flex; flex-direction: column; align-items: center; font-weight: 800; }
+.dare-from b { font: 400 24px/1.15 'Lilita One', system-ui, sans-serif; overflow-wrap: anywhere; }
+.dare-from .ghost-icon { width: 40px; height: 40px; }
+.dare .note { font-size: 13px; font-weight: 800; max-width: 34ch; }
+.send-card { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(100%, 420px); margin: auto; text-align: center; background: linear-gradient(#f4fbff, #d8eefc); border: 5px solid #fff; border-radius: 30px; padding: 14px; box-shadow: 0 10px 0 rgba(20, 70, 150, .45); }
+.send-card label { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; }
+.send-card input[type=text] { width: min(100%, 18ch); text-align: center; }
+.send-card input.send-link { width: 100%; font-size: 13px; }
+.send-private { font-size: 13px; font-weight: 800; }
+.send-status:empty { display: none; }
+.send-status { font-weight: 800; }
+.duel-note { font-size: 12px; line-height: 1.2; }
+.result-actions.three .send-button { line-height: 1.1; }
+@media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  .dare .panel { width: min(100%, 560px); gap: 4px; }
+  .dare-from, .dare-where { flex-direction: row; gap: 8px; }
+  .dare-from .ghost-icon { width: 24px; height: 24px; }
+  .send-card { gap: 4px; padding: 8px 14px; }
+  .send-card label { flex-direction: row; }
+}

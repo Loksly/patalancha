@@ -4,7 +4,8 @@ import { Sound } from './audio/sound';
 import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
-import { ghostKey, Recorder } from './ghost/recording';
+import { readChallenge } from './ghost/challenge';
+import { ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
 import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
@@ -18,6 +19,7 @@ import { h } from './ui/dom';
 import { Hud } from './ui/hud';
 import { move, press } from './ui/nav';
 import { Screens } from './ui/screens';
+import type { Dare } from './ui/screens/kit';
 
 const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
 type Mode = 'menu' | 'play' | 'pause' | 'result';
@@ -34,6 +36,9 @@ export class App {
   /** Whose ghost to race on each level this session: a profile, or nobody. Unset is one's own. */
   private readonly picks = new Map<number, string>();
   private rival?: Rival;
+  /** The challenge last received, and the one the run in the water answers. */
+  private incoming?: Dare;
+  private against?: Dare;
   /** Badges already announced in this run, by name and tier. */
   private readonly told = new Set<string>();
   private steps = 0;
@@ -77,7 +82,8 @@ export class App {
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
         resume: () => this.resume(),
-        retry: () => this.play(this.game.level),
+        retry: () => this.play(this.game.level, this.against),
+        accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
         menu: () => this.menu(),
         apply: () => this.apply(),
         preview: (look) => this.preview(look),
@@ -103,6 +109,9 @@ export class App {
     this.setMode('menu');
     this.screens.show(this.store.data.profiles.length > 1 ? 'who' : 'home');
     if (this.store.recovered) this.say(t('recovered'));
+    this.readLink();
+    // A link opened while the game is up.
+    addEventListener('hashchange', () => this.readLink());
     // Building the view blocks for a while: let the menu reach the screen first.
     this.booted = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
       this.view = new GameView(canvas, overlay, this.quality.level, this.store.profile.skin);
@@ -115,6 +124,23 @@ export class App {
       if (this.screens.name === 'wardrobe') this.screens.refresh();
       done();
     }, 0))));
+  }
+
+  /** A challenge in the address: taken out at once, so reloading does not bring it back. */
+  private readLink(): void {
+    const got = readChallenge(location.hash);
+    if (got === null) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    const target = typeof got === 'string' ? undefined : got.target;
+    // A course, or a level this version does not have, comes from a later one.
+    const level = target?.kind === 'level' ? LEVELS.find((l) => l.id === target.id) : undefined;
+    if (this.view && this.mode !== 'menu') this.menu();
+    if (typeof got === 'string' || !level) {
+      this.say(t(got === 'broken' ? 'dare.broken' : 'dare.newer'));
+      return;
+    }
+    this.incoming = { level, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(level) };
+    this.screens.challenge(this.incoming);
   }
 
   /** A newer version is waiting. It is only ever offered on the home screen, so no run is cut short. */
@@ -176,11 +202,11 @@ export class App {
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
 
-  private load(level: number | Level): void {
+  private load(level: number | Level, against?: Dare): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
     const chosen = showcase ? [] : p.tactics.slice(0, tacticSlots(p.unlocked));
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
-      { difficulty: showcase ? 'normal' : p.difficulty, modifiers: tacticModifiers(chosen) });
+      { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(chosen) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
     this.view.load(this.game);
@@ -190,7 +216,8 @@ export class App {
     this.bot = undefined;
     this.tracker = new RunTracker();
     this.recorder = new Recorder();
-    this.rival = showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
+    this.against = against;
+    this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale } : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
     // A changed level leaves only the number to beat: there is no path to follow.
     this.view.rival.race(this.rival && !this.rival.stale ? this.rival.run : null);
     this.told.clear();
@@ -229,10 +256,10 @@ export class App {
     else this.play(level);
   }
 
-  play(level: Level): void {
+  play(level: Level, against?: Dare): void {
     if (!this.view) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    this.load(level);
+    this.load(level, against);
     this.setMode('play');
   }
 
@@ -253,15 +280,18 @@ export class App {
     const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
     const { record, from, to, medals } = this.store.finish({
-      kind: this.kinds.get(g.level) ?? 'level', offered: g.level === this.offered, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
+      kind: this.against ? 'level' : this.kinds.get(g.level) ?? 'level', offered: !this.against && g.level === this.offered, difficulty: g.difficulty, closed: !!this.against && id > p.unlocked, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
-    if (won) this.offered = undefined;
+    if (won && !this.against) this.offered = undefined;
     // Only a run that reached the end is worth racing.
-    if (won) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), this.recorder.finish(g.level, g.difficulty, g, score));
+    const run = won ? this.recorder.finish(g.level, g.difficulty, g, score) : undefined;
+    if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
     if (won && first) keepStorage();
     this.setMode('result');
     const r = this.rival;
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, ducks: r.run.n, score: r.run.s, stale: r.stale } });
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against && (this.against.nick || t('dare.mystery')), ducks: r.run.n, score: r.run.s, stale: r.stale },
+      // Only the levels of the list travel in a link so far.
+      send: run && LEVELS.includes(g.level) ? { level: id, run, back: !!this.against } : undefined });
   }
 
   private tick(): void {
