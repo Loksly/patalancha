@@ -280,8 +280,82 @@ type Item =
 - **Aspectos** (12, solo estéticos): clásico (gratis), pirata, ninja, astronauta, vikingo, mago, chef, punki, flamenco, robot, unicornio y disco. De 60 a 600 perlas. La bandada lleva 1 de cada 5 patos disfrazado y la capitana siempre.
 - **Estelas** (5): agua, arcoíris, confeti, lava y neón: cambian gotas y estela.
 - **Récords:** por nivel, río y ola del día, comparando los perfiles del dispositivo.
-- **Medallas** (12): «Sin mojarse» (acabar sin perder un pato), «Dominó» (4 bombas en cadena), «Patosaurio»…
+- **Viaje, rangos e insignias:** ver §5.1.
 - **Guardado:** `localStorage`, clave `patalancha`, `{ v: 1, active, profiles[] }`. Migraciones por versión; si el JSON está corrupto se aparta a `patalancha.corrupt` y se empieza de cero avisando. Exportar e importar a archivo `.json` (validado campo a campo). `navigator.storage.persist()` tras el primer nivel superado.
+
+### 5.1 El viaje
+
+El viaje es **tu evolución**: juegas, ganas plumas y tu pato avanza por un camino larguísimo que cambia de paisaje. No hace falta elegir nada: un botón grande de **Jugar** te da siempre la partida que toca. El camino es la pantalla principal del progreso; los niveles sueltos viven en una lista aparte.
+
+**La pantalla**
+- Ocupa todo, sin tarjeta blanca. El camino es un canal de agua que serpentea hacia arriba con **casillas flotantes numeradas**; tu pato está en la suya, con tu nombre y tu aspecto. Se recorre con el dedo, la rueda o las flechas, y se abre donde estás.
+- **Abajo, siempre a mano:** tus plumas, la barra hasta la casilla siguiente con su número, el botón **Jugar** y, a su lado, el de **Niveles**.
+- **Arriba:** rango y casilla.
+- A los lados del canal, **estatuas grandes de patos y jefes en el material del rango** (goma, bronce, plata, oro, cristal…), brillando, junto a los objetos del mundo. Son retratos de los modelos del propio juego, hechos al vuelo una vez y guardados en memoria: nada de imágenes en el repositorio.
+- El paisaje siguiente **asoma por arriba** para que apetezca llegar.
+- De vez en cuando la capitana dice una frase corta en un bocadillo: un truco útil o una broma, nunca un reproche ni una prisa.
+
+**Rangos y casillas.** Ocho rangos de diez casillas, cada uno con paisaje propio. Los cuatro mundos (§4) ponen dos cada uno, de día y de noche:
+
+| Rango | Paisaje | Plumas por casilla |
+|---|---|---|
+| **Huevo** | La Bañera, de mañana | 30 |
+| **Patito** | La Bañera, a la luz de las velas | 50 |
+| **Bronce** | La Cocina, al atardecer | 75 |
+| **Plata** | La Cocina, de noche con el fuego encendido | 100 |
+| **Oro** | La Piscina, a pleno sol | 130 |
+| **Cristal** | La Piscina, noche de neón | 165 |
+| **Campeón** | La Alcantarilla | 200 |
+| **Leyenda** | sobre las nubes de espuma; casillas sin fin | 250 |
+
+**El pato evoluciona** con el rango: el Huevo asoma la cabeza por la cáscara, el Patito es de goma, los metales brillan, el Cristal se transparenta y la Leyenda lleva corona y estela. Se ve en el camino y en el marco del menú. Al volver de ganar, el pato nada hasta su casilla nueva delante de ti mientras se llena la barra; subir de rango tiene una escena corta y saltable: la figura vieja se rompe en burbujas y sale la nueva.
+
+**De dónde salen las plumas**
+
+| Se consigue | Plumas |
+|---|---|
+| ganar una partida | 20 + 10 por estrella |
+| ganar otra vez un nivel elegido en la lista | la mitad (lo que propone Jugar paga siempre entero) |
+| perder habiendo pasado de la mitad | 5 |
+| camino nuevo / jefe vencido por primera vez | 25 / 100 |
+| insignia de bronce / plata / oro | 40 / 80 / 150 |
+
+Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen falta unas cuantas. Nunca se baja.
+
+**Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Mientras el generador no exista, Jugar propone el nivel con menos estrellas.
+
+**Niveles.** Lista por mundos con número, nombre, estrellas y caminos hechos, para repetir el que se quiera. Cada mundo tiene dos cofres: con 9 estrellas, perlas; con 15, además un aspecto o una estela. Lo que aún no existe aparece una sola vez: «Próximamente» y la silueta del mundo.
+
+**Insignias.** Dieciséis, cada una en bronce, plata y oro. En la **vitrina** se ven todas, también las que faltan, con lo que piden y cuánto llevas:
+
+| Insignia | Bronce / plata / oro |
+|---|---|
+| Viajera | 1 / 25 / 150 partidas ganadas |
+| Constelación | 6 / 30 / 72 estrellas |
+| Exploradora | 4 / 16 / todos los caminos |
+| Valiente | ganar por 2 / 8 / todos los caminos naranjas |
+| Cazajefes | 1 / 2 / 4 jefes vencidos |
+| Sin mojarse | ganar perdiendo como mucho 10 / 3 / 0 patos |
+| Por los pelos | ganar con 10 / 3 / 1 patos o menos (en Chapoteo no cuenta: allí siempre queda uno) |
+| Patosaurio | llegar a 150 / 300 / 600 patos |
+| Dominó | 3 / 5 / 8 bombas en cadena |
+| Surfista | 100 / 200 / 350 bichos con una avalancha |
+| Escoba | 1.000 / 10.000 / 100.000 bichos en total |
+| Imparable | 5 / 15 / 30 s seguidos con el combo al máximo |
+| Cambiaformas | ganar 1 / 10 / 30 veces usando las tres formaciones |
+| Perlera | 200 / 1.500 / 6.000 perlas recogidas en total |
+| Estilista | 2 / 6 / 12 aspectos |
+| Tormenta | 1 / 6 / 24 niveles ganados en Tormenta |
+
+- Al ganar una insignia, sale en la pantalla de resultado (como mucho tres, la mejor primero). En plena partida solo un aviso pequeño arriba, que no tape nada.
+- El jugador elige hasta tres para lucirlas junto a su nombre en el menú.
+- Se calculan mirando los sucesos de la partida, sin tocar la simulación: un observador, como el del sonido.
+
+**Reglas de la casa:** nada caduca, nada se pierde y nada presiona. Sin rachas que se rompan, sin contadores de tiempo, sin avisos para que vuelvas y sin nada que se pague. Todo queda en el dispositivo, por perfil.
+
+**Guardado:** formato 3. La migración reconoce lo ya jugado (niveles, estrellas, caminos, aspectos): quien actualiza estrena el viaje con sus plumas e insignias ya puestas, y se lo cuenta una sola vez.
+
+**Más adelante:** una rama de **retos** en cada mundo (el mismo nivel con una regla distinta: solo en Fila, sin Avalancha, con una sola arma), cada uno con su insignia.
 
 ## 6. Arquitectura
 
@@ -346,7 +420,7 @@ Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récor
 |---|---|---|
 | **1. Jugable** | simulación, render del juego, controles, HUD, niveles 1–5, robots | se juega de principio a fin en móvil, tableta y PC; pruebas y equilibrio en verde; se ve como el look-dev |
 | **2. Completo** | perfiles, guardado, todas las pantallas, aspectos, estelas, tácticas, sonido, i18n, PWA | sin conexión funciona entero; instalar y actualizar comprobados |
-| **3. Mundos** | saltos y bifurcaciones, mundos 2–4, jefes, 24 niveles, río, ola del día, medallas | el script de equilibrio pasa en los 24 |
+| **3. Mundos** | saltos y bifurcaciones, mundos 2–4, jefes, 24 niveles, río, ola del día, viaje con rangos e insignias | el script de equilibrio pasa en los 24 |
 | **4. Pulido** | rendimiento, accesibilidad, README, licencia, CI y publicación en GitHub Pages | presupuesto de §7 cumplido; prueba de humo en navegador en CI |
 
 ## 11. Fuera de alcance

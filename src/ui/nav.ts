@@ -8,6 +8,11 @@ export function move(direction: Direction): void {
   const list = controls(), from = document.activeElement as HTMLElement | null;
   if (!list.length) return;
   if (!from || !list.includes(from)) { (document.querySelector<HTMLElement>('.screen [data-main]') ?? list[0]!).focus(); return; }
+  // A long road scrolls under the arrows before the focus leaves it.
+  if (from.hasAttribute('data-scrolls') && (direction === 'up' || direction === 'down')) {
+    const room = direction === 'up' ? from.scrollTop : from.scrollHeight - from.clientHeight - from.scrollTop;
+    if (room > 1) { from.scrollBy({ top: direction === 'up' ? -160 : 160, behavior: 'smooth' }); return; }
+  }
   const a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   const vertical = direction === 'up' || direction === 'down', sign = direction === 'up' || direction === 'left' ? -1 : 1;
   let best: HTMLElement | null = null, score = Infinity;

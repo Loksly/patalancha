@@ -1,12 +1,17 @@
 /** The shape of the save and the only code allowed to trust outside data. */
-import { SKINS, TRAILS, type SkinId, type TrailId } from './catalog';
+import { LEVEL_SLOTS, SKINS, TRAILS, type SkinId, type TrailId } from './catalog';
 import { TACTICS, type TacticId } from '../sim/tactics';
 import type { Difficulty } from '../sim/types';
+import { BADGES, bits, type BadgeId } from '../progress/badges';
+import { CHEST_IDS, type ChestId } from '../progress/chests';
+import { FEATHERS } from '../progress/feathers';
+import { award } from '../progress/book';
+import { LEVELS } from '../levels';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const MAX_PROFILES = 6;
 export const NAME_LENGTH = 12;
-export const LEVEL_SLOTS = 24;
+export { LEVEL_SLOTS };
 const MAX_NUMBER = 1e9;
 
 export interface Settings {
@@ -36,7 +41,38 @@ export interface Profile {
   trails: TrailId[];
   tactics: TacticId[];
   settings: Settings;
+  /** Everything the journey is measured in: rank and tile follow from it. */
+  feathers: number;
+  /** Feathers the journey has already shown the duck swimming to. */
+  seen: number;
+  stats: Stats;
+  /** Brave paths won, one bit per path, and levels won in a storm. */
+  brave: Record<string, number>;
+  storm: Record<string, number>;
+  badges: Partial<Record<BadgeId, 1 | 2 | 3>>;
+  /** Badges the player wears by their name. */
+  shown: BadgeId[];
+  chests: ChestId[];
+  /** An older save was just credited: the player is told once. */
+  welcome: boolean;
 }
+
+/** Running totals and best feats, for the badges. */
+export interface Stats {
+  wins: number;
+  ducks: number;
+  chain: number;
+  surf: number;
+  kills: number;
+  unbeatable: number;
+  shifter: number;
+  pearls: number;
+  /** Fewest ducks lost in a win, and fewest left at the end of one; -1 until there is a win. */
+  dry: number;
+  close: number;
+}
+
+export const newStats = (): Stats => ({ wins: 0, ducks: 0, chain: 0, surf: 0, kills: 0, unbeatable: 0, shifter: 0, pearls: 0, dry: -1, close: -1 });
 
 export interface SaveData { v: number; active: string; profiles: Profile[] }
 
@@ -45,6 +81,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false,
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -83,6 +120,24 @@ function settings(v: unknown): Settings {
   };
 }
 
+function stats(v: unknown): Stats {
+  const o = isObject(v) ? v : {}, total = (x: unknown) => int(x, 0, MAX_NUMBER, 0), fewest = (x: unknown) => int(x, -1, MAX_NUMBER, -1);
+  return {
+    wins: total(o.wins), ducks: total(o.ducks), chain: total(o.chain), surf: total(o.surf), kills: total(o.kills),
+    unbeatable: total(o.unbeatable), shifter: total(o.shifter), pearls: total(o.pearls), dry: fewest(o.dry), close: fewest(o.close),
+  };
+}
+
+function medals(v: unknown): Profile['badges'] {
+  const out: Profile['badges'] = {};
+  if (!isObject(v)) return out;
+  for (const id of BADGES) {
+    const tier = int(v[id], 0, 3, 0);
+    if (tier) out[id] = tier as 1 | 2 | 3;
+  }
+  return out;
+}
+
 /** Rebuilds a profile field by field: unknown keys vanish and bad values fall back. */
 function profile(v: unknown): Profile | null {
   if (!isObject(v) || typeof v.id !== 'string' || !/^[\w-]{1,40}$/.test(v.id)) return null;
@@ -90,6 +145,7 @@ function profile(v: unknown): Profile | null {
   const skins = listOf(v.skins, SKINS), trails = listOf(v.trails, TRAILS);
   if (!skins.includes('classic')) skins.unshift('classic');
   if (!trails.includes('water')) trails.unshift('water');
+  const feathers = int(v.feathers, 0, MAX_NUMBER, 0), badges = medals(v.badges);
   return {
     id: v.id,
     name: cleanName(v.name),
@@ -104,6 +160,15 @@ function profile(v: unknown): Profile | null {
     skins, trails,
     tactics: listOf(v.tactics, TACTICS).slice(0, 2),
     settings: settings(v.settings),
+    feathers,
+    seen: int(v.seen, 0, feathers, feathers),
+    stats: stats(v.stats),
+    brave: perLevel(v.brave, 7),
+    storm: perLevel(v.storm, 1),
+    badges,
+    shown: listOf(v.shown, BADGES).filter((id) => badges[id]).slice(0, 3),
+    chests: listOf(v.chests, CHEST_IDS),
+    welcome: v.welcome === true,
   };
 }
 
@@ -128,7 +193,30 @@ export const MIGRATIONS: Migrations = {
     ...old,
     profiles: Array.isArray(old.profiles) ? old.profiles.map((p) => (isObject(p) ? { ...p, paths: {} } : p)) : old.profiles,
   }),
+  // Version 3 is the journey: what was already played is worth its feathers and badges.
+  2: (old) => ({
+    ...old,
+    profiles: Array.isArray(old.profiles) ? old.profiles.map(credit) : old.profiles,
+  }),
 };
+
+/** The feathers and badges a version 2 profile has earned already, from the parts of it that can be trusted. */
+function credit(v: unknown): unknown {
+  const old = profile(v);
+  // Not a profile at all: left for `validate` to drop.
+  if (!old || !isObject(v)) return v;
+  let feathers = 0, wins = 0;
+  for (const [key, stars] of Object.entries(old.stars)) {
+    const boss = LEVELS.some((l) => String(l.id) === key && l.boss);
+    wins++;
+    feathers += FEATHERS.win + FEATHERS.star * stars + (boss ? FEATHERS.boss : 0);
+  }
+  for (const mask of Object.values(old.paths)) feathers += FEATHERS.path * bits(mask);
+  const p: Profile = { ...old, feathers, stats: { ...newStats(), wins }, brave: {}, storm: {}, badges: {}, shown: [], chests: [] };
+  award(p, LEVELS);
+  const { stats: earned, badges } = p;
+  return { ...v, feathers: p.feathers, seen: p.feathers, stats: earned, badges, brave: {}, storm: {}, shown: [], chests: [], welcome: p.feathers > 0 };
+}
 
 export function migrate(v: unknown, migrations: Migrations = MIGRATIONS, target = VERSION): unknown {
   if (!isObject(v) || typeof v.v !== 'number') return null;

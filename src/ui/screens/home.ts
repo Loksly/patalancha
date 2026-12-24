@@ -1,10 +1,10 @@
 import { t } from '../../i18n';
+import { place, RANKS } from '../../progress';
 import { h } from '../dom';
 import { button, main, pearls, playerName, type Ctx, type View } from './kit';
 
 export function home(ctx: Ctx): View {
-  const p = ctx.store.profile, next = Math.min(p.unlocked, ctx.levels.length);
-  const later = (label: string) => button(h('span', {}, label, h('small', {}, t('soon'))), 'tile later', () => {}, { disabled: '' });
+  const p = ctx.store.profile, here = place(p.feathers);
   return {
     cls: 'home',
     nodes: [
@@ -12,13 +12,13 @@ export function home(ctx: Ctx): View {
         button(playerName(ctx, p.id), 'chip', () => ctx.go('who'), { 'aria-label': `${t('who')} ${playerName(ctx, p.id)}` }),
         pearls(p.pearls)),
       h('h1', {}, t('title')), h('p', { class: 'tagline' }, t('subtitle')),
-      main(button(`▶  ${t('play')}`, 'primary big', () => ctx.actions.choose(next), { 'data-key': 'play' })),
+      main(button(`▶  ${t('play')}`, 'primary big', ctx.actions.next, { 'data-key': 'play' })),
+      button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${t(`rank.${RANKS[here.rank]!}`)} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
       h('div', { class: 'tiles' },
-        button(t('map'), 'tile', () => ctx.go('map')),
         button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
         button(t('records'), 'tile', () => ctx.go('records')),
         button(t('settings'), 'tile', () => ctx.go('settings')),
-        later(t('river')), later(t('daily'))),
+        button(t('levels'), 'tile', () => ctx.go('levels'))),
       ...(ctx.update
         ? [h('div', { class: 'update', role: 'status' }, h('span', {}, t('update.ready')), button(t('update.now'), 'small primary', ctx.update, { 'data-key': 'update' }))]
         : []),

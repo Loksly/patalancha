@@ -1,17 +1,20 @@
 /** What every screen is built from. */
+import type { Portraits } from '../../render/portraits';
 import type { Level } from '../../sim/types';
 import type { SkinId, Store, TrailId } from '../../store';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'map' | 'prep' | 'wardrobe' | 'records' | 'settings' | 'about' | 'pause' | 'result';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'settings' | 'about' | 'pause' | 'result';
 
 export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean }
 
 export interface AppActions {
+  /** Play whatever run comes next on the journey. */
+  next: () => void;
   /** Go to a level: through the preparation screen when there is something to prepare. */
-  choose: (level: number) => void;
-  play: (level: number) => void;
+  choose: (level: Level) => void;
+  play: (level: Level) => void;
   resume: () => void;
   retry: () => void;
   menu: () => void;
@@ -25,7 +28,8 @@ export interface Ctx {
   store: Store;
   levels: Level[];
   actions: AppActions;
-  go: (name: ScreenName, arg?: number) => void;
+  portraits: Portraits;
+  go: (name: ScreenName, level?: Level) => void;
   refresh: () => void;
   update?: () => void;
 }

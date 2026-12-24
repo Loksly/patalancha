@@ -106,8 +106,11 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
 .who-row { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 360px; }
 .chip { font-size: clamp(15px, 4vmin, 19px); }
 .balance { display: flex; align-items: center; gap: 6px; font: 400 clamp(20px, 5vmin, 26px) 'Lilita One', system-ui, sans-serif; background: var(--ink); color: var(--white); border: 3px solid var(--white); border-radius: 20px; padding: 3px 14px; }
+.journey-tile { width: min(100%, 360px); }
+.journey-tile span { display: flex; flex-direction: column; line-height: 1.15; }
+.journey-tile b { font: 400 1.1em 'Lilita One', system-ui, sans-serif; }
+.journey-tile small { font-size: .7em; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 360px); }
-.tile.later small { display: block; font-size: 11px; line-height: 1; }
 .cards { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .card b { display: block; font: 400 24px 'Lilita One', system-ui, sans-serif; }
 
@@ -123,22 +126,6 @@ header h2 { flex: 1; font-size: clamp(28px, 7.5vmin, 42px); }
 .note { font-weight: 800; opacity: .8; min-height: 1.2em; }
 .goal { display: flex; flex-direction: column; font-weight: 800; }
 .goal-stars { color: #e58a00; font-size: 1.3em; }
-
-/* The map. */
-.river { position: relative; width: 100%; }
-.river svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.river path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.river .edge { stroke: #ff5d7e; stroke-width: 58; }
-.river .water { stroke: #2fd0ea; stroke-width: 44; }
-.node { position: absolute; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%; padding: 0; }
-.node span { display: flex; flex-direction: column; align-items: center; }
-.node b { font: 400 24px/1 'Lilita One', system-ui, sans-serif; }
-.node small { font-size: 12px; line-height: 1; color: #e58a00; }
-.node.on small { color: var(--yellow); }
-.node.later small { color: var(--ink); }
-.node span.ways { flex-direction: row; gap: 4px; margin-top: 3px; }
-.ways i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
-.ways i.done { background: currentColor; opacity: 1; }
 
 /* Preparation. */
 .tactics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
