@@ -143,3 +143,36 @@
 }
 body.calm .medals li, body.calm .veil *, body.calm .earned, body.calm .tile-up, body.calm .welcome-card { animation: none !important; }
 body.calm .figures .old, body.calm .burst, body.calm .tile-up { display: none; }
+
+/* The ghost: picked before the run, compared after it. */
+.ghost-pick { width: 100%; }
+.ghost-pick .note { font-size: 13px; }
+.ghost-pick .row { gap: 4px; flex-wrap: nowrap; }
+/* The little ghost says it; the word would cost the row a second line. */
+.ghost-pick .label { font-size: 0; }
+.ghost-pick .label::before { content: '👻'; font-size: 22px; }
+.ghost-pick .row { justify-content: center; }
+/* One line however many have left a ghost: past the width it slides. */
+.ghost-pick .choices { flex: 0 1 auto; flex-wrap: nowrap; justify-content: safe center; gap: 4px; margin: 0; min-width: 0; overflow-x: auto; }
+.ghost-pick .btn.small { flex: none; min-width: 0; padding: 4px 7px; font-size: 14px; }
+@media (max-width: 380px) { .ghost-pick .btn.small { padding: 4px 3px; font-size: 12.5px; } .ghost-pick .label::before { font-size: 17px; } }
+.duel { width: 100%; max-width: 320px; border-radius: 18px; padding: 5px 10px; background: #e7edfa; border: 3px dashed #9db0d8; font-weight: 800; }
+.duel.won { background: #dcf7e6; border-color: #1faa52; }
+.duel-sides { display: flex; justify-content: center; gap: 18px; }
+.duel-sides span { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.duel-sides small { font-size: 13px; white-space: nowrap; }
+.duel-sides b { font: 400 24px/1.1 'Lilita One', system-ui, sans-serif; }
+.duel p { font-size: 14px; line-height: 1.2; }
+@media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  .duel { max-width: none; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 1px 8px; }
+  .duel-sides { gap: 10px; }
+  .duel-sides b { font-size: 20px; }
+  .duel p { font-size: 12px; max-width: 16ch; }
+  .result-rewards:has(.duel) .medals .medal { width: 26px; height: 26px; }
+  .screen.result .result-rewards:has(.duel) { gap: 2px; }
+}
+/* On its side there is no room for the name of the level and the goal on lines of their own. */
+@media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  .prep .scroll h3 { display: none; }
+  .prep .goal { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+}

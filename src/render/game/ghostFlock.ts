@@ -6,9 +6,10 @@ import {
   BufferAttribute, BufferGeometry, Color, InstancedMesh, ShaderMaterial, Vector3, type PerspectiveCamera,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { decode, routeOf, sampleAt, type Recording, type Sample } from '../../ghost/recording';
+import { beats, decode, routeOf, sampleAt, type Recording, type Sample } from '../../ghost/recording';
 import { present } from '../../sim/boss/state';
 import { BOSS_RUNOUT, EDGE, MERGE_AT } from '../../sim/constants';
+import { finalScore } from '../../sim/step';
 import type { Game } from '../../sim/state';
 import { Herd } from '../materials';
 import type { Forge } from '../forge';
@@ -17,9 +18,10 @@ import type { Offset } from './track';
 import type { Labels } from './labels';
 
 /** Fewer than the real ones may be, and spaced out: packed outlines read as foam. */
+const BYE = 1.8;
 const CAP = 30;
 /** Size of a duckling, and of the one that stands in for a patosaurio. */
-const SMALL = 0.95, KING = 3.6;
+const SMALL = 0.95, KING = 2.2;
 /** Turned this far towards the player, in radians: in profile a duck is a duck. */
 const TURN = 1.15;
 /** Width of the white outline, in the duck's own units. */
@@ -92,6 +94,8 @@ export class GhostFlock {
   /** Seconds left of its goodbye. */
   private bye = 0;
   private fx?: Fx;
+  /** How far the goodbye still has to drift, across and along the channel. */
+  private readonly drift = { x: 0, z: 0 };
   private readonly order: number[] = [];
   private readonly head = new Vector3();
   private readonly scratch: Offset = { x: 0, y: 0 };
@@ -126,11 +130,17 @@ export class GhostFlock {
 
   /** The run is over. A beaten ghost hops a goodbye and goes up in bubbles; `calm` skips the hop. */
   finish(game: Game, fx: Fx, calm: boolean): void {
-    if (!this.run || this.gone || game.flock.n <= this.run.n || !this.herd.mesh.visible) return;
+    if (!this.run || this.gone || !beats({ n: game.flock.n, s: finalScore(game) }, this.run) || !this.herd.mesh.visible) return;
     this.gone = true;
     this.fx = fx;
     if (calm) this.burst();
-    else this.bye = 0.9;
+    else {
+      // The camera leaves for the bathtub: it draws back to one side of the lip, where it stays in view.
+      this.drift.x = this.x < 0 ? -1.5 : 1.5;
+      this.drift.z = 7;
+      this.fade.value = 1;
+      this.bye = BYE;
+    }
   }
 
   private burst(): void {
@@ -147,7 +157,14 @@ export class GhostFlock {
   private wave(dt: number): void {
     this.bye -= dt;
     const at = this.herd.mesh.instanceMatrix.array as Float32Array;
-    for (let i = 0; i < this.herd.mesh.count; i++) at[i * 16 + 13]! += Math.cos((0.9 - this.bye) * 14 + i * 0.3) * dt * 3;
+    const step = Math.min(1, dt * 3), x = this.drift.x * step, z = this.drift.z * step;
+    this.drift.x -= x;
+    this.drift.z -= z;
+    for (let i = 0; i < this.herd.mesh.count; i++) {
+      at[i * 16 + 12]! += x;
+      at[i * 16 + 13]! += Math.cos((BYE - this.bye) * 11 + i * 0.3) * dt * 4;
+      at[i * 16 + 14]! += z;
+    }
     this.herd.mesh.instanceMatrix.needsUpdate = true;
     this.herd.mesh.visible = true;
     if (this.bye <= 0) this.burst();
@@ -162,7 +179,7 @@ export class GhostFlock {
     const seen = sampleAt(this.samples, s);
     // At a boss it watches from the side; only the ducks at the end are compared.
     const aside = !!game.boss && (present(game.boss) || s > game.level.length - BOSS_RUNOUT - 6);
-    const want = aside ? (seen.x < 0 ? -1 : 1) * (EDGE - 0.3) : seen.x;
+    const want = aside ? (seen.x < 0 ? -1 : 1) * (EDGE - 1.2) : seen.x;
     const ease = Math.min(1, dt * 8);
     this.x += (want - this.x) * ease;
     const kings = seen.n >= MERGE_AT ? Math.min(2, Math.floor((seen.n - 50) / 100)) : 0;
@@ -179,7 +196,7 @@ export class GhostFlock {
 
     this.herd.begin();
     const look = cx + this.x > mine ? TURN : -TURN;
-    for (let i = 0; i < kings; i++) this.herd.put(cx + this.x + (i - (kings - 1) / 2) * 2.2, y, -s, look, 0, Math.sin(time * 4.2 + i) * 0.08, KING);
+    for (let i = 0; i < kings; i++) this.herd.put(cx + this.x + (i - (kings - 1) / 2) * 1.4, y, -s, look, 0, Math.sin(time * 4.2 + i) * 0.08, KING);
     // Nearest the camera first, so that each hides what is behind it.
     for (let i = 0; i < ducks; i++) this.order[i] = i;
     const along = (i: number) => Math.sin(i * GOLDEN) * Math.sqrt((i + 0.5) / Math.max(1, ducks));
@@ -196,7 +213,7 @@ export class GhostFlock {
     this.head.set(cx + this.x, y + (kings ? 4 : 1.7), -(s + deep * 0.6));
     // Over the player's own flock it fades back, so neither count nor ducks are hard to read.
     const near = Math.abs(cx + this.x - mine);
-    this.fade.value = 0.3 + 0.7 * Math.min(1, near / 2.2);
+    this.fade.value = 0.16 + 0.84 * Math.min(1, near / 2.6);
   }
 
   /** Its number, over it. Call once the camera is set and the player's own count is placed. */

@@ -8,7 +8,7 @@ import { h } from '../dom';
 
 export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result';
 
-export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[] }
+export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; ducks: number; score: number; stale: boolean } }
 
 export interface AppActions {
   /** Play whatever run comes next on the journey. */
@@ -30,6 +30,8 @@ export interface Ctx {
   levels: Level[];
   actions: AppActions;
   portraits: Portraits;
+  /** Whose ghost was picked for each level this session. */
+  picks: Map<number, string>;
   go: (name: ScreenName, level?: Level) => void;
   refresh: () => void;
   update?: () => void;

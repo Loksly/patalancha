@@ -71,6 +71,7 @@ export class App {
       store: this.store,
       levels: LEVELS,
       portraits: new Portraits(() => this.view?.stage.gl),
+      picks: this.picks,
       actions: {
         next: () => this.next(),
         choose: (level) => this.choose(level),
@@ -222,7 +223,9 @@ export class App {
 
   /** Before tactics exist there is nothing to prepare: straight into the water. */
   choose(level: Level): void {
-    if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
+    // Somebody else's ghost has to be asked for, so there is something to prepare even before tactics.
+    const others = rivals(this.store.data, level, LEVELS.includes(level)).some((r) => !r.own);
+    if (others || tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
     else this.play(level);
   }
 
@@ -257,7 +260,8 @@ export class App {
     if (won) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), this.recorder.finish(g.level, g.difficulty, g, score));
     if (won && first) keepStorage();
     this.setMode('result');
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals });
+    const r = this.rival;
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, ducks: r.run.n, score: r.run.s, stale: r.stale } });
   }
 
   private tick(): void {

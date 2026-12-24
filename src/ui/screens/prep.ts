@@ -1,7 +1,8 @@
 import { TACTICS, tacticSlots, type TacticId } from '../../sim/tactics';
 import { t } from '../../i18n';
 import { h } from '../dom';
-import { button, header, main, starsText, type Ctx, type ScreenName, type View } from './kit';
+import { chosenRival, rivals } from '../../ghost/rival';
+import { button, choice, header, main, playerName, starsText, type Ctx, type ScreenName, type View } from './kit';
 import type { Level } from '../../sim/types';
 
 export function prep(ctx: Ctx, level: Level, from: ScreenName): View {
@@ -16,6 +17,14 @@ export function prep(ctx: Ctx, level: Level, from: ScreenName): View {
     ctx.refresh();
   };
   const best = p.best[String(id)];
+  // Nothing is said about ghosts until somebody has left one here.
+  const all = rivals(ctx.store.data, level, listed), rival = chosenRival(all, ctx.picks.get(id));
+  const race = all.length
+    ? [h('div', { class: 'ghost-pick' },
+      choice(`👻 ${t('ghost')}`, [...all.map((r): [string, string] => [r.id, `${r.own ? t('ghostYours') : playerName(ctx, r.id)} · ${r.run.n}`]), ['none', t('ghostNone')]],
+        rival?.id ?? 'none', (pick) => { ctx.picks.set(id, pick); ctx.refresh(); }),
+      ...(rival?.stale ? [h('p', { class: 'note' }, t('ghostStale'))] : []))]
+    : [];
   return {
     cls: 'prep sheet', back: from,
     nodes: [
@@ -25,6 +34,7 @@ export function prep(ctx: Ctx, level: Level, from: ScreenName): View {
         h('div', { class: 'goal' }, h('span', { class: 'goal-stars' }, starsText(p.stars[String(id)] ?? 0)),
           h('span', {}, t('starsAt', { a: level.stars[0], b: level.stars[1] })),
           ...(best ? [h('span', {}, `${t('best')}: ${best}`)] : [])),
+        ...race,
         slots
           ? h('div', { class: 'tactics', role: 'group', 'aria-label': t('tactics') },
             h('h4', {}, `${t('tactics')} · ${t('tacticSlots', { n: slots })}`),

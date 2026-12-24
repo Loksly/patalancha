@@ -3,7 +3,8 @@ import { h } from '../dom';
 import { place } from '../../progress';
 import { duckKey } from '../../render/portraits';
 import { medalRow, purse, rankScene } from './celebrate';
-import { button, main, type Ctx, type ResultData, type View } from './kit';
+import { beats } from '../../ghost/recording';
+import { button, main, playerName, type Ctx, type ResultData, type View } from './kit';
 
 export function pause(ctx: Ctx): View {
   return {
@@ -13,6 +14,18 @@ export function pause(ctx: Ctx): View {
       button(t('retry'), 'big', ctx.actions.retry),
       button(t('menu'), 'big', ctx.actions.menu)],
   };
+}
+
+/** Both counts, and who got there with more ducks: points settle a level number. */
+function duel(ctx: Ctx, r: ResultData): HTMLElement {
+  const rival = r.rival!, mine = { n: r.won ? r.ducks : 0, s: r.score }, theirs = { n: rival.ducks, s: rival.score };
+  const verdict = r.won && beats(mine, theirs) ? 'won' : r.won && !beats(theirs, mine) ? 'tie' : 'lost';
+  const name = rival.own ? t('ghostYours') : playerName(ctx, rival.id);
+  return h('div', { class: `duel ${verdict}`, role: 'status' },
+    h('div', { class: 'duel-sides' },
+      h('span', { class: 'theirs' }, h('small', {}, `👻 ${name}`), h('b', {}, String(theirs.n))),
+      h('span', { class: 'mine' }, h('small', {}, t('you')), h('b', {}, String(mine.n)))),
+    h('p', {}, `${t(`duel.${verdict}`)}${r.won && mine.n === theirs.n && mine.s !== theirs.s ? ` ${t('byScore')}` : ''}`));
 }
 
 export function result(ctx: Ctx, r: ResultData): View {
@@ -68,7 +81,7 @@ export function result(ctx: Ctx, r: ResultData): View {
         h('div', {}, h('small', {}, t('score')), score),
         h('div', {}, h('small', {}, t('ducks')), h('b', {}, String(r.ducks))),
         h('div', {}, h('small', {}, t('pearls')), h('b', {}, String(r.pearls))))),
-    h('div', { class: 'result-rewards' }, ...(gain ? [gain.node] : []), ...(r.medals.length ? [medalRow(r.medals)] : [])),
+    h('div', { class: 'result-rewards' }, ...(r.rival ? [duel(ctx, r)] : []), ...(gain ? [gain.node] : []), ...(r.medals.length ? [medalRow(r.medals)] : [])),
     h('div', { class: `result-actions${r.won ? ' three' : ''}` },
       main(forward),
       ...(r.won ? [button(t('retry'), 'big', ctx.actions.retry)] : []),
