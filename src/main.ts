@@ -4,6 +4,7 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-ext-800.css';
 import './ui/style.css';
 import './ui/journey.css';
+import './ui/rewards.css';
 import { App } from './app';
 import { registerServiceWorker } from './pwa/register';
 import type { Quality } from './render/stage';
