@@ -39,7 +39,7 @@ const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.paren
 /** Stretches of channel drawn at once: the trunk, two branches, their landings and what follows. */
 const CHANNELS = 6;
 /** Where the flock is in the air, the lip behind it, and how far (0..1) the camera has gone over to the side. */
-export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number }
+export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number; tall: number }
 const ENDLESS: Piece = { x: 0, y: 0, from: -40, to: 1e7, bend: 0, s0: 0, s1: 1e7, sibling: 0 };
 
 export class Stage {
@@ -107,7 +107,7 @@ export class Stage {
     this.look.set(x + sway * 0.2, y + facing * (portrait ? 1.5 : 2.7), z - (portrait ? 7 : 8.5));
     this.camera.position.sub(this.look).multiplyScalar(zoom).add(this.look);
     if (leap) {
-      const far = portrait ? 27 : 20, angle = leap.angle * leap.side;
+      const far = (portrait ? 27 : 20) + leap.tall * 4, angle = leap.angle * leap.side;
       this.swing.set(leap.x + Math.sin(angle) * far, leap.y + (portrait ? 10 : 7), leap.z + Math.cos(angle) * far);
       this.camera.position.lerp(this.swing, leap.amount);
       // Between the flock and the lip it left, so both are in the picture.

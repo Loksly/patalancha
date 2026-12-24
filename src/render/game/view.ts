@@ -91,7 +91,7 @@ export class GameView {
   private camY = 0;
   private seaY = -9;
   private dive = 0;
-  private readonly shot: LeapShot = { x: 0, y: 0, z: 0, lipY: 0, lipZ: 0, side: 1, angle: SWING, amount: 0 };
+  private readonly shot: LeapShot = { x: 0, y: 0, z: 0, lipY: 0, lipZ: 0, side: 1, angle: SWING, amount: 0, tall: 0 };
   private slow = 0;
   /** How fast the sim should run: below 1 for a moment at the lip of a leap. */
   timeScale = 1;
@@ -549,10 +549,12 @@ export class GameView {
     this.dive += (amount * (this.reducedMotion ? 0.3 : 1) - this.dive) * Math.min(1, dt * 8);
     this.camY += (y - this.camY) * Math.min(1, dt * 9);
     const here = this.at(s);
-    shot.x = here.x + game.flock.x * 0.6;
     shot.y = this.camY;
     shot.z = -s;
     shot.amount = this.dive;
+    // A patosaurio needs room: the camera backs off a little and follows it closely, or the edge cuts it.
+    shot.tall = game.bodies.tier.subarray(0, game.bodies.count).includes(1) ? 1 : 0;
+    shot.x = here.x + game.flock.x * (shot.tall ? 0.95 : 0.6);
     // The sea stays put while the flock falls towards it, then sinks to its usual depth while nobody is looking.
     const leap = game.leaps[game.landed - 1], rest = (leap ? this.at(leap.to).y : 0) - 9;
     this.seaY += Math.max(-2.4 * dt, Math.min(2.4 * dt, rest - this.seaY));
