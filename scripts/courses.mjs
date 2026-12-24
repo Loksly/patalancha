@@ -23,12 +23,12 @@ async function worker() {
   const { server, module } = await load();
   const { judge } = await module('levels/courses/accept.ts');
   const { buildCourse, openingOf } = await module('levels/courses/build.ts');
-  const { fingerprint } = await module('levels/fingerprint.ts');
+  const { levelPrint } = await module('ghost/recording.ts');
   process.on('message', (task) => {
     if (!task) { void server.close().then(() => process.disconnect()); return; }
     const { job, rank, seed } = task;
     const level = buildCourse(rank, seed), v = judge(level, rank);
-    process.send({ job, seed, why: v.why, found: v.ok && { seed, stars: v.stars, print: fingerprint(level), opening: openingOf(seed), wins: v.wins, played: v.played } });
+    process.send({ job, seed, why: v.why, found: v.ok && { seed, stars: v.stars, print: levelPrint(buildCourse(rank, seed, v.stars)), opening: openingOf(seed), wins: v.wins, played: v.played } });
   });
   process.send({});
 }

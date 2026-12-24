@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { ghostKey, levelPrint } from '../src/ghost/recording';
 import { LEVELS } from '../src/levels';
 import { judge } from '../src/levels/courses/accept';
 import { APPROVED } from '../src/levels/courses/approved';
 import { openingOf } from '../src/levels/courses/build';
 import { buildCourse, courseFor, courseOf, isApproved, RANK_COUNT, themeOf } from '../src/levels/courses';
-import { fingerprint } from '../src/levels/fingerprint';
 import { createGame } from '../src/sim';
 import { LEAP_SPAN } from '../src/sim/spans';
 import type { Level } from '../src/sim/types';
@@ -29,7 +29,7 @@ describe('approved courses', () => {
   it('still build exactly what was approved: an old link keeps its course', () => {
     for (const rank of ranks) for (const [seed, two, three, print] of APPROVED[rank]!) {
       const l = courseOf(rank, seed);
-      expect([rank, seed, fingerprint(l)]).toEqual([rank, seed, print]);
+      expect([rank, seed, levelPrint(l)]).toEqual([rank, seed, print]);
       expect(l.stars).toEqual([two, three]);
       expect(l.course).toEqual({ rank, seed });
       expect(l.boss).toBeUndefined();
@@ -77,17 +77,17 @@ describe('any seed', () => {
       expect(l.stars[0]).toBeLessThan(l.stars[1]);
       expect(createGame(l).flock.n).toBeGreaterThan(0);
       expect(clear(l)).toEqual([]);
-      expect(fingerprint(buildCourse(rank, seed))).toBe(fingerprint(l));
+      expect(levelPrint(buildCourse(rank, seed))).toBe(levelPrint(l));
     }
     expect(isApproved(0, 123456789)).toBe(false);
     expect(isApproved(0, APPROVED[0]![0]![0])).toBe(true);
     expect(isApproved(99, APPROVED[7]![0]![0])).toBe(false);
   });
 
-  it('names a level by what it plays like, not by how it is written', () => {
-    const l = LEVELS[2]!;
-    expect(fingerprint({ ...l, stars: [1, 2] })).toBe(fingerprint(l));
-    expect(fingerprint({ ...l, length: l.length + 1 })).not.toBe(fingerprint(l));
-    expect(new Set(LEVELS.map(fingerprint)).size).toBe(LEVELS.length);
+  it('keeps one ghost for each course, and the same one every time', () => {
+    const keys = APPROVED.flatMap((list, rank) => list.map(([seed]) => ghostKey(courseOf(rank, seed), false)));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(ghostKey(courseFor(3, 5), false)).toBe(keys[3 * 21 + 5]);
+    for (const key of keys) expect(key).toMatch(/^c:[0-9a-f]{8}$/);
   });
 });
