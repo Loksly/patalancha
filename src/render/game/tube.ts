@@ -51,6 +51,16 @@ function material(): ShaderMaterial {
   });
 }
 
+/** The arches melt away before they get between the camera and the flock, as the strings of lights do. */
+function archGlow(): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({ color: new Color(0x30f0ff).multiplyScalar(1.3), transparent: true, depthWrite: false });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `varying float away;\n${s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\naway = length(mvPosition.xyz);')}`;
+    s.fragmentShader = `varying float away;\n${s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= smoothstep(17., 25., away);')}`;
+  };
+  return m;
+}
+
 interface Set_ { mesh: Mesh; glass: ShaderMaterial; lip?: Lip }
 
 export class Tubes {
@@ -60,7 +70,7 @@ export class Tubes {
   private calm = false;
   private front = 0;
   /** An arch at each mouth, its feet on the rims: it also hides where the water changes shape. */
-  private readonly arches = new InstancedMesh(new TorusGeometry(ARCH, 0.24, 8, 40, Math.PI), new MeshBasicMaterial({ color: new Color(0x30f0ff).multiplyScalar(1.3) }), POOL * 2);
+  private readonly arches = new InstancedMesh(new TorusGeometry(ARCH, 0.24, 8, 40, Math.PI), archGlow(), POOL * 2);
 
   constructor() {
     this.sets = Array.from({ length: POOL }, () => {

@@ -85,9 +85,9 @@ export const LEVEL_15: Level = {
       ]],
       [sign('brave', 'brush', 'big'), [
         eddy(262, -1.8, 1), eddy(276, 1.8, -1),
-        horde(274, 0, 8.6, 240),
+        horde(274, 0, 8.6, 200),
         bomb(286, -2.4, 10), bomb(288, 2.4, 10),
-        gate(295, 0, mul(2), { w: 3.4 }),
+        gate(295, 0, mul(2), { w: 6 }),
       ]]),
     horde(322, 0, 8.6, 360),
     slider(318, 0, add(60), 2.8, 4.6, { w: 4 }),
