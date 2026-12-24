@@ -1,6 +1,6 @@
 /** Everything about a slide that never moves, built once when it is loaded. */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Matrix4, Shape, TorusGeometry, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SlideDef, Span } from '../../sim/slide';
@@ -125,47 +125,74 @@ export function splits(course: Course, def: SlideDef): BufferGeometry | null {
       g.computeVertexNormals();
       parts.push(painted(g, color));
     }
+    // Arches that each take in half the slide: a great star over the hard mouth, a great ring over the easy.
     for (const side of [-1, 1] as const) {
-      const gold = split.gold === side, place = basis(course, split.s, 0, 0).multiply(new Matrix4().makeTranslation(side * 1.9, 0, 0));
-      for (const [r, tube, color] of [[1.7, 0.2, gold ? GOLD : PLAIN], [1.93, 0.09, DARK]] as const) {
-        const arch = new TorusGeometry(r, tube, 8, 28, Math.PI).translate(0, 0.9, 0);
-        parts.push(painted(arch, color).applyMatrix4(place));
+      const gold = split.gold === side, color = gold ? GOLD : PLAIN;
+      const place = basis(course, split.s, 0, 0).multiply(new Matrix4().makeTranslation(side * 2.35, 0, 0));
+      for (const [r, tube, paint] of [[2.15, 0.3, color], [2.47, 0.1, DARK], [1.83, 0.1, DARK]] as const) {
+        parts.push(painted(new TorusGeometry(r, tube, 8, 32, Math.PI).translate(0, 1.5, 0), paint).applyMatrix4(place));
       }
-      for (const x of [-1.7, 1.7]) parts.push(painted(new BoxGeometry(0.4, 1.4, 0.4).translate(x, 0.3, 0), gold ? GOLD : PLAIN).applyMatrix4(place));
+      for (const x of [-2.15, 2.15]) parts.push(painted(new BoxGeometry(0.55, 1.6, 0.55).translate(x, 0.8, 0), color).applyMatrix4(place));
       if (gold) {
-        parts.push(painted(star(1), DARK).translate(0, 3.4, -0.15).applyMatrix4(place));
-        parts.push(painted(star(0.72), GOLD).translate(0, 3.4, 0.05).applyMatrix4(place));
-      }
+        parts.push(painted(star(1.75), DARK).translate(0, 5.1, -0.6).applyMatrix4(place));
+        parts.push(painted(star(1.35), GOLD).translate(0, 5.1, -0.05).applyMatrix4(place));
+      } else parts.push(ringGeometry(0xffffff).scale(1.15, 1.15, 1.6).translate(0, 5, 0).applyMatrix4(place));
     }
   }
   return parts.length ? mergeGeometries(parts.map((g) => { if (!g.getAttribute('normal')) g.computeVertexNormals(); return g; })) : null;
 }
 
-/** Sheets of water shot across the trough from the wall each jet comes out of. */
-export function jets(course: Course, def: SlideDef): BufferGeometry | null {
-  const parts: BufferGeometry[] = [], f = frame(), v = new Vector3();
-  const STEPS = 10;
+export interface Jets { water: BufferGeometry; edge: BufferGeometry; nozzles: BufferGeometry; /** Where each stream leaves the wall, and how far down the slide. */ mouths: { s: number; at: Vector3; towards: Vector3 }[] }
+
+/** Thick streams shot across the trough, each from a nozzle on the wall it comes out of. */
+export function jets(course: Course, def: SlideDef): Jets | null {
+  const water: BufferGeometry[] = [], edge: BufferGeometry[] = [], nozzles: BufferGeometry[] = [], mouths: Jets['mouths'] = [];
+  const f = frame(), v = new Vector3(), up = new Vector3(0, 1, 0);
+  const SEGMENTS = 20, SIDES = 8, RADIUS_OUT = 0.34;
   for (const jet of def.jets) {
-    for (let s = jet.s + 1; s < jet.s + jet.length; s += 2.6) {
-      const position: number[] = [], uv: number[] = [], index: number[] = [];
-      for (let i = 0; i <= STEPS; i++) {
-        const u = i / STEPS, angle = -jet.push * (1.2 - 1.5 * u), h = 0.3 + 1.1 * Math.sin(u * Math.PI);
-        for (const [edge, width] of [[0, -0.4], [1, 0.4]] as const) {
-          course.frame(s + width * (0.4 + u), f);
-          course.point(f, angle, h, v);
-          position.push(v.x, v.y, v.z);
-          uv.push(u, edge);
-        }
-        if (i) { const q = i * 2; index.push(q - 2, q - 1, q + 1, q - 2, q + 1, q); }
+    for (let s = jet.s + 1.5; s < jet.s + jet.length; s += 3) {
+      const path: Vector3[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        course.frame(s + u * 1.6, f);
+        path.push(course.point(f, -jet.push * (1.12 - 1.45 * u), 0.55 + 1.15 * Math.sin(u * Math.PI) - 0.4 * u, new Vector3()));
       }
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-      g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-      g.setIndex(index);
-      parts.push(g);
+      const curve = new CatmullRomCurve3(path);
+      // The same tube twice: the dark one a little fatter and seen from inside, as an outline.
+      for (const [list, fat] of [[water, 1], [edge, 1.45]] as const) {
+        const g = new TubeGeometry(curve, SEGMENTS, RADIUS_OUT, SIDES);
+        const p = g.getAttribute('position');
+        for (let i = 0; i < p.count; i++) {
+          const u = Math.floor(i / (SIDES + 1)) / SEGMENTS;
+          curve.getPointAt(u, v);
+          const k = (0.65 + 0.75 * u * u) * fat;
+          p.setXYZ(i, v.x + (p.getX(i) - v.x) * k, v.y + (p.getY(i) - v.y) * k, v.z + (p.getZ(i) - v.z) * k);
+        }
+        list.push(g);
+      }
+      const towards = curve.getTangentAt(0), place = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(up, towards)).setPosition(path[0]!);
+      for (const [geometry, color] of [
+        [new CylinderGeometry(0.46, 0.62, 0.9, 14), 0xffc61a], [new TorusGeometry(0.5, 0.15, 8, 20).rotateX(Math.PI / 2).translate(0, 0.45, 0), 0x14104a],
+        [new TorusGeometry(0.66, 0.15, 8, 20).rotateX(Math.PI / 2).translate(0, -0.35, 0), 0x14104a],
+      ] as const) nozzles.push(painted(geometry, color).applyMatrix4(place));
+      mouths.push({ s, at: path[0]!.clone().addScaledVector(towards, 0.55), towards });
     }
   }
-  return parts.length ? mergeGeometries(parts) : null;
+  return water.length ? { water: mergeGeometries(water)!, edge: mergeGeometries(edge)!, nozzles: mergeGeometries(nozzles)!, mouths } : null;
+}
+
+/** The inflatable edge of the pool, striped like the rims of the slide. */
+export function poolRim(radius: number): BufferGeometry {
+  const g = new TorusGeometry(radius, 1.25, 12, 96).rotateX(-Math.PI / 2), p = g.getAttribute('position');
+  const red = new Color(0xff3f6c), white = new Color(0xffffff), colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const stripe = Math.floor((Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI * 2) + 0.5) * 24) % 2;
+    const under = p.getY(i) < -0.6 ? 0.55 : 1;
+    (stripe ? red : white).toArray(colors, i * 3);
+    for (let k = 0; k < 3; k++) colors[i * 3 + k]! *= under;
+  }
+  g.setAttribute('color', new BufferAttribute(colors, 3));
+  return g;
 }
 
 /** Giant swim rings round the trough every so often: something to hurtle through. */
@@ -173,7 +200,7 @@ export function hoops(course: Course, def: SlideDef): BufferGeometry {
   const colors = [0xff4f8b, 0xffa62b, 0x37e0c2, 0x9d6bff];
   const parts: BufferGeometry[] = [];
   for (let i = 0, s = 30; s < def.lip - 20; i++, s += 37) {
-    if (inside(def.tubes, s) || inside(def.tubes, s + 6) || inside(def.splits, s)) continue;
+    if (inside(def.tubes, s) || inside(def.tubes, s + 6) || def.splits.some((p) => s > p.s - 40 && s < p.s + p.length)) continue;
     parts.push(painted(new TorusGeometry(RADIUS + 2.4, 0.55, 10, 44), colors[i % colors.length]!).translate(0, RADIUS - 0.6, 0).applyMatrix4(basis(course, s, 0, 0)));
   }
   return mergeGeometries(parts)!;

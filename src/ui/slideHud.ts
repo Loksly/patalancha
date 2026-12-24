@@ -9,6 +9,7 @@ export class SlideHud {
   private readonly rings = h('b', {}, '0');
   private readonly pearls = h('b', {}, '0');
   private readonly chain = h('div', { class: 'slide-chain', role: 'status', 'aria-live': 'polite' });
+  private readonly times = h('div', { class: 'slide-times', hidden: '' });
   private shown = '';
 
   constructor(pause: () => void) {
@@ -18,16 +19,26 @@ export class SlideHud {
         h('div', { class: 'purse' }, h('i', { class: 'pearl-icon' }), this.pearls),
         h('button', { class: 'btn pause-button', type: 'button', 'aria-label': t('pause'), onclick: pause }, icon(ICONS.pause) as unknown as Node)),
       this.chain,
+      this.times,
       h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill));
   }
 
   show(visible: boolean): void { this.root.hidden = !visible; }
-  reset(): void { this.shown = ''; this.chain.textContent = ''; }
+  reset(): void { this.shown = ''; this.lose(); }
 
-  /** The chain jumps when it grows. */
+  private lose(): void {
+    this.chain.textContent = this.times.textContent = '';
+    this.times.hidden = true;
+  }
+
+  /** The chain jumps when it grows; the prize only when it changes. */
   hear(run: Slide): void {
     for (const e of run.events) {
-      if (e.type === 'miss') this.chain.textContent = '';
+      if (e.type === 'miss') this.lose();
+      if (e.type === 'ring' && e.times > 1 && this.times.textContent !== `×${e.times}`) {
+        this.times.textContent = `×${e.times}`;
+        this.times.hidden = false;
+      }
       if (e.type !== 'ring' || e.chain < 3) continue;
       this.chain.textContent = t('slide.chain', { n: e.chain });
       this.chain.classList.remove('jump');

@@ -90,37 +90,83 @@ export const roofMaterial = () => new ShaderMaterial({
     }`,
 });
 
+/** White water with bands racing out of the nozzle. */
 export const jetMaterial = () => new ShaderMaterial({
-  side: DoubleSide,
-  transparent: true,
-  depthWrite: false,
   uniforms: { uTime: clock },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     uniform float uTime;
     varying vec2 vUv;
     void main(){
-      float run = fract(vUv.x * 3.0 - uTime * 2.6 + sin(vUv.y * 9.0) * 0.15);
-      float edge = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
-      float a = edge * (0.2 + 0.6 * smoothstep(0.35, 0.9, run)) * smoothstep(1.0, 0.65, vUv.x);
-      // White with a dark fringe, or it would vanish over pale water.
-      vec3 c = mix(vec3(0.05, 0.12, 0.4), vec3(1.0), smoothstep(0.08, 0.3, min(vUv.y, 1.0 - vUv.y)));
-      gl_FragColor = vec4(c, a);
+      float run = fract(vUv.x * 4.0 - uTime * 4.0 + sin(vUv.y * 12.566) * 0.12);
+      gl_FragColor = vec4(mix(vec3(1.0), vec3(0.5, 0.85, 1.0), smoothstep(0.6, 0.95, run)), 1.0);
       ${END}
     }`,
 });
 
-export const poolMaterial = () => new ShaderMaterial({
+/** Cells of light on the floor of the water, as in the channel. */
+const CAUSTICS = `
+  uniform float uTime;
+  vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+  float caustic(vec2 p){
+    p += 0.35 * sin(p.yx * 1.7 + uTime * 0.9);
+    vec2 i = floor(p), f = fract(p);
+    float near = 8.0, next = 8.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(x, y), o = 0.5 + 0.4 * sin(uTime * 1.2 + 6.2832 * hash2(i + g));
+      float d = length(g + o - f);
+      if (d < near) { next = near; near = d; } else if (d < next) next = d;
+    }
+    return smoothstep(0.2, 0.0, next - near);
+  }`;
+const flatVertex = 'varying vec2 vAt; varying float vFar; void main(){ vAt = position.xz; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }';
+
+/** Deep in the middle, turquoise at the edge; `uSplash` is the seconds since the flock landed. */
+export const poolMaterial = (radius: number) => {
+  const splash = { value: -1 };
+  const material = new ShaderMaterial({
+    uniforms: { ...fog(), uSplash: splash },
+    vertexShader: flatVertex,
+    fragmentShader: `
+      uniform float uSplash;
+      varying vec2 vAt;
+      ${FOG}
+      ${CAUSTICS}
+      void main(){
+        float r = length(vAt), k = r / ${radius.toFixed(1)};
+        vec3 c = mix(vec3(0.0, 0.16, 0.5), vec3(0.0, 0.66, 0.84), smoothstep(0.15, 0.95, k));
+        c += vec3(0.45, 0.9, 1.0) * caustic(vAt * 0.42) * (0.22 + 0.5 * k);
+        // The shadow of the inflatable edge.
+        c *= 1.0 - 0.45 * smoothstep(0.8, 0.93, k);
+        if (uSplash >= 0.0) {
+          for (int i = 0; i < 4; i++) {
+            float age = uSplash - float(i) * 0.28;
+            if (age < 0.0) continue;
+            float d = r - age * 8.5, fade = max(0.0, 1.0 - age * 0.6);
+            c = mix(c, vec3(0.02, 0.1, 0.35), smoothstep(1.0, 0.0, abs(d + 0.7)) * fade * 0.6);
+            c = mix(c, vec3(0.95, 1.0, 1.0), smoothstep(0.65, 0.1, abs(d)) * fade);
+          }
+          c = mix(c, vec3(1.0), smoothstep(6.0, 0.0, r) * max(0.0, 1.0 - uSplash * 0.9));
+        }
+        gl_FragColor = vec4(fogged(c), 1.0);
+        ${END}
+      }`,
+  });
+  return { material, splash };
+};
+
+/** The open sea, far below everything. */
+export const seaMaterial = () => new ShaderMaterial({
   uniforms: fog(),
-  vertexShader: 'varying vec2 vAt; varying float vFar; void main(){ vAt = position.xz; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }',
+  vertexShader: flatVertex,
   fragmentShader: `
-    uniform float uTime;
     varying vec2 vAt;
     ${FOG}
+    ${CAUSTICS}
     void main(){
-      float r = length(vAt);
-      vec3 c = mix(vec3(0.0, 0.62, 0.85), vec3(0.0, 0.2, 0.6), r / 17.0);
-      c += vec3(0.5, 0.8, 0.9) * smoothstep(0.82, 1.0, sin(vAt.x * 1.3 + sin(vAt.y * 0.9 + uTime * 2.0) * 2.0) * sin(vAt.y * 1.1 + uTime * 1.4));
+      float swell = sin(vAt.x * 0.11 + uTime * 0.7) * sin(vAt.y * 0.09 - uTime * 0.5);
+      vec3 c = vec3(0.02, 0.27, 0.6) + vec3(0.0, 0.1, 0.12) * swell;
+      c += vec3(0.25, 0.65, 0.85) * caustic(vAt * 0.16) * 0.45;
       gl_FragColor = vec4(fogged(c), 1.0);
       ${END}
     }`,

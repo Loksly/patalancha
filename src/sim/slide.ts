@@ -31,7 +31,7 @@ export interface SlideDef {
 }
 
 export type SlideEvent =
-  | { type: 'ring'; ring: number; chain: number; gold: boolean }
+  | { type: 'ring'; ring: number; chain: number; gold: boolean; /** What the chain multiplies by. */ times: number }
   | { type: 'miss'; ring: number }
   | { type: 'mouth'; side: -1 | 1; gold: boolean }
   | { type: 'jump' }
@@ -115,8 +115,9 @@ export function stepSlide(g: Slide, targetX: number): void {
     g.best = Math.max(g.best, g.chain);
     const worth = ring.gold ? 4 : 1, grown = Math.min(2, Math.floor((g.chain - 1) / 8));
     g.ducks += worth * (1 + grown);
-    g.pearls += worth * (1 + grown);
-    g.events.push({ type: 'ring', ring: i, chain: g.chain, gold: ring.gold });
+    // A pearl for every two ducks: they are what skins cost.
+    g.pearls = Math.floor((g.ducks - SLIDE_DUCKS) / 2);
+    g.events.push({ type: 'ring', ring: i, chain: g.chain, gold: ring.gold, times: 1 + grown });
   }
 
   if (was < g.def.lip && g.s >= g.def.lip) { g.phase = 'air'; g.events.push({ type: 'jump' }); }

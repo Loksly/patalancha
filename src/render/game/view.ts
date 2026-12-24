@@ -283,17 +283,24 @@ export class GameView {
   skipCascade(): void { if (this.cascade.time > 0.4) this.cascade.skip(); }
   /** The slide has a scene of its own; it shares the renderer, the labels and the duck. */
   private sliding?: SlideShow;
+  private slideSkin?: SkinId;
   slide(run: Slide): SlideShow {
     this.labels.clear();
     if (!this.sliding) {
       const show = (this.sliding = new SlideShow(this.stage, this.labels, this.rubber));
       this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
-      // Asked for when the slide is: it cannot wait for the worker.
-      this.forge.finish();
+      for (const [kind, color] of SlideShow.TOYS) this.forge.order(['decor', kind, color], (g) => show.toy(kind, color, g));
     }
-    this.sliding.shape(this.duck(this.skin));
-    this.sliding.load(run, this.reducedMotion);
-    return this.sliding;
+    const show = this.sliding;
+    if (this.slideSkin !== this.skin) {
+      this.slideSkin = this.skin;
+      this.forge.order(['sledder', this.skin], (g) => show.shape(g));
+      this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
+    }
+    // Asked for when the slide is: they cannot wait for the worker.
+    this.forge.finish();
+    show.load(run, this.reducedMotion, this.stage.level === 'low');
+    return show;
   }
   drawSlide(alpha: number, dt: number, render: boolean): void { this.sliding!.draw(alpha, dt, this.width, this.height, render); }
 

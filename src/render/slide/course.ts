@@ -31,7 +31,15 @@ export class Course {
 
   /** Straight at the gate and again before the jump, so both are seen for what they are. */
   private ease(s: number): number { return smooth((s - 6) / 30) * (1 - smooth((s - (this.def.lip - 30)) / 26)); }
-  private x(s: number): number { return this.waves.reduce((x, w) => x + w.a * Math.sin(w.k * s + w.p), 0) * this.ease(s); }
+  private wave(s: number): number { return this.waves.reduce((x, w) => x + w.a * Math.sin(w.k * s + w.p), 0) * this.ease(s); }
+  /** Straight up to each split and through its gate, so both mouths can be seen at once. */
+  private x(s: number): number {
+    for (const p of this.def.splits) {
+      const hold = smooth((s - (p.s - 52)) / 22) * (1 - smooth((s - (p.s + 8)) / 16));
+      if (hold > 0) return this.wave(s) * (1 - hold) + this.wave(p.s - 6) * hold;
+    }
+    return this.wave(s);
+  }
   private y(s: number): number { return -0.2 * s + 1.2 * Math.sin(s * 0.07) * this.ease(s); }
 
   /** Where the middle of the floor is at `s`, and which way is along, across and up. */

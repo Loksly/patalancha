@@ -236,6 +236,7 @@ body.calm .panel, body.calm .stars span.got, body.calm .wave.ready { animation: 
 .slide-chain { position: absolute; left: 0; right: 0; top: calc(78px + var(--safe-t)); text-align: center; font: 400 clamp(22px, 6vmin, 36px)/1 'Lilita One', system-ui, sans-serif; color: #ffd60a; -webkit-text-stroke: 5px #14104a; paint-order: stroke fill; pointer-events: none; }
 .slide-chain.jump { animation: slide-chain .3s cubic-bezier(.2, 1.8, .4, 1); }
 @keyframes slide-chain { from { transform: scale(1.6); } }
-body.calm .slide-chain { animation: none; }
+.slide-times { position: absolute; left: 50%; top: calc(118px + var(--safe-t)); transform: translateX(-50%); padding: 2px 14px; border-radius: 99px; background: #ff3f6c; border: 3px solid #fff; box-shadow: 0 0 0 2px #14104a; color: #fff; font: 400 clamp(18px, 4.5vmin, 28px)/1.2 'Lilita One', system-ui, sans-serif; pointer-events: none; animation: slide-chain .4s cubic-bezier(.2, 1.8, .4, 1); }
+body.calm .slide-times, body.calm .slide-chain { animation: none; }
 /* Lying down there is room between the progress bar and the pause button; lower it would sit on the flock. */
-@media (orientation: landscape) { .slide-chain { top: calc(10px + var(--safe-t)); } }
+@media (orientation: landscape) { .slide-chain { top: calc(10px + var(--safe-t)); } .slide-times { top: calc(46px + var(--safe-t)); } }
