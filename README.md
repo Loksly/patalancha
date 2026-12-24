@@ -6,13 +6,15 @@
 
 ![The +1 row against the horde, two bath bombs going off, and the flock pouring into the bathtub](docs/img/game.jpg)
 
-> 🚧 **In development.** The first world's five levels are playable, with waterfalls to jump, paths to choose, profiles, tactics, skins, sound and offline play. Still to come: three more worlds, the bosses, the endless river and the daily challenge.
+> 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, plus profiles, tactics, skins, sound and offline play. Still to come: three more worlds with their bosses, the endless river and the daily challenge.
 
 Grow your flock through soap-film gates, switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
 
 **Controls:** drag anywhere (or use the arrow keys) to move, `1` `2` `3` to change formation, `Space` for the avalanche.
 
 ![148 ducks going over the Great Waterfall, with the path not taken on the right](docs/img/waterfall.jpg)
+
+![Don Tapón (Big Plug in English), the first boss, about to bring his chain down on the striped half of the channel](docs/img/boss.jpg)
 
 ![The four bosses: Don Tapón, Chef Grasa, Pelukraken and El Gran Atasco](docs/img/lookdev-bosses.jpg)
 
@@ -35,7 +37,7 @@ The full design is in [docs/DESIGN.md](docs/DESIGN.md) (Spanish).
 
 ## En español
 
-Una avalancha de patitos de goma contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya están los cinco primeros niveles, con cascadas, caminos a elegir, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
+Una avalancha de patitos de goma contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, además de perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
 
 ## License
 
