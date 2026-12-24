@@ -1,7 +1,7 @@
 /** Giant kitchen things standing on the table under La Cocina, and the spoon that throws the flock. */
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { place } from './models';
-import { blend, capsule, carve, ellipsoid, fuse, roundBox, sculpt, smax, sphere, tinted } from './sculpt';
+import { blend, ellipsoid, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
 
 export type KitchenKind = 'plates' | 'cup' | 'lemon' | 'slice' | 'ladle' | 'pot' | 'scourer' | 'cube' | 'spoon';
 
@@ -54,20 +54,27 @@ export function kitchenGeometry(kind: KitchenKind, color = 0xffffff): BufferGeom
 
 /**
  * The catapult: a wooden spoon lying across the lip, pivot at the origin, bowl behind it (+z) and
- * handle out over the gap.
+ * handle out over the gap. Turned on a lathe and stretched, so its thin rim stays smooth.
  */
 function spoon(): BufferGeometry {
-  // Longer than wide, or from above it reads as a paddle.
-  const hollow = carve(ellipsoid(0, 0, 4, 4.6, 1.25, 4.3), ellipsoid(0, 1.35, 4, 3.95, 1.25, 3.65), 0.1);
-  const bowl = (x: number, y: number, z: number): number => smax(hollow(x, y, z), y - 0.48, 0.16);
-  const handle = blend(0.6, capsule([0, 0, 0.4], [0, -0.05, -5], 0.55, 0.72), sphere(0, -0.05, -5.6, 1.05));
-  return sculpt(blend(0.9, bowl, handle), {
-    bounds: [-5.1, -1.6, -7.1, 5.1, 1.2, 8.8], cell: 0.19, ao: 0.45, aoDistance: 0.5,
-    color: (x, y, z, out) => {
-      // The inside is painted darker, deepest in the middle: the camera looks straight down into it.
-      const inside = Math.max(0, 1 - Math.hypot(x / 4, (z - 4) / 3.7) ** 4) * (y < 0.4 ? 1 : 0);
-      out.copy(WOOD).lerp(GRAIN, Math.max(0, Math.sin(x * 2.6 + Math.sin(z * 0.7) * 1.8)) ** 8 * 0.5).lerp(HOLLOW, inside * 0.75);
-      if (y > 0.4) out.lerp(EDGE, 0.7);
-    },
-  });
+  // Cross-section from the middle of the underside, over the rim, to the middle of the floor.
+  const bowl = lathe([[0, -0.75], [0.55, -0.68], [0.86, -0.4], [0.98, 0.05], [1, 0.34], [0.975, 0.5], [0.93, 0.52], [0.89, 0.42], [0.83, 0.2], [0.68, 0.1], [0, 0.1]], 64);
+  const p = bowl.getAttribute('position'), colors = new Float32Array(p.count * 3), c = new Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+    const grain = Math.max(0, Math.sin(x * 11 + Math.sin(z * 3) * 1.8)) ** 8 * 0.5;
+    c.copy(WOOD).lerp(GRAIN, grain);
+    // The inside is painted darker, deepest in the middle: the camera looks straight down into it.
+    if (r < 0.87 && y < 0.3) c.lerp(HOLLOW, 0.75 * (1 - (r / 0.87) ** 4));
+    else if (y > 0.3) c.lerp(EDGE, 0.7);
+    c.toArray(colors, i * 3);
+  }
+  bowl.setAttribute('color', new BufferAttribute(colors, 3));
+  bowl.deleteAttribute('uv');
+  bowl.scale(3.9, 1, 5).translate(0, 0, 4.6);
+  const wood = WOOD.getHex();
+  return fuse(
+    bowl,
+    tinted(new CylinderGeometry(0.78, 0.55, 9.6, 24), wood, new Matrix4().makeScale(1, 0.72, 1).multiply(place(0, 0, -4.4, -Math.PI / 2))),
+    tinted(new SphereGeometry(1.15, 28, 18), wood, place(0, 0, -9.4).multiply(new Matrix4().makeScale(1, 0.62, 1.15))));
 }

@@ -1,3 +1,3 @@
 import { levelSuite } from './suite';
 
-levelSuite(7, 7);
+levelSuite(7, 9);

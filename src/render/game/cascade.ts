@@ -5,7 +5,7 @@ import type { Game } from '../../sim/state';
 import type { Fx } from '../fx';
 import type { Herd } from '../materials';
 import { waterfallMesh } from '../props';
-import { bathtub, TUB } from '../tub';
+import { bathtub, TUB, type Tub } from '../tub';
 import type { Labels } from './labels';
 
 export const CASCADE_SECONDS = 5;
@@ -24,6 +24,7 @@ interface Jumper { big: boolean; x0: number; z0: number; x1: number; z1: number;
 export class Cascade {
   readonly group = new Group();
   private readonly water: Mesh;
+  private readonly bath: Tub;
   private readonly tub = new Group();
   private readonly fall: Mesh;
   private jumpers: Jumper[] = [];
@@ -42,10 +43,13 @@ export class Cascade {
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
     // The tub is only seen at the end of a level.
     const tub = bathtub(rubber);
+    this.bath = tub;
     this.water = tub.water;
     this.tub.add(tub.group);
     forge.order(['tubGlass'], tub.glass);
     forge.order(['tubRim'], tub.rim);
+    forge.order(['dishRim'], tub.dishRim);
+    forge.order(['kitchen', 'slice', 0xffffff], tub.lemon);
     this.fall = waterfallMesh(9.4, -FLOOR - 1.5, 4.5);
     this.group.add(this.tub, this.fall);
     this.group.visible = false;
@@ -58,6 +62,7 @@ export class Cascade {
     this.fall.position.set(0, 0.02, this.endZ);
     this.time = -1;
     this.water.scale.y = 0.3;
+    this.bath.serve(game.level.world === 2);
     this.group.visible = false;
   }
 
@@ -103,6 +108,7 @@ export class Cascade {
 
   update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd, kings: Herd): void {
     this.group.visible = game.level.length - game.flock.s < 90;
+    this.bath.float(this.water.scale.y, time);
     if (!this.active) return;
     this.time += dt;
     let landed = 0;

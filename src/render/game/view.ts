@@ -244,7 +244,7 @@ export class GameView {
     this.kitchen.group.visible = kitchen;
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
-    this.forks.load(this.track.forks);
+    this.forks.load(this.track.forks, kitchen);
     this.cascade.load(game);
     this.boss.load();
     this.rival.restart();

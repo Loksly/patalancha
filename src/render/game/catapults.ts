@@ -6,8 +6,8 @@ import type { Forge } from '../forge';
 import type { Lip } from './track';
 
 const POOL = 2, TOWER = 6.2;
-/** From the pivot, at the front of the bowl, back to its middle: where the flock waits. */
-const BOWL = 4;
+/** From the pivot, at the front of the bowl, back to its middle; and how far behind the lip that middle lies. */
+const BOWL = 4.6, BACK = 1.5;
 /** How far the spoon swings: pressed down while loading, up in the air once it lets go. */
 const BENT = 0.11, THROWN = -0.75;
 
@@ -44,10 +44,10 @@ export class Catapults {
         pitch = BENT * Math.sin((bent * Math.PI) / 2) + Math.sin(time * 55) * 0.015 * bent;
       } else if (flown > 0.02) pitch = THROWN * (1 - Math.exp(-flown * 11) * Math.cos(flown * 17));
       // Bending turns about the middle of the bowl, or its floor would sink under the flock.
-      set.arm.position.set(lip.x, lip.y + 0.02 + Math.max(0, pitch) * BOWL, -lip.s - BOWL);
+      set.arm.position.set(lip.x, lip.y + 0.02 + Math.max(0, pitch) * BOWL, -(lip.s - BACK) - BOWL);
       set.arm.rotation.x = pitch;
       // The pivot rests on a stack of plates that stands on the table.
-      set.tower.position.set(lip.x, seaY, -lip.s - 1.5);
+      set.tower.position.set(lip.x, seaY, -lip.s - 0.8);
       set.tower.scale.set(0.75, Math.max(0.1, (lip.y - 0.6 - seaY) / TOWER), 0.75);
       set.arm.visible = !!set.arm.geometry.getAttribute('position');
       set.tower.visible = !!set.tower.geometry.getAttribute('position');
