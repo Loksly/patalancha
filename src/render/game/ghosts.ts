@@ -16,7 +16,7 @@ export interface Ghost {
 export function ghosts(game: Game, forks: readonly ForkItem[]): Ghost[] {
   const scale = DIFFICULTY[game.difficulty].grime * game.mods.grimeHp;
   return forks.flatMap((fork, f) => fork.paths.map((items, path): Ghost => {
-    const stock: Stock = { gates: [], blocks: [], hazards: [], pearls: [], pending: [], leaps: [], forks: [] };
+    const stock: Stock = { gates: [], blocks: [], hazards: [], pearls: [], pending: [], leaps: [], forks: [], baths: [] };
     const seeds = new Map(pathSeeds(game.level.seed, f, path, items));
     const ghost: Ghost = { fork: f, path, stock, grime: [], brutes: [], route: [] };
     ghost.route[f] = path;

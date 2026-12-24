@@ -4,6 +4,7 @@ import { updateBoss } from './boss';
 import { contact, moveBullets, moveWave, popKamikazes, startAvalanche } from './combat';
 import { shoot } from './shooting';
 import { moveToys } from './weapons';
+import { leaveBaths, updateBaths } from './jacuzzi';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';
@@ -63,6 +64,7 @@ export function step(g: Game, input: Input): void {
 }
 
 function fly(g: Game, leap: Leap): void {
+  leaveBaths(g);
   moveGates(g);
   moveEnemies(g);
   holdAtShore(g);
@@ -80,6 +82,7 @@ function swim(g: Game, input: Input): void {
   updateBoss(g);
   if (input.avalanche) startAvalanche(g);
   moveWave(g);
+  updateBaths(g);
   shoot(g);
   moveBullets(g);
   moveToys(g);

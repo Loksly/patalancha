@@ -35,14 +35,17 @@ export function pickWeapon(g: Game, id: WeaponId): void {
 /** The ducklings' mount and, if there are any patosaurios, theirs. `power` is that of the whole flock. */
 export function mounts(g: Game, power: number): Mount[] {
   const f = g.flock, b = g.bodies, size = g.weapon.level === 2 ? LEVEL2_SIZE : 1;
-  let bigs = 0, life = 0, x = 0, front = -Infinity;
+  // Only the dry ones fire: those in a jacuzzi have their toys put away.
+  let bigs = 0, life = 0, x = 0, front = -Infinity, dry = 0, small = 0, smallX = 0;
   for (let i = 0; i < b.count; i++) {
-    if (!b.tier[i]) continue;
+    if (b.bath[i]) continue;
+    dry += b.hp[i]!;
+    if (!b.tier[i]) { small++; smallX += b.x[i]!; continue; }
     bigs++; life += b.hp[i]!; x += b.x[i]!; front = Math.max(front, b.s[i]!);
   }
-  const share = f.n ? life / f.n : 0, strength = power * (g.weapon.level === 2 ? LEVEL2_DAMAGE : 1);
+  const share = dry ? life / dry : 0, strength = power * (g.weapon.level === 2 ? LEVEL2_DAMAGE : 1);
   const out: Mount[] = [];
-  if (share < 1) out.push({ x: f.x, s: f.s + f.halfD, power: strength * (1 - share), big: false, size });
+  if (share < 1 && dry) out.push({ x: f.soak && small ? smallX / small : f.x, s: f.s + f.halfD, power: strength * (1 - share), big: false, size });
   if (bigs) out.push({ x: x / bigs, s: front + BODY_RADIUS[1], power: strength * share, big: true, size: size * 1.45 });
   return out;
 }
@@ -60,7 +63,8 @@ export function wield(g: Game, power: number): void {
     arm.cool[k] += hurl(g, m);
     g.events.push(Ev.Throw, m.x, m.s, WEAPONS.indexOf(id), m.big ? 1 : 0);
   }
-  if ((arm.time -= DT) > 0) return;
+  // The clock runs only for those still in the fight: a flock soaked through keeps all of its time.
+  if ((arm.time -= DT * (1 - g.flock.soak)) > 0) return;
   g.events.push(Ev.WeaponEnd, g.flock.x, g.flock.s, WEAPONS.indexOf(id));
   arm.id = null;
   arm.level = 1;

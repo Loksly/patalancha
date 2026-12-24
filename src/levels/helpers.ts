@@ -1,5 +1,5 @@
 /** Small vocabulary to keep level files short and readable. */
-import type { BlockItem, ForkItem, GateItem, GrimeKind, HordeItem, Item, LeapItem, Op, Prize, PearlItem, RoleId, Sign, UpgradeId, WeaponId } from '../sim/types';
+import type { JacuzziItem, BlockItem, ForkItem, GateItem, GrimeKind, HordeItem, Item, LeapItem, Op, Prize, PearlItem, RoleId, Sign, UpgradeId, WeaponId } from '../sim/types';
 
 /** Lane centres: a pair of gates fills the channel. */
 export const L = -2.35, R = 2.35, HALF_GATE = 4.5;
@@ -31,6 +31,8 @@ export const drain = (s: number, x: number): Item => ({ t: 'drain', s, x });
 export const brush = (s: number, x: number): Item => ({ t: 'brush', s, x });
 export const pearls = (s: number, x: number, n: number, path: PearlItem['path'] = 'line'): PearlItem => ({ t: 'pearls', s, x, n, path });
 export const waterfall = (s: number, extra: Partial<LeapItem> = {}): LeapItem => ({ t: 'leap', s, kind: 'waterfall', pearls: 10, dy: -7, ...extra });
+/** A pool in the half of the channel on the side of `x`. */
+export const jacuzzi = (s: number, x: number, length = 12, w = 4.6): JacuzziItem => ({ t: 'jacuzzi', s, x, w, length });
 export const sign = (tone: Sign['tone'], ...icons: Sign['icons']): Sign => ({ tone, icons });
 export const fork = (s: number, length: number, a: [Sign, Item[]], b: [Sign, Item[]]): ForkItem =>
   ({ t: 'fork', s, length, signs: [a[0], b[0]], paths: [a[1], b[1]] });

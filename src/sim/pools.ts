@@ -90,18 +90,20 @@ export class Bodies {
   readonly grime = new Uint8Array(BODY_CAP);
   /** Droplets gathered towards the next ball of water. */
   readonly bank = new Uint8Array(BODY_CAP);
+  /** In a jacuzzi this step. */
+  readonly bath = new Uint8Array(BODY_CAP);
   count = 0;
   private nextId = 1;
   add(tier: number, hp: number, role: number, ox: number, os: number, x: number, s: number, time: number): number {
     if (this.count >= BODY_CAP) return -1;
     const i = this.count++;
     this.tier[i] = tier; this.hp[i] = hp; this.role[i] = role; this.id[i] = this.nextId++; this.born[i] = time;
-    this.ox[i] = ox; this.os[i] = os; this.x[i] = this.px[i] = x; this.s[i] = this.ps[i] = s; this.guard[i] = 0; this.grime[i] = 0; this.bank[i] = 0;
+    this.ox[i] = ox; this.os[i] = os; this.x[i] = this.px[i] = x; this.s[i] = this.ps[i] = s; this.guard[i] = 0; this.grime[i] = 0; this.bank[i] = 0; this.bath[i] = 0;
     return i;
   }
   remove(i: number): void {
     const j = --this.count;
     if (i === j) return;
-    for (const a of [this.tier, this.role, this.hp, this.id, this.born, this.x, this.s, this.px, this.ps, this.ox, this.os, this.guard, this.grime, this.bank]) a[i] = a[j]!;
+    for (const a of [this.tier, this.role, this.hp, this.id, this.born, this.x, this.s, this.px, this.ps, this.ox, this.os, this.guard, this.grime, this.bank, this.bath]) a[i] = a[j]!;
   }
 }

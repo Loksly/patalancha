@@ -7,6 +7,7 @@ import { Cause, Ev } from './events';
 import { bossInWay, hitBoss } from './boss/hit';
 import { BOSS_RADIUS } from './boss/state';
 import { damageBody } from './flock';
+import { inAnyBath } from './jacuzzi';
 import { K_BRUTE, K_CRUST, K_GUNK, K_MOLD, KIND_HP, KIND_RADIUS } from './pools';
 import { avalancheNeed, type Block, type Game } from './state';
 
@@ -29,6 +30,8 @@ export function hitEnemy(g: Game, i: number, damage: number, cause: Cause): void
     if (cause === Cause.Shot) d = Math.max(0.5, d * 0.5);
     else if (cause === Cause.Blast || cause === Cause.Avalanche) d *= 2;
   }
+  // Hot water softens it.
+  if (g.baths.length && inAnyBath(g, e.x[i]!, e.s[i]!)) d *= 2;
   const removed = Math.min(d, e.hp[i]!);
   e.hp[i]! -= d;
   e.flash[i] = 1;

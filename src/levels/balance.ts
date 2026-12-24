@@ -36,6 +36,7 @@ function busy(g: Game): boolean {
   if (g.boss && g.boss.mood !== 'beaten' && g.boss.stop - s < BUSY) return true;
   if (g.air || g.leaps.some((l) => l.from > s && l.from - s < BUSY) || g.forks.some((f) => f.s > s && f.s - s < BUSY)) return true;
   const near = (at: number) => at > s - 1 && at < s + BUSY;
+  if (g.baths.some((b) => b.s + b.item.length > s && b.s - s < BUSY)) return true;
   if (g.gates.some((x) => !x.used && !x.passed && near(x.item.s))) return true;
   if (g.blocks.some((x) => x.alive && near(x.s)) || g.hazards.some((x) => near(x.s))) return true;
   if (g.pearls.some((p) => !p.taken && near(p.s))) return true;

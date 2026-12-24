@@ -26,6 +26,8 @@ export interface HordeItem {
 export interface BruteItem { t: 'brute'; s: number; x: number; hp: number }
 export interface BlockItem { t: 'bomb' | 'soap' | 'box'; s: number; x: number; hp: number; prize?: Prize }
 export interface HazardItem { t: 'drain' | 'brush'; s: number; x: number; r?: number }
+/** A pool from `s` on for `length`, `w` across, centred on `x`. */
+export interface JacuzziItem { t: 'jacuzzi'; s: number; x: number; w: number; length: number }
 export interface PearlItem { t: 'pearls'; s: number; x: number; n: number; path: 'line' | 'wave' | 'arc' }
 export type LeapKind = 'waterfall' | 'catapult' | 'tube' | 'pipes';
 /** The channel ends at `s` and the flock flies to the next stretch. `dx` and `dy` only tell the view where that one lies. */
@@ -38,7 +40,7 @@ export interface Sign { icons: SignIcon[]; tone: 'good' | 'brave' | 'secret' }
  * everything else, and only those of the path taken ever exist.
  */
 export interface ForkItem { t: 'fork'; s: number; length: number; paths: Item[][]; signs: Sign[] }
-export type Item = GateItem | HordeItem | BruteItem | BlockItem | HazardItem | PearlItem | LeapItem | ForkItem;
+export type Item = GateItem | HordeItem | BruteItem | BlockItem | HazardItem | PearlItem | LeapItem | ForkItem | JacuzziItem;
 
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
 export interface Level {

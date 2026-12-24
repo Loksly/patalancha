@@ -32,7 +32,11 @@ export const waterBall: Launcher = (g, { body, damage, range, pierce }) => {
 export function shoot(g: Game): void {
   const f = g.flock, b = g.bodies;
   if (!b.count) return;
-  const wanted = fireRate(f.n) * f.rate * g.mods.fireRate;
+  // Whoever is soaking in a jacuzzi does not shoot.
+  let dry = f.n;
+  for (let i = 0; i < b.count && f.soak; i++) if (b.bath[i]) dry -= b.hp[i]!;
+  if (dry <= 0) return;
+  const wanted = fireRate(dry) * f.rate * g.mods.fireRate;
   // A weapon takes the place of the droplets, with the same punch behind it.
   if (g.weapon.id) return wield(g, wanted * (DAMAGE + f.damage));
   // Beyond what reads well on screen, droplets grow instead of multiplying.
@@ -43,12 +47,13 @@ export function shoot(g: Game): void {
     pierce: f.pierce + (f.formation === FILE ? 1 : 0),
   };
   let total = 0;
-  for (let i = 0; i < b.count; i++) total += b.hp[i]!;
+  for (let i = 0; i < b.count; i++) if (!b.bath[i]) total += b.hp[i]!;
   while (f.fireAcc >= 1) {
     f.fireAcc--;
     f.shooter = (f.shooter + 0.6180339887) % 1;
     let left = f.shooter * total, i = 0;
-    while (i < b.count - 1 && (left -= b.hp[i]!) >= 0) i++;
+    while (i < b.count - 1 && (b.bath[i] || (left -= b.hp[i]!) >= 0)) i++;
+    if (b.bath[i]) continue;
     shot.body = i;
     (b.tier[i] ? waterBall : droplet)(g, shot);
   }

@@ -40,6 +40,18 @@ describe('the testing tank', () => {
   });
 });
 
+describe('weapons on offer', () => {
+  it('never puts soap in front of a boss: it skids past almost anything that size', () => {
+    for (const level of LEVELS.filter((l) => l.boss)) {
+      const items = level.items.flatMap((i) => (i.t === 'fork' ? i.paths.flat() : [i]));
+      for (const i of items) {
+        if (i.t === 'gate' && i.op.k === 'weapon') expect(i.op.weapon, `level ${level.id}`).not.toBe('soap');
+        if (i.t === 'box' && i.prize?.t === 'weapon') expect(i.prize.weapon, `level ${level.id}`).not.toBe('soap');
+      }
+    }
+  });
+});
+
 describe('carrying a weapon', () => {
   const run = (g: ReturnType<typeof createGame>, seconds: number) => { for (let i = 0; i < seconds * 60; i++) step(g, { x: 0, formation: -1, avalanche: false }); };
 

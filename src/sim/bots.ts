@@ -1,5 +1,6 @@
 /** Automatic players for balancing and demos. They only see what a player sees. */
-import { GUNK_PER_DUCK, SPEED } from './constants';
+import { GUNK_PER_DUCK, SPEED, TIER_HP } from './constants';
+import { BATH_CAP } from './jacuzzi';
 import { enemyRadius } from './combat';
 import { K_BRUTE, K_CRUST, K_GUNK, KIND_HP } from './pools';
 import { Rng } from './rng';
@@ -79,6 +80,14 @@ function rate(g: Game, x: number): number {
     score += gain * weight * (gate.item.pair !== undefined && seenPairs.includes(gate.item.pair) ? 0.3 : 1);
     if (gate.item.pair !== undefined) seenPairs.push(gate.item.pair);
   }
+  // A soak is worth a good gate, more with a wounded patosaurio.
+  for (const bath of g.baths) {
+    const left = (bath.s + bath.item.length - f.s) / bath.item.length;
+    if (left <= 0 || bath.s - f.s > 25 || Math.abs(x - bath.x) > bath.item.w / 2 - 0.6) continue;
+    let wounds = 0;
+    for (let i = 0; i < g.bodies.count; i++) if (g.bodies.tier[i]) wounds += TIER_HP[1] - g.bodies.hp[i]!;
+    score += (Math.min(BATH_CAP - bath.gained, n * 0.22) + wounds * 0.5) * Math.min(1, left) * (1 - Math.max(0, bath.s - f.s) / 60);
+  }
   const half = Math.min(f.halfW, 2.2);
   for (const b of g.blocks) {
     const ahead = b.s - f.s;
@@ -150,6 +159,8 @@ function weaponWorth(g: Game, weapon: WeaponId, at: number): number {
 function pickFormation(g: Game): Formation {
   const f = g.flock;
   for (const h of g.hazards) if (h.s - f.s > -2 && h.s - f.s < 10) return FILE;
+  // In file the whole flock fits in a jacuzzi.
+  for (const bath of g.baths) if (bath.s - f.s < 6 && bath.s + bath.item.length > f.s && Math.abs(f.x - bath.x) < bath.item.w / 2) return FILE;
   let near = 0, spread = 0;
   const e = g.enemies;
   for (let i = 0; i < e.high; i++) {
