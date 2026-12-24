@@ -1,6 +1,8 @@
 /** Crisp text over the 3D scene: life totals that follow things, and numbers that jump and fade. */
 import { Vector3, type PerspectiveCamera } from 'three';
 import { BOARD } from './forks';
+import { drawWeaponIcon } from '../weapon-icons';
+import { WEAPON_SECONDS, type Arm } from '../../sim/weapons/state';
 
 interface Tag { el: HTMLDivElement; text: string; cls: string; seen: number }
 interface Floater { el: HTMLDivElement; x: number; y: number; z: number; age: number; life: number }
@@ -50,6 +52,7 @@ export class Labels {
   }
 
   private counter?: { el: HTMLDivElement; value: HTMLElement; text: string; x: number; y: number; on: boolean };
+  private badge?: { el: HTMLSpanElement; icon: HTMLCanvasElement; shown: string };
   private rising: { el: HTMLDivElement; age: number; side: number }[] = [];
 
   /** The flock count: a solid pill with a duck on it, so it can never be read as a gate. */
@@ -72,6 +75,31 @@ export class Labels {
     c.el.classList.toggle('aside', this.over(c.x, c.y, signs, camera));
     c.el.style.display = '';
     c.el.style.transform = `translate3d(${c.x}px, ${c.y}px, 0) translate(-50%, -50%) scale(${1 + pulse * 0.3})`;
+  }
+
+  /** The toy carried, beside the count: a ring that empties and blinks at the end. Call after `count`. */
+  weapon(arm: Arm): void {
+    if (!this.counter) return;
+    if (!arm.id) { this.badge?.el.remove(); this.badge = undefined; return; }
+    if (!this.badge) {
+      const el = document.createElement('span'), icon = document.createElement('canvas');
+      el.className = 'arm';
+      icon.width = 200; icon.height = 160;
+      el.append(icon);
+      this.counter.el.append(el);
+      this.badge = { el, icon, shown: '' };
+    }
+    const b = this.badge, key = `${arm.id}${arm.level}`;
+    if (b.shown !== key) {
+      b.shown = key;
+      const g = b.icon.getContext('2d')!;
+      g.setTransform(1, 0, 0, 1, 100, 80);
+      g.clearRect(-100, -80, 200, 160);
+      drawWeaponIcon(g, arm.id, '#2a0764');
+      b.el.dataset.level = String(arm.level);
+    }
+    b.el.style.setProperty('--left', `${(arm.time / WEAPON_SECONDS) * 360}deg`);
+    b.el.classList.toggle('ending', arm.time < 2);
   }
 
   private over(x: number, y: number, signs: readonly Vector3[], camera: PerspectiveCamera): boolean {
@@ -123,7 +151,7 @@ export class Labels {
     for (const f of this.floaters) f.el.remove();
     for (const r of this.rising) r.el.remove();
     this.counter?.el.remove();
-    this.counter = undefined;
+    this.counter = this.badge = undefined;
     this.rising = [];
     this.tags.clear();
     this.floaters = [];
