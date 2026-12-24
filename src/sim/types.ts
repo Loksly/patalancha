@@ -25,7 +25,7 @@ export interface HordeItem {
 }
 export interface BruteItem { t: 'brute'; s: number; x: number; hp: number }
 export interface BlockItem { t: 'bomb' | 'soap' | 'box'; s: number; x: number; hp: number; prize?: Prize }
-export interface HazardItem { t: 'drain' | 'brush'; s: number; x: number; r?: number }
+export interface HazardItem { t: 'drain' | 'brush'; s: number; x: number; r?: number; /** Which way an eddy drags whoever skims its rim. */ spin?: -1 | 1 }
 /** A pool from `s` on for `length`, `w` across, centred on `x`. */
 export interface JacuzziItem { t: 'jacuzzi'; s: number; x: number; w: number; length: number }
 export interface PearlItem { t: 'pearls'; s: number; x: number; n: number; path: 'line' | 'wave' | 'arc' }

@@ -203,9 +203,13 @@ export function updateBlocks(g: Game): void {
   }
 }
 
+/** How far an eddy drags the flock off where it is steered, how fast it takes hold and how fast it lets go. */
+const SWEEP = 2.4, SWEEP_GRAB = 9, SWEEP_EASE = 1.4;
+
 export function updateHazards(g: Game): void {
   const b = g.bodies, f = g.flock;
   for (let i = 0; i < b.count; i++) if (b.guard[i]! > 0) b.guard[i]! -= DT;
+  f.sweep -= Math.sign(f.sweep) * Math.min(Math.abs(f.sweep), SWEEP_EASE * DT);
   for (const h of g.hazards) {
     const ahead = h.s - f.s;
     if (h.wait > 0) h.wait -= DT;
@@ -213,6 +217,9 @@ export function updateHazards(g: Game): void {
     if (h.type === 'drain') {
       const d = Math.hypot(f.x - h.x, ahead);
       if (d < h.r) f.x += Math.sign(h.x - f.x) * Math.min(Math.abs(h.x - f.x), (1 - d / h.r) * 4 * g.mods.hazard * DT);
+      const spin = h.item.spin;
+      // Only the rim drags: dead centre is just a drain, and well clear of it nothing happens.
+      if (spin && d > h.r * 0.5 && d < h.r * 1.3) f.sweep = Math.max(-SWEEP, Math.min(SWEEP, f.sweep + spin * SWEEP_GRAB * DT));
     }
     for (let i = b.count - 1; i >= 0; i--) {
       if (i >= b.count) continue;

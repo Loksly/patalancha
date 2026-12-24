@@ -33,7 +33,7 @@ export function step(g: Game, input: Input): void {
   }
   const limit = lateralLimit(g);
   const speed = LATERAL * (f.formation === 2 ? 1.3 : 1) * g.mods.lateral * DT;
-  const want = Math.max(-limit, Math.min(limit, input.x));
+  const want = Math.max(-limit, Math.min(limit, input.x + f.sweep));
   if (g.boss?.id === 'grease') greaseSteer(g, g.boss, want, speed);
   else f.x += Math.max(-speed, Math.min(speed, want - f.x));
   if (g.load > 0) {

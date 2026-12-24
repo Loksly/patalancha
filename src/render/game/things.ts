@@ -232,7 +232,7 @@ export class Things {
     for (const h of stock.hazards) {
       if (h.s - s < -10 || h.s - s > 65) continue;
       const node = this.node(h, () => {
-        if (h.type === 'drain') return drainGroup(this.rubber);
+        if (h.type === 'drain') return drainGroup(this.rubber, h.item.spin, h.r);
         const m = new Mesh(this.shape('brush', brushGeometry), this.rubber);
         m.castShadow = true;
         return m;

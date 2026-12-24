@@ -7,6 +7,8 @@ import { L, R, add, bomb, brush, brute, fork, gate, horde, mul, pearls, sign } f
 
 /** A gate that slides `amp` to each side of `x`, there and back every `period` seconds; a negative `amp` starts the other way. */
 const slider = (s: number, x: number, op: Op, amp: number, period: number, extra: Partial<GateItem> = {}): GateItem => gate(s, x, op, { move: { amp, period }, ...extra });
+/** A drain whose rim drags towards `spin`: skim it on that side to be slung across. */
+const eddy = (s: number, x: number, spin: -1 | 1, r = 2.4) => ({ t: 'drain' as const, s, x, spin, r });
 const tube = (s: number) => ({ t: 'leap' as const, s, kind: 'tube' as const, pearls: 12, dy: -6 });
 
 export const LEVEL_13: Level = {
@@ -26,7 +28,7 @@ export const LEVEL_13: Level = {
     horde(164, 0, 8, 130),
     tube(184),
     pearls(210, -1.5, 8, 'wave'),
-    { ...brush(222, 0), r: 0.7 },
+    { t: 'brush', s: 222, x: 0, r: 0.7 },
     horde(234, 0, 7, 150),
     fork(246, 54,
       [sign('good', 'gate', 'pearls'), [
@@ -48,5 +50,52 @@ export const LEVEL_13: Level = {
     bomb(344, -2.4, 12), bomb(348, 0, 12),
     brute(356, 0, 200),
     pearls(372, 0, 10, 'wave'),
+  ],
+};
+
+export const LEVEL_15: Level = {
+  id: 15, world: 3, start: 35, length: 404, seed: 1515, stars: [131, 314],
+  tips: [{ s: 140, key: 'tip.eddy' }],
+  items: [
+    gate(26, L, add(30), { pair: 1501 }), gate(26, R, add(15), { pair: 1501 }),
+    horde(52, -1.2, 5.4, 70),
+    // Zigzag, with the pearls marking the way through.
+    { t: 'drain', s: 76, x: -2.4, r: 2.5 }, pearls(73, 2.4, 6),
+    { t: 'drain', s: 92, x: 2.4, r: 2.5 }, pearls(89, -2.4, 6),
+    gate(106, L, mul(2), { pair: 1502 }), gate(106, R, add(30), { pair: 1502 }),
+    horde(120, 0, 8.6, 230),
+    bomb(132, -2.6, 8),
+    // Two eddies in a row, each rim slinging the flock at the gap past the next drain.
+    eddy(150, -1.6, 1), pearls(147, 1, 4), pearls(156, 2.6, 4),
+    eddy(166, -0.2, 1),
+    gate(174, 3, add(35), { w: 3.4 }),
+    horde(186, 0, 8.6, 250),
+    brute(190, 0, 190),
+    eddy(202, 1.6, -1), pearls(199, -1, 4), pearls(208, -2.6, 4),
+    eddy(218, 0.2, -1),
+    gate(226, -3, add(30), { w: 3.4 }),
+    horde(236, 0, 8.4, 240),
+    brute(240, 0, 200),
+    fork(246, 54,
+      [sign('good', 'gate', 'pearls'), [
+        gate(264, 0, add(30), { w: 5 }),
+        pearls(270, 1, 8),
+        horde(282, 0, 6, 160),
+        gate(292, 0, add(25), { w: 5 }),
+      ]],
+      [sign('brave', 'brush', 'big'), [
+        eddy(262, -1.8, 1), eddy(276, 1.8, -1),
+        horde(274, 0, 8.6, 240),
+        bomb(286, -2.4, 10), bomb(288, 2.4, 10),
+        gate(295, 0, mul(2), { w: 3.4 }),
+      ]]),
+    horde(322, 0, 8.6, 360),
+    slider(318, 0, add(60), 2.8, 4.6, { w: 4 }),
+    eddy(338, -2.6, 1, 2.2), eddy(342, 2.6, -1, 2.2),
+    horde(360, 0, 8.6, 600),
+    bomb(350, -2.4, 12), bomb(354, 0, 12),
+    brute(332, 0, 160),
+    brute(364, 0, 320),
+    pearls(380, 0, 10, 'wave'),
   ],
 };

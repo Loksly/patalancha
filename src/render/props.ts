@@ -1,7 +1,7 @@
 /** Things in the channel that the look-dev did not need: toy box, door, whirlpool, brush, finish arch and the bathtub. */
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, ShaderMaterial, SphereGeometry, TorusGeometry,
+  PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2,
 } from 'three';
 import { labelTexture } from './gate';
 import { clock } from './materials';
@@ -48,7 +48,8 @@ export function pearlGeometry(): BufferGeometry {
 }
 
 /** The whirlpool: a dark spiralling disk on the water with a chrome drain ring in its eye. */
-export function drainGroup(rubber: MeshStandardMaterial): Group {
+/** A drain; with a `spin` it is an eddy, mirrored to turn that way and marked with chevrons showing where its rim drags. */
+export function drainGroup(rubber: MeshStandardMaterial, spin?: -1 | 1, radius = 3): Group {
   const swirl = new Mesh(new PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new ShaderMaterial({
     uniforms: { uTime: clock }, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -67,7 +68,16 @@ export function drainGroup(rubber: MeshStandardMaterial): Group {
     tinted(new TorusGeometry(0.72, 0.13, 10, 28), 0xdfe8f5, place(0, 0.08, 0, Math.PI / 2)),
     tinted(new BoxGeometry(1.35, 0.09, 0.12), 0xaab8cc, place(0, 0.06, 0)), tinted(new BoxGeometry(0.12, 0.09, 1.35), 0xaab8cc, place(0, 0.06, 0)),
   ), rubber);
-  const g = new Group(); g.add(swirl, ring); return g;
+  const g = new Group(); g.add(swirl, ring);
+  if (spin) {
+    swirl.scale.x = spin;
+    const chevron = new Shape([new Vector2(-0.45, 0.55), new Vector2(0.2, 0), new Vector2(-0.45, -0.55), new Vector2(0, -0.55), new Vector2(0.65, 0), new Vector2(0, 0.55)]);
+    const flat = new ShapeGeometry(chevron).rotateX(-Math.PI / 2);
+    const arrows = new Mesh(fuse(...[-1, 0, 1].map((i) => tinted(flat.clone(), 0xffd21f, place(i * 0.95, 0, 0)))), new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }));
+    arrows.position.set(0, 0.12, radius * 0.75); arrows.scale.x = spin;
+    g.add(arrows);
+  }
+  return g;
 }
 
 export function finishGroup(rubber: MeshStandardMaterial, text: string): Group {
