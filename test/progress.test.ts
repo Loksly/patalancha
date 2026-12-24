@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLang, t } from '../src/i18n';
 import { LEVELS } from '../src/levels';
 import {
   award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, slidesDue, RunTracker, thresholds, tierFor,
@@ -129,6 +130,15 @@ describe('booking a run', () => {
       expect([id, at]).toEqual([id, sorted]);
       expect(new Set(at).size).toBe(3);
       expect(tierFor(id, badgeValue(id, fresh(), LEVELS), LEVELS)).toBe(0);
+    }
+  });
+});
+
+describe('the list of levels', () => {
+  it('names every level and every tip in both languages', () => {
+    for (const lang of ['es', 'en'] as const) {
+      setLang(lang);
+      for (const key of LEVELS.flatMap((l) => [`level.${l.id}`, ...(l.tips ?? []).map((tip) => tip.key)])) expect(t(key), `${lang} ${key}`).not.toBe(key);
     }
   });
 });
