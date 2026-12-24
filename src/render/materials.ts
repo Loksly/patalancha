@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, type IUniform } from 'three';
 
 export const clock: IUniform<number> = { value: 0 };
@@ -31,14 +32,26 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
   return m;
 }
 
-/** A crowd drawn in one call. Write transforms with `put`, then `commit`. */
+/**
+ * A crowd drawn in one call. Write transforms with `put`, then `commit`.
+ *
+ * It can carry lighter versions of its model in the same buffers: `light` draws the whole crowd with
+ * the middle one, and the shadow pass, which only needs an outline, always takes the lowest. Choosing
+ * is a matter of which range of indices is drawn, so it costs no draw call.
+ */
 export class Herd {
   readonly mesh: InstancedMesh;
   private readonly flash: InstancedBufferAttribute;
   private n = 0;
+  private model: BufferGeometry;
+  private mid?: BufferGeometry;
+  private low?: BufferGeometry;
+  private ranges: Record<'full' | 'mid' | 'low', [number, number]> = { full: [0, Infinity], mid: [0, Infinity], low: [0, Infinity] };
+  private lightly = false;
   constructor(geometry: BufferGeometry, material: MeshStandardMaterial, readonly capacity: number, shadows = true) {
     this.flash = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     this.flash.setUsage(DynamicDrawUsage);
+    this.model = geometry;
     const g = geometry.clone();
     g.setAttribute('aFlash', this.flash);
     this.mesh = new InstancedMesh(g, material, capacity);
@@ -48,15 +61,49 @@ export class Herd {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = shadows;
     this.mesh.receiveShadow = shadows;
+    this.mesh.onBeforeShadow = () => this.draws('low');
+    this.mesh.onAfterShadow = () => this.draws(this.lightly ? 'mid' : 'full');
   }
   /** Replace the model, for herds created before it was sculpted. */
   shape(geometry: BufferGeometry): void {
-    const g = geometry.clone();
+    this.model = geometry;
+    this.mid = this.low = undefined;
+    this.assemble();
+  }
+  /** Hand over a lighter version of the current model, whenever it is ready. */
+  lighter(which: 'mid' | 'low', geometry: BufferGeometry): void {
+    this[which] = geometry;
+    this.assemble();
+  }
+  set light(on: boolean) {
+    if (on === this.lightly) return;
+    this.lightly = on;
+    this.draws(on ? 'mid' : 'full');
+  }
+  get light(): boolean { return this.lightly; }
+  private draws(which: 'full' | 'mid' | 'low'): void {
+    this.mesh.geometry.setDrawRange(...this.ranges[which]);
+  }
+  private assemble(): void {
+    const parts = [this.model, this.mid, this.low].filter((p): p is BufferGeometry => !!p);
+    const g = parts.length > 1 ? mergeGeometries(parts, false)! : this.model.clone();
+    let start = 0;
+    const range = (part?: BufferGeometry): [number, number] | undefined => {
+      if (!part) return undefined;
+      const r: [number, number] = [start, part.index?.count ?? Infinity];
+      start += r[1];
+      return r;
+    };
+    const full = range(this.model) ?? [0, Infinity], mid = range(this.mid), low = range(this.low);
+    this.ranges = { full, mid: mid ?? full, low: low ?? mid ?? full };
     g.setAttribute('aFlash', this.flash);
     this.mesh.geometry.dispose();
     this.mesh.geometry = g;
+    this.draws(this.lightly ? 'mid' : 'full');
   }
   begin(): void { this.n = 0; }
+  /** How many have been put since `begin`. */
+  get size(): number { return this.n; }
   /** Yaw/pitch/roll in radians; `sy` squashes or stretches vertically. */
   put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy = s, flash = 0, shade = 1): void {
     if (this.n >= this.capacity) return;

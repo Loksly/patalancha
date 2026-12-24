@@ -41,6 +41,9 @@ const SLOW = 0.45, SLOW_SECONDS = 0.7;
 /** How far round the camera swings during a leap, in radians from dead behind. */
 const SWING = 1.25;
 
+/** Past this many, nobody looks at them one by one. A margin keeps the choice from flickering. */
+const crowded = (was: boolean, n: number, from: number): boolean => n > (was ? from * 0.85 : from);
+
 export class GameView {
   readonly stage: Stage;
   private readonly fx: Fx;
@@ -126,6 +129,13 @@ export class GameView {
     this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false));
     this.brutes = later(['grime', 'gunk', 'hero'], 6);
     this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
+    this.lighten(this.ducks, 'mid', ['duck', 'classic', 'mid']);
+    this.lighten(this.ducks, 'low', ['duck', 'classic', 'far']);
+    this.lighten(this.mates, 'low', ['duck', mate, 'far']);
+    KINDS.forEach((k, i) => {
+      this.lighten(this.near[i]!, 'mid', ['grime', k, 'mid']);
+      this.lighten(this.near[i]!, 'low', ['grime', k, 'far']);
+    });
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
     this.things = new Things(this.rubber);
@@ -137,6 +147,11 @@ export class GameView {
       this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
+  }
+
+  /** Lighter models are never worth waiting for: they join their herd when they are sculpted. */
+  private lighten(herd: Herd, which: 'mid' | 'low', recipe: Recipe): void {
+    this.forge.order(recipe, (g) => herd.lighter(which, g), false);
   }
 
   private herds(): Herd[] {
@@ -155,6 +170,7 @@ export class GameView {
     if (skin === this.skin) return;
     this.skin = skin;
     this.mates.shape(this.duck(skin));
+    this.lighten(this.mates, 'low', ['duck', skin, 'far']);
   }
 
   /** Put one duck centre stage for the wardrobe, or go back to the flock. */
@@ -456,6 +472,9 @@ export class GameView {
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates);
     this.falls.update(s, dt, this.fx, this.seaY);
+    this.ducks.light = crowded(this.ducks.light, this.ducks.size, 70);
+    const grime = this.near.reduce((n, h) => n + h.size, 0), heavy = crowded(this.near[0]!.light, grime, 130);
+    for (const h of this.near) h.light = heavy;
     for (const h of this.herds()) {
       h.commit();
       h.mesh.visible = h.mesh.count > 0;
@@ -622,7 +641,8 @@ export class GameView {
         continue;
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
-      const herd = ahead > FAR ? this.far[kind]! : this.near[kind]!;
+      // A heavy crowd goes low poly a little sooner.
+      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
       herd.put(x, y + hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
     }

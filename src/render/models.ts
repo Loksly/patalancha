@@ -2,9 +2,10 @@ import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Mat
 import { SKINS, type SkinId } from '../store/catalog';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted } from './sculpt';
 
-export type Lod = 'hero' | 'game' | 'far';
-const CELL: Record<Lod, number> = { hero: 0.045, game: 0.105, far: 0.17 };
-const SEG: Record<Lod, number> = { hero: 20, game: 10, far: 6 };
+/** `mid` is for a crowd too big to look at one by one: it keeps the whole face. */
+export type Lod = 'hero' | 'game' | 'mid' | 'far';
+const CELL: Record<Lod, number> = { hero: 0.045, game: 0.105, mid: 0.135, far: 0.17 };
+const SEG: Record<Lod, number> = { hero: 20, game: 10, mid: 7, far: 6 };
 
 export const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz));
@@ -50,7 +51,7 @@ export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game'): Buffe
     ellipsoid(0, 0.82, -0.57, 0.14, 0.045, 0.13, -0.1), 0.025,
   );
   parts.push(sculpt(beak, {
-    bounds: [-0.3, 0.65, -0.9, 0.3, 1.05, -0.3], cell: lod === 'hero' ? 0.026 : lod === 'game' ? 0.06 : 0.09, color: pal.beak, ao: 0.4,
+    bounds: [-0.3, 0.65, -0.9, 0.3, 1.05, -0.3], cell: lod === 'hero' ? 0.026 : lod === 'game' ? 0.06 : lod === 'mid' ? 0.072 : 0.09, color: pal.beak, ao: 0.4,
   }));
   if (lod !== 'far') for (const s of [-1, 1]) {
     parts.push(ball(0.078, 0x15131f, place(s * 0.165, 1.0, -0.505, 0, 0, 0, 0.8, 1.15, 0.6), seg));
