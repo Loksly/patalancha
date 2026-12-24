@@ -366,12 +366,15 @@ export class GameView {
       case Ev.BossHit:
         if (this.hitWait <= 0) {
           this.hitWait = e.a ? 0.07 : 0.14;
-          fx.sparkle(x + (Math.random() - 0.5) * 1.5, y + 1 + Math.random() * 2, z + 2.2, e.a ? GOLD : WHITE);
+          // In front of its belly, or off the ring when the hit counts double.
+          const ring = this.boss.target;
+          if (e.a) fx.sparkle(ring.x + (Math.random() - 0.5) * 2, ring.y + (Math.random() - 0.5) * 2, ring.z + 0.8, GOLD);
+          else fx.sparkle(x + (Math.random() - 0.5) * 1.5, y + 1 + Math.random() * 2.5, z + 4, WHITE);
         }
         break;
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
-        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 4, z + 1, 0.4 + Math.random() * 0.6);
+        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;
