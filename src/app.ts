@@ -120,9 +120,15 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       this.sound.hidden(document.hidden);
       if (!document.hidden || this.mode !== 'play') return;
-      if (this.ride || this.game.phase === 'play') this.pause();
+      const boss = this.game.boss?.mood, decided = boss === 'dying' || boss === 'beaten';
+      if (this.ride || (this.game.phase === 'play' && !decided)) return void this.pause();
       // The run is decided and only the celebration is left: book it now, whoever leaves may not be back.
-      else { this.view.skipCascade(); this.skip.hidden = true; this.hud.show(false); this.finish(); }
+      // With the boss down nothing can be lost any more: what is left of the swim is played out at once.
+      for (let i = 0; i < 60 * 30 && this.game.phase === 'play'; i++) this.tick();
+      this.view.skipCascade();
+      this.skip.hidden = true;
+      this.hud.show(false);
+      this.finish();
     });
     this.game = createGame(LEVELS[0]!);
     this.apply();
