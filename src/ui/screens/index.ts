@@ -7,6 +7,7 @@ import { levels } from './levels';
 import type { Level } from '../../sim/types';
 import { prep } from './prep';
 import { records } from './records';
+import { showcase } from './showcase';
 import { pause, result } from './result';
 import { about, settings } from './settings';
 import { wardrobe } from './wardrobe';
@@ -71,8 +72,8 @@ export class Screens {
   private mount(name: ScreenName, level?: Level, animate = true): void {
     const c = this.ctx;
     const view = name === 'result' ? result(c, this.outcome!) : name === 'prep' ? prep(c, level!, this.from)
-      : { who, home, journey, levels, wardrobe, records, settings, about, pause }[name](c);
+      : { who, home, journey, levels, wardrobe, records, showcase, settings, about, pause }[name](c);
     this.current = { name, level, view };
-    this.root.append(h('div', { class: `screen ${view.cls}${animate ? '' : ' still'}` }, h('div', { class: 'panel' }, ...view.nodes)));
+    this.root.append(h('div', { class: `screen ${view.cls}${animate ? '' : ' still'}` }, h('div', { class: 'panel' }, ...view.nodes), ...(view.over ? [view.over] : [])));
   }
 }

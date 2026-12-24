@@ -46,7 +46,7 @@ const SCENERY: readonly { statues: string[]; things: string[] }[] = [
   { statues: ['duck-pirate', 'boss-plug'], things: ['candle', 'bluesoap', 'duckling', 'candle', 'foam', 'shampoo'] },
   { statues: ['duck-chef', 'boss-grease'], things: ['plates', 'lemon', 'mug', 'pot', 'lemon'] },
   { statues: ['duck-viking', 'boss-grease'], things: ['pot', 'mug', 'plates', 'lemon', 'candle'] },
-  { statues: ['duck-flamenco', 'boss-hairkraken'], things: ['flamingo', 'palm', 'ring', 'palm', 'toybox'] },
+  { statues: ['patosaurio', 'boss-hairkraken', 'duck-flamenco'], things: ['flamingo', 'palm', 'ring', 'palm', 'toybox'] },
   { statues: ['duck-unicorn', 'boss-hairkraken'], things: ['flamingo', 'magenta', 'palm', 'ring', 'magenta'] },
   { statues: ['duck-punk', 'boss-clog'], things: ['pipe', 'mushroom', 'gunk', 'pipe', 'mushroom', 'mold'] },
   { statues: ['duck-wizard', 'boss-clog', 'duck-astronaut'], things: ['cloud', 'cloud', 'cloud', 'foam'] },

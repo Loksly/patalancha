@@ -10,7 +10,7 @@
 
 > 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, plus profiles, tactics, skins, sound and offline play. Still to come: three more worlds with their bosses, the endless river and the daily challenge.
 
-Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
+Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Every run moves your duck along a winding journey, from egg to rubber, bronze, gold and beyond, with sixteen badges to earn on the way. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
 
 **Controls:** drag anywhere (or use the arrow keys) to move, `1` `2` `3` to change formation, `Space` for the avalanche.
 

@@ -1,28 +1,79 @@
 import { t } from '../../i18n';
 import { place, RANKS } from '../../progress';
-import { h } from '../dom';
+import { duckKey } from '../../render/portraits';
+import { h, icon, ICONS } from '../dom';
+import { badgeName, medal } from '../medals';
+import { welcome } from './celebrate';
+import { WORN } from './showcase';
 import { button, main, pearls, playerName, type Ctx, type View } from './kit';
 
 export function home(ctx: Ctx): View {
-  const p = ctx.store.profile, here = place(p.feathers);
+  const p = ctx.store.profile, here = place(p.feathers), name = playerName(ctx, p.id);
+  const rank = t(`rank.${RANKS[here.rank]!}`);
+
+  // The card: the duck as the rank makes it, in that rank's frame, and by the name the badges worn.
+  const frame = h('span', { class: `framed rank-${here.rank}` });
+  const worn = p.shown.map((id) => medal(id, p.badges[id]!));
+  // The empty places show once there is a badge to put in them.
+  const some = Object.keys(p.badges).length > 0;
+  const empty = Array.from({ length: WORN - worn.length }, () => h('span', { class: 'medal slot', 'aria-hidden': 'true' }));
+  const wornNames = p.shown.map(badgeName).join(', ');
+  const card = h('div', { class: 'player-card' },
+    button(frame, 'frame-button', () => ctx.go('journey'), { 'aria-label': `${t('journey')}: ${rank}, ${t('tileN', { n: here.tile })}`, 'data-key': 'frame' }),
+    h('div', { class: 'card-lines' },
+      h('div', { class: 'card-row' },
+        button(h('span', { class: 'clip' }, name), 'chip', () => ctx.go('who'), { 'aria-label': `${t('who')} ${name}` }),
+        button(icon(ICONS.gear), 'gear', () => ctx.go('settings'), { 'aria-label': t('settings'), 'data-key': 'gear' })),
+      h('div', { class: 'card-row' },
+        ...(some
+          ? [button(h('span', { class: 'worn-row' }, ...worn, ...empty), 'worn-button', () => ctx.go('showcase'),
+            { 'aria-label': wornNames ? t('wornList', { list: wornNames }) : t('wornNone'), 'data-key': 'worn' })]
+          : []),
+        pearls(p.pearls))));
+
+  const panel = h('div', { class: 'home-main' },
+    card,
+    h('h1', {}, t('title')), h('p', { class: 'tagline' }, t('subtitle')),
+    main(button(`▶  ${t('play')}`, 'primary big', ctx.actions.next, { 'data-key': 'play' })),
+    button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${rank} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
+    h('div', { class: 'tiles' },
+      button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
+      button(t('levels'), 'tile', () => ctx.go('levels')),
+      button(t('showcase'), 'tile', () => ctx.go('showcase')),
+      button(t('records'), 'tile', () => ctx.go('records'))),
+    ...(ctx.update
+      ? [h('div', { class: 'update', role: 'status' }, h('span', {}, t('update.ready')), button(t('update.now'), 'small primary', ctx.update, { 'data-key': 'update' }))]
+      : []));
+
+  const layer = p.welcome
+    ? welcome(ctx, (see) => {
+      p.welcome = false;
+      ctx.store.save();
+      if (see) ctx.go('journey');
+      else ctx.go('home');
+    })
+    : null;
+  if (layer) {
+    panel.inert = true;
+    // The greeting takes the focus, not the Play button under it.
+    delete panel.querySelector<HTMLElement>('[data-main]')!.dataset.main;
+  }
+
+  // The portrait waits a moment: the menu and the models of the game come first.
+  const key = duckKey(here.rank, p.skin);
+  const portrait = () => {
+    frame.append(ctx.portraits.make(key));
+    ctx.portraits.start();
+  };
+  let draw: ReturnType<typeof setTimeout> | undefined;
+  if (layer || ctx.portraits.has(key)) portrait();
+  else draw = setTimeout(portrait, 700);
   return {
     cls: 'home',
-    nodes: [
-      h('div', { class: 'who-row' },
-        button(playerName(ctx, p.id), 'chip', () => ctx.go('who'), { 'aria-label': `${t('who')} ${playerName(ctx, p.id)}` }),
-        pearls(p.pearls)),
-      h('h1', {}, t('title')), h('p', { class: 'tagline' }, t('subtitle')),
-      main(button(`▶  ${t('play')}`, 'primary big', ctx.actions.next, { 'data-key': 'play' })),
-      button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${t(`rank.${RANKS[here.rank]!}`)} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
-      h('div', { class: 'tiles' },
-        button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
-        button(t('records'), 'tile', () => ctx.go('records')),
-        button(t('settings'), 'tile', () => ctx.go('settings')),
-        button(t('levels'), 'tile', () => ctx.go('levels'))),
-      ...(ctx.update
-        ? [h('div', { class: 'update', role: 'status' }, h('span', {}, t('update.ready')), button(t('update.now'), 'small primary', ctx.update, { 'data-key': 'update' }))]
-        : []),
-    ],
+    nodes: [panel],
+    over: layer ?? undefined,
+    back: layer ? () => layer.querySelector<HTMLButtonElement>('[data-key="later"]')!.click() : undefined,
+    dispose: () => { clearTimeout(draw); ctx.portraits.stop(); },
   };
 }
 

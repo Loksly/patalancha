@@ -1,13 +1,14 @@
 /** What every screen is built from. */
+import type { Medal } from '../../progress';
 import type { Portraits } from '../../render/portraits';
 import type { Level } from '../../sim/types';
 import type { SkinId, Store, TrailId } from '../../store';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'settings' | 'about' | 'pause' | 'result';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result';
 
-export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean }
+export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[] }
 
 export interface AppActions {
   /** Play whatever run comes next on the journey. */
@@ -37,6 +38,8 @@ export interface Ctx {
 export interface View {
   cls: string;
   nodes: Node[];
+  /** A layer over the whole screen: a dialog or a celebration. Outside the panel, which animates. */
+  over?: Node;
   /** Where Escape and the back button lead. */
   back?: ScreenName | (() => void);
   dispose?: () => void;

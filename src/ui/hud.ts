@@ -2,6 +2,8 @@
 import { avalancheNeed, finalScore, type Formation, type Game } from '../sim';
 import { t } from '../i18n';
 import { h, icon, ICONS } from './dom';
+import type { BadgeId } from '../progress/badges';
+import { badgeName, medal } from './medals';
 
 export interface HudActions { formation: (f: Formation) => void; avalanche: () => void; pause: () => void }
 
@@ -15,6 +17,10 @@ export class Hud {
   private readonly wave: HTMLButtonElement;
   private readonly tip = h('div', { class: 'tip', role: 'status', 'aria-live': 'polite' });
   private readonly cache = new Map<string, string>();
+  /** The badge just earned, at the side and out of the way of the channel. */
+  private readonly notice = h('div', { class: 'earned', role: 'status', 'aria-live': 'polite', hidden: '' });
+  private readonly earned: [BadgeId, 1 | 2 | 3][] = [];
+  private noticeTimer?: ReturnType<typeof setTimeout>;
   private readonly bossName = h('b');
   private readonly bossLife = h('i');
   private readonly boss = h('div', { class: 'boss-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: '' }, this.bossName, h('span', {}, this.bossLife));
@@ -40,12 +46,28 @@ export class Hud {
         pause),
       this.tip,
       this.boss,
+      this.notice,
       h('div', { class: 'progress', role: 'progressbar', 'aria-label': t('level') }, this.fill),
       h('div', { class: 'forms' }, ...this.forms),
       this.wave);
   }
 
   show(visible: boolean): void { this.root.hidden = !visible; }
+
+  /** Several at once take turns. */
+  medal(id: BadgeId, tier: 1 | 2 | 3): void {
+    this.earned.push([id, tier]);
+    if (this.noticeTimer === undefined) this.nextNotice();
+  }
+
+  private nextNotice(): void {
+    const next = this.earned.shift();
+    this.notice.hidden = !next;
+    this.noticeTimer = undefined;
+    if (!next) return;
+    this.notice.replaceChildren(medal(next[0], next[1]), h('b', {}, badgeName(next[0])));
+    this.noticeTimer = setTimeout(() => this.nextNotice(), 2600);
+  }
 
   private set(key: string, value: string, apply: (v: string) => void): void {
     if (this.cache.get(key) === value) return;
@@ -78,5 +100,5 @@ export class Hud {
     this.set('tip', tip, (v) => { this.tip.textContent = v ? t(v) : ''; this.tip.classList.toggle('on', !!v); });
   }
 
-  reset(): void { this.cache.clear(); this.tip.classList.remove('on'); this.boss.hidden = true; }
+  reset(): void { clearTimeout(this.noticeTimer); this.noticeTimer = undefined; this.earned.length = 0; this.notice.hidden = true; this.cache.clear(); this.tip.classList.remove('on'); this.boss.hidden = true; }
 }

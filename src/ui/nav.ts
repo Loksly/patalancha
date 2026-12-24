@@ -2,7 +2,9 @@
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 const controls = (): HTMLElement[] =>
-  [...document.querySelectorAll<HTMLElement>('.screen button:not([disabled]), .screen input:not([hidden]), .screen a[href], .screen [tabindex="0"]')];
+  [...document.querySelectorAll<HTMLElement>('.screen button:not([disabled]), .screen input:not([hidden]), .screen a[href], .screen [tabindex="0"]')]
+    // What lies under a dialog or a celebration cannot take the focus.
+    .filter((el) => !el.closest('[inert]'));
 
 export function move(direction: Direction): void {
   const list = controls(), from = document.activeElement as HTMLElement | null;
