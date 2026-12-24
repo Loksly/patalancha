@@ -1,0 +1,199 @@
+/* The journey: full screen, a road of water that goes up through one landscape per rank. */
+.screen.journey { padding: 0; overflow: hidden; display: block; }
+.journey .panel { --edge: min(44vw, calc(var(--amp) + 130px)); --amp: clamp(82px, 23vw, 190px); --aside: calc(var(--amp) * .9); --sign: clamp(84px, 30vw, 300px); position: relative; width: 100%; max-width: none; height: 100%; margin: 0; gap: 0; display: block; animation: none; }
+.amp-probe { position: absolute; width: var(--amp); height: 0; visibility: hidden; }
+.journey .scroll { position: absolute; inset: 0; display: block; padding: 0; overflow-x: hidden; overflow-y: auto; }
+.journey .scroll:focus-visible { outline-offset: -5px; }
+.road { position: relative; width: 100%; min-height: 100%; }
+
+/* Each landscape: sky below, the next one's colour at the top so they melt into each other. */
+.land { --a: #7fd6f7; --b: #bdefff; --next: #3a2450; --water: #2fd0ea; --deep: #12a7dc; --rim: #fff; --stripe: #ff5d7e; --lip: rgba(9, 70, 130, .55); --spark: #fff; position: relative; width: 100%; overflow: hidden; content-visibility: auto; }
+.land::before, .land::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; }
+/* The next landscape peeks from above. */
+.land::after { z-index: 0; top: 0; height: 130px; background: linear-gradient(var(--next), transparent); }
+.land-0 { background: linear-gradient(#a9e8ff, #c9f4ff 40%, #8fd9f5); }
+.land-0::before { inset: 0; background: repeating-linear-gradient(0deg, transparent 0 62px, rgba(255, 255, 255, .55) 62px 66px), repeating-linear-gradient(90deg, transparent 0 62px, rgba(255, 255, 255, .55) 62px 66px); }
+.land-1 { --next: #e8924a; --water: #3f9fc4; --deep: #1f6f9e; --rim: #ffe9c4; --stripe: #c65d9a; --spark: #ffe39a; background: linear-gradient(#4a2b63, #6d3a66 55%, #3a2450); }
+.land-1::before { inset: 0; background: radial-gradient(circle at 12% 22%, rgba(255, 190, 90, .55), transparent 130px), radial-gradient(circle at 88% 58%, rgba(255, 170, 80, .5), transparent 150px), radial-gradient(circle at 18% 86%, rgba(255, 190, 90, .45), transparent 130px), repeating-linear-gradient(0deg, transparent 0 62px, rgba(255, 220, 190, .1) 62px 66px), repeating-linear-gradient(90deg, transparent 0 62px, rgba(255, 220, 190, .1) 62px 66px); }
+.land-2 { --next: #1b2450; --water: #6fe0bd; --deep: #2fb89a; --rim: #fff6d0; --stripe: #ffc21a; --lip: rgba(130, 60, 20, .55); --spark: #fff2b0; background: linear-gradient(#ffb765, #f58f55 55%, #e0704a); }
+.land-2::before { inset: 0; background: conic-gradient(rgba(255, 255, 255, .13) 25%, transparent 0 50%, rgba(255, 255, 255, .13) 0 75%, transparent 0) 0 0 / 112px 112px; }
+.land-3 { --next: #42d3f5; --water: #3f8fd8; --deep: #2562b4; --rim: #c9d8f2; --stripe: #ff7a3d; --lip: rgba(5, 10, 40, .65); --spark: #ffb45c; background: linear-gradient(#17204a, #232a5e 60%, #17204a); }
+.land-3::before { inset: 0; background: radial-gradient(ellipse at 0 30%, rgba(255, 110, 40, .55), transparent 45%), radial-gradient(ellipse at 100% 75%, rgba(255, 110, 40, .5), transparent 45%), conic-gradient(rgba(160, 190, 255, .07) 25%, transparent 0 50%, rgba(160, 190, 255, .07) 0 75%, transparent 0) 0 0 / 112px 112px; }
+.land-4 { --next: #1a0f4a; --water: #1fb4f0; --deep: #0b7fd4; --rim: #fff; --stripe: #ffc21a; background: linear-gradient(#8eeaf2, #52dcef 50%, #2fc3ea); }
+.land-4::before { inset: 0; background: radial-gradient(circle at 90% 8%, rgba(255, 244, 150, .9), transparent 190px), repeating-radial-gradient(circle at 20% 30%, transparent 0 46px, rgba(255, 255, 255, .22) 46px 52px), repeating-radial-gradient(circle at 80% 75%, transparent 0 58px, rgba(255, 255, 255, .18) 58px 64px); }
+.land-5 { --next: #3a1f55; --water: #2563ff; --deep: #1b33c9; --rim: #3ff6ff; --stripe: #ff35d0; --lip: rgba(0, 0, 40, .7); --spark: #8ffcff; background: linear-gradient(#150b3d, #1e1256 55%, #12082f); }
+.land-5::before { inset: 0; background: radial-gradient(circle at 8% 40%, rgba(255, 40, 200, .38), transparent 220px), radial-gradient(circle at 92% 70%, rgba(40, 240, 255, .32), transparent 220px), repeating-linear-gradient(0deg, transparent 0 78px, rgba(255, 70, 220, .22) 78px 80px), repeating-linear-gradient(90deg, transparent 0 78px, rgba(70, 230, 255, .2) 78px 80px); }
+.land-6 { --next: #c9b8ff; --water: #a5ef2a; --deep: #63bd17; --rim: #7b4bd6; --stripe: #24143e; --lip: rgba(20, 5, 40, .75); --spark: #c9ff5c; background: linear-gradient(#2c1a47, #432766 55%, #24143e); }
+.land-6::before { inset: 0; background: radial-gradient(ellipse at 100% 20%, rgba(160, 255, 40, .3), transparent 50%), radial-gradient(ellipse at 0 70%, rgba(160, 255, 40, .28), transparent 50%), repeating-linear-gradient(0deg, transparent 0 34px, rgba(0, 0, 0, .28) 34px 38px), repeating-linear-gradient(90deg, transparent 0 82px, rgba(0, 0, 0, .2) 82px 86px); }
+.land-7 { --next: #e9e2ff; --water: #b7e9ff; --deep: #8fc6ff; --rim: #fff; --stripe: #ffd23c; --lip: rgba(120, 100, 190, .5); --spark: #fff; background: linear-gradient(#b9a6f5, #f4c4ea 45%, #ffe3c4 75%, #c9b8ff); }
+.land-7::before { inset: 0; background: radial-gradient(ellipse 160px 60px at 15% 25%, rgba(255, 255, 255, .85), transparent 70%), radial-gradient(ellipse 200px 70px at 85% 52%, rgba(255, 255, 255, .8), transparent 70%), radial-gradient(ellipse 180px 70px at 25% 80%, rgba(255, 255, 255, .8), transparent 70%); }
+/* Not there yet: a little further away. */
+.land.ahead .stop, .land.ahead .statue { opacity: .85; }
+
+.spark { position: absolute; width: 9px; height: 9px; background: var(--spark); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: .35; }
+.land.live .spark { animation: twinkle 3.6s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .1; transform: scale(.5); } 50% { opacity: 1; transform: scale(1.5) rotate(45deg); } }
+
+.canal { position: absolute; left: calc(50% - var(--amp)); top: 0; width: calc(var(--amp) * 2); height: 100%; overflow: visible; }
+.canal path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.canal .shade { stroke: rgba(5, 20, 60, .22); stroke-width: 116; transform: translateY(9px); }
+.canal .rim { stroke: var(--rim); stroke-width: 108; }
+.canal .stripe { stroke: var(--stripe); stroke-width: 108; stroke-dasharray: 30 30; }
+.canal .lip { stroke: var(--lip); stroke-width: 84; }
+.canal .water { stroke: var(--water); stroke-width: 76; }
+.canal .deep { stroke: var(--deep); stroke-width: 40; }
+.canal .shine { stroke: rgba(255, 255, 255, .5); stroke-width: 4; stroke-dasharray: 16 46; transform: translateX(-21px); stroke-linecap: round; }
+
+/* Tiles: toys that float, each with its number. */
+.stop { position: absolute; width: 66px; height: 66px; margin: 0 0 -33px -33px; display: grid; place-items: center; }
+.stop i { position: absolute; inset: 0; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 7px 0 rgba(8, 30, 80, .35), inset 0 -7px 0 rgba(0, 0, 0, .14), inset 0 6px 0 rgba(255, 255, 255, .45); background: var(--toy, #fff); }
+.stop b { position: relative; font: 400 27px/1 'Lilita One', system-ui, sans-serif; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.stop.next i { background: var(--toy-off, #e4eef9); }
+.stop.next b { color: var(--ink); -webkit-text-stroke: 4px #fff; }
+.stop.done i::after { content: '✔'; position: absolute; right: -8px; top: -8px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; background: #22b455; color: #fff; font: 800 13px/18px system-ui, sans-serif; text-align: center; }
+.stop.goal { width: 82px; height: 82px; margin: 0 0 -41px -41px; }
+.stop.goal i { border-width: 5px; box-shadow: 0 0 0 5px #ffd23c, 0 9px 0 5px rgba(120, 60, 0, .4), inset 0 -7px 0 rgba(0, 0, 0, .14); }
+.land.live .stop i, .land.live .stop b { animation: bob 2.8s ease-in-out var(--bob) infinite; }
+.land.live .stop.here i { animation: beacon 1.1s ease-in-out infinite; }
+.stop.here i { box-shadow: 0 0 0 6px rgba(255, 255, 255, .7), 0 8px 0 6px rgba(8, 30, 80, .25); }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@keyframes beacon { 50% { transform: scale(1.14); } }
+/* A ring float in the bath, soap by candlelight, a lemon slice, a pot lid, a swim ring, a neon ring, a bottle cap, a puff of foam. */
+.land-0 .stop { --toy: radial-gradient(circle, #ffd60a 0 44%, transparent 45%), repeating-conic-gradient(#ff5d7e 0 45deg, #fff 45deg 90deg); --toy-off: radial-gradient(circle, #e8f6ff 0 44%, transparent 45%), repeating-conic-gradient(#b5cde8 0 45deg, #fff 45deg 90deg); }
+.land-1 .stop { --toy: linear-gradient(150deg, #ffb6dc, #e763a8); --toy-off: linear-gradient(150deg, #cbb9d8, #9d86b4); }
+.land-1 .stop i { border-radius: 38%; }
+.land-2 .stop { --toy: radial-gradient(circle, #fff6a8 0 12%, transparent 13%), repeating-conic-gradient(from 4deg, #ffe23c 0 40deg, #fffbe0 40deg 45deg); --toy-off: repeating-conic-gradient(from 4deg, #ffeeb0 0 40deg, #fffbe8 40deg 45deg); }
+.land-3 .stop { --toy: radial-gradient(circle, #ffd23c 0 22%, #2f7f74 23% 32%, #5fd0be 33% 100%); --toy-off: radial-gradient(circle, #cfd6e6 0 22%, #5c6788 23% 32%, #aab6d4 33% 100%); }
+.land-4 .stop { --toy: radial-gradient(circle, #fff1b8 0 40%, transparent 41%), conic-gradient(#ff6fae, #ff9a5c, #ff6fae, #ff9a5c, #ff6fae); --toy-off: radial-gradient(circle, #f2fbff 0 40%, transparent 41%), conic-gradient(#f7bcd3, #ffd0b5, #f7bcd3, #ffd0b5, #f7bcd3); }
+.land-5 .stop { --toy: radial-gradient(circle, #2b1470 0 52%, #3ff6ff 56% 66%, #ff35d0 72%); --toy-off: radial-gradient(circle, #1c1150 0 52%, #5966b8 56% 66%, #7a3f8e 72%); }
+.land-5 .stop.next b { color: #fff; -webkit-text-stroke: 5px #1c1150; }
+.land-6 .stop { --toy: radial-gradient(circle, #ff4fd0 0 56%, #b01f8c 58%); --toy-off: radial-gradient(circle, #cdbbe6 0 56%, #8a70b0 58%); }
+.land-6 .stop i { clip-path: polygon(50% 0, 62% 6%, 75% 4%, 83% 15%, 95% 22%, 94% 36%, 100% 50%, 94% 64%, 95% 78%, 83% 85%, 75% 96%, 62% 94%, 50% 100%, 38% 94%, 25% 96%, 17% 85%, 5% 78%, 6% 64%, 0 50%, 6% 36%, 5% 22%, 17% 15%, 25% 4%, 38% 6%); border: 0; }
+.land-7 .stop { --toy: radial-gradient(circle at 35% 30%, #fff, #ffe27a 45%, #ffb42a); --toy-off: radial-gradient(circle at 35% 30%, #fff, #eee9ff 50%, #cfc4f2); }
+
+/* Everything that stands on a landscape, above the colour the next one lends it. */
+.canal, .stop, .statue, .thing, .rank-sign, .spark { z-index: 1; }
+
+/* Landscape names, on a floating board. */
+.rank-sign { position: absolute; transform: translate(-50%, 50%); display: flex; flex-direction: column; align-items: center; width: max-content; max-width: 66vw; padding: 6px 20px 8px; border-radius: 20px; background: linear-gradient(#fff, #e3f1ff); border: 4px solid var(--stripe); box-shadow: 0 7px 0 rgba(8, 30, 80, .35); }
+.land-6 .rank-sign { border-color: var(--rim); }
+.rank-sign b { font: 400 clamp(24px, 7vmin, 36px)/1.05 'Lilita One', system-ui, sans-serif; }
+.rank-sign small { font-weight: 800; font-size: clamp(12px, 3.2vmin, 15px); }
+
+/* Statues and things, afloat beside the channel. */
+.statue, .thing { position: absolute; transform: translate(-50%, 50%); pointer-events: none; }
+.statue { width: clamp(132px, 40vw, 240px); aspect-ratio: 1; }
+.statue::before { content: ''; position: absolute; inset: 4% 4% 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .55), transparent); }
+.thing { width: clamp(88px, 27vw, 160px); aspect-ratio: 1; }
+.thing.small { width: clamp(64px, 19vw, 110px); }
+.thing.tiny { width: clamp(46px, 13vw, 80px); }
+.thing.far, .thing.far.small { display: none; width: clamp(90px, 9vw, 160px); }
+.thing.far.small { width: clamp(60px, 6vw, 100px); }
+.portrait { position: relative; display: block; width: 100%; height: 100%; transition: opacity .35s; }
+.portrait.wait { opacity: .5; background: radial-gradient(closest-side, rgba(255, 255, 255, .7), transparent 62%); }
+.thing.flip .portrait { transform: scaleX(-1); }
+.land.live .thing .portrait { animation: drift 4.5s ease-in-out infinite; }
+.land.live .thing.flip .portrait { animation-name: drift-flip; }
+.land.live .thing.small .portrait { animation-duration: 3.4s; }
+@keyframes drift { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+@keyframes drift-flip { 0%, 100% { transform: scaleX(-1) translateY(0) rotate(-3deg); } 50% { transform: scaleX(-1) translateY(-7px) rotate(3deg); } }
+@media (min-width: 900px) { .thing.far, .thing.far.small { display: block; } .journey .panel { --sign: calc(var(--amp) + 120px); --aside: calc(var(--amp) + 40px); } }
+
+/* Above the last landscape laid out: clouds of foam and a question. */
+.beyond { position: relative; height: 210px; overflow: hidden; background: #f2fbff; }
+.beyond i { position: absolute; bottom: -46px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fff 45%, #d6ecff); }
+.beyond i:nth-child(1) { left: -30px; } .beyond i:nth-child(2) { left: 10%; bottom: -70px; } .beyond i:nth-child(3) { left: 22%; bottom: -40px; } .beyond i:nth-child(4) { left: 36%; bottom: -76px; }
+.beyond i:nth-child(5) { left: 48%; bottom: -48px; } .beyond i:nth-child(6) { left: 61%; bottom: -74px; } .beyond i:nth-child(7) { left: 72%; bottom: -38px; } .beyond i:nth-child(8) { left: 84%; bottom: -66px; } .beyond i:nth-child(9) { right: -60px; }
+.beyond b { position: absolute; left: 0; right: 0; bottom: 78px; text-align: center; font: 400 64px/1 'Lilita One', system-ui, sans-serif; color: #9cc3ea; }
+.beyond + .land::after { background: linear-gradient(#f2fbff, transparent); }
+
+/* Where two landscapes meet. */
+.seam { position: absolute; z-index: 2; width: 0; height: 0; }
+.seam i { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 30%, #e3f4ff 60%, #b4d6f2); box-shadow: 0 5px 0 rgba(8, 30, 80, .25); }
+.seam i:nth-child(1) { left: -46px; } .seam i:nth-child(2) { left: -23px; top: -7px; width: 34px; height: 34px; } .seam i:nth-child(3) { left: 2px; width: 46px; height: 46px; margin: -23px 0 0 -23px; } .seam i:nth-child(4) { left: 27px; top: -6px; width: 34px; height: 34px; } .seam i:nth-child(5) { left: 47px; }
+
+/* The player's duck on its tile. */
+.me { position: absolute; z-index: 3; width: 0; height: 0; }
+.me-art { position: absolute; left: -64px; bottom: 4px; width: 128px; height: 128px; pointer-events: none; }
+.land.live ~ .me .me-art, .me .me-art { animation: drift 2.6s ease-in-out infinite; }
+.me-name { position: absolute; left: 0; top: 24px; transform: translateX(-50%); width: max-content; font: 400 16px/1 'Lilita One', system-ui, sans-serif; color: #fff; background: var(--ink); border: 3px solid #fff; border-radius: 14px; padding: 4px 10px; }
+.me.landed .me-name { animation: thump .5s cubic-bezier(.2, 2, .4, 1); }
+@keyframes thump { from { transform: translateX(-50%) scale(1.6); } }
+.me.rank-7 .me-art::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 226, 90, .9), rgba(255, 140, 220, .45) 60%, transparent); }
+/* Beside the tile, not above it: the tiles ahead stay in view. */
+.bubble { pointer-events: auto; position: absolute; left: 50px; bottom: -14px; width: max-content; max-width: min(170px, 36vw); min-height: 48px; text-align: left; font: 800 clamp(13px, 3.6vmin, 16px)/1.2 'Baloo 2', system-ui, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 4px 18px 18px 18px; padding: 7px 12px; cursor: pointer; animation: rise .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+.bubble.left { left: auto; right: 50px; border-radius: 18px 4px 18px 18px; }
+
+/* What stays on top: where you are, and below, what you have and the way to play. */
+.journey header { position: absolute; z-index: 4; left: 0; right: 0; top: 0; justify-content: space-between; padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) 0 calc(10px + var(--safe-l)); pointer-events: none; }
+.journey header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.where { display: flex; flex-direction: column; align-items: center; margin: 0 auto; transform: translateX(-25px); background: var(--ink); color: #fff; border: 4px solid #fff; border-radius: 22px; padding: 4px 24px 6px; box-shadow: 0 6px 0 rgba(8, 30, 80, .35); }
+.where b { font: 400 clamp(22px, 6.4vmin, 32px)/1.05 'Lilita One', system-ui, sans-serif; color: var(--yellow); }
+.where span { font-weight: 800; font-size: clamp(13px, 3.6vmin, 16px); line-height: 1.2; }
+.dock { position: absolute; z-index: 4; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); width: min(100% - 20px - var(--safe-l) - var(--safe-r), 440px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 14px; background: linear-gradient(#f4fbff, #d8eefc); border: 5px solid #fff; border-radius: 28px; box-shadow: 0 8px 0 rgba(20, 70, 150, .45), 0 14px 40px rgba(0, 20, 60, .35); }
+.purse-row { display: flex; align-items: center; gap: 8px; }
+.feathers { display: flex; align-items: center; gap: 4px; min-width: 4.4em; font: 400 clamp(20px, 5.6vmin, 26px) 'Lilita One', system-ui, sans-serif; }
+.feathers b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.feather { width: 1.15em; height: 1.15em; fill: #1b8fff; }
+.gauge { flex: 1; height: 20px; border: 3px solid #fff; border-radius: 12px; background: #16306b; overflow: hidden; box-shadow: 0 2px 0 rgba(20, 70, 150, .4); }
+.gauge i { display: block; height: 100%; background: linear-gradient(#ffe85c, #ffb800); transform-origin: 0 50%; transition: transform .1s linear; }
+.next-tile { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 4px; border-radius: 19px; background: #fff; border: 3px solid var(--blue); font: 400 19px 'Lilita One', system-ui, sans-serif; }
+.go-row { display: flex; gap: 10px; }
+.btn.play { flex: 1; min-width: 0; font: 400 clamp(26px, 7.6vmin, 36px)/1 'Lilita One', system-ui, sans-serif; padding: 12px; }
+.levels-button span { display: flex; flex-direction: column; align-items: center; font-size: 13px; }
+.levels-button svg { width: 26px; height: 26px; }
+
+/* Wide and short: the dock stands at the side and leaves the road its height. */
+@media (min-aspect-ratio: 5/4) {
+  .journey .scroll, .journey header { right: min(34%, 340px); }
+  .dock { left: auto; right: calc(12px + var(--safe-r)); bottom: 50%; transform: translateY(50%); width: calc(min(34%, 340px) - 22px - var(--safe-r)); }
+  .journey .panel { --amp: clamp(82px, 13vw, 190px); --sign: clamp(150px, 20vw, 310px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .journey .panel { --sign: 190px; }
+  .statue { width: 150px; } .thing { width: 100px; } .thing.small { width: 70px; } .thing.far { width: 90px; } .thing.far.small { width: 64px; }
+  .dock { gap: 6px; padding: 8px 10px 12px; }
+}
+@media (max-height: 640px) and (max-aspect-ratio: 5/4) {
+  .dock { padding: 6px 10px 10px; gap: 5px; border-radius: 22px; }
+  .btn.play { padding: 6px; font-size: 26px; }
+  .gauge { height: 16px; } .next-tile { min-width: 30px; height: 30px; font-size: 16px; }
+}
+
+body.calm .journey *, body.calm .journey *::before, body.calm .journey *::after { animation: none !important; }
+body.calm .journey .gauge i { transition: none; }
+
+/* The list of levels. */
+.world { display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 10px 8px 14px; border-radius: 24px; border: 4px solid #fff; }
+.world-1 { background: linear-gradient(#bdefff, #8fd9f5); }
+.world-2 { background: linear-gradient(#ffc98a, #f58f55); }
+.world-3 { background: linear-gradient(#2a1a70, #12082f); }
+.world-4 { background: linear-gradient(#432766, #24143e); }
+.world h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 6px; }
+.world h3 small { font-size: .7em; }
+.level { width: 100%; padding: 6px 12px; border-radius: 20px; }
+.level-row { display: flex; align-items: center; gap: 10px; text-align: left; }
+.level-row .num { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--blue); color: #fff; font: 400 21px 'Lilita One', system-ui, sans-serif; }
+.level.boss .num { background: #e8304a; }
+.level-row .name { flex: 1; min-width: 0; line-height: 1.15; }
+.level-row .got { min-width: 3.4em; text-align: right; color: #c46a00; white-space: nowrap; }
+.level-row .ways { display: flex; gap: 4px; }
+.ways i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--blue); }
+.ways i.done { background: var(--blue); }
+.chests { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chest span { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.chest svg { width: 54px; height: 54px; }
+.chest small { font-size: 12px; }
+.chest .box { fill: #c97a2a; } .chest .lid { fill: #e89a3c; } .chest .band { fill: #ffd23c; } .chest .lock { fill: #fff0a8; stroke: #8a4a10; stroke-width: 2; }
+.chest.locked { filter: saturate(.35); }
+.chest.locked, .chest.open { cursor: default; }
+.chest.open { opacity: .75; }
+.chest.open .lid { transform: translateY(-6px) rotate(-12deg); transform-origin: 6px 22px; }
+.chest.ready { background: linear-gradient(#ffe85c, #ffc300); }
+.chest.ready svg { animation: ready-chest .6s ease-in-out infinite alternate; }
+@keyframes ready-chest { to { transform: scale(1.14) rotate(-4deg); } }
+body.calm .chest.ready svg { animation: none; }
+.world.soon { align-items: center; opacity: .9; }
+.world.soon .portrait { width: 170px; height: 170px; }
+.portrait.silhouette { filter: brightness(0); opacity: .5; }
+.world-3 h3, .world-4 h3 { color: #fff; }

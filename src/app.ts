@@ -5,7 +5,9 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { setLang, t, lang } from './i18n';
+import { nextRun, RunTracker, type RunKind } from './progress';
 import { GameView } from './render/game/view';
+import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
 import { tacticModifiers, tacticSlots } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
@@ -25,6 +27,9 @@ export class App {
   private mode: Mode = 'menu';
   private game: Game;
   private bot?: Bot;
+  private tracker = new RunTracker();
+  /** What kind each run that `next` handed out is; levels picked from the list are not in it. */
+  private readonly kinds = new WeakMap<Level, RunKind>();
   private view!: GameView;
   private readonly controls: Controls;
   private hud!: Hud;
@@ -54,11 +59,13 @@ export class App {
     this.screens = new Screens({
       store: this.store,
       levels: LEVELS,
+      portraits: new Portraits(() => this.view?.stage.gl),
       actions: {
-        choose: (id) => this.choose(id),
-        play: (id) => this.play(id),
+        next: () => this.next(),
+        choose: (level) => this.choose(level),
+        play: (level) => this.play(level),
         resume: () => this.resume(),
-        retry: () => this.play(this.game.level.id),
+        retry: () => this.play(this.game.level),
         menu: () => this.menu(),
         apply: () => this.apply(),
         preview: (look) => this.preview(look),
@@ -169,6 +176,7 @@ export class App {
     this.hud.reset();
     this.acc = this.hold = this.endWait = this.tense = this.splashes = 0;
     this.bot = undefined;
+    this.tracker = new RunTracker();
   }
 
   private loadShowcase(): void { this.load(SHOWCASE); }
@@ -189,15 +197,21 @@ export class App {
   }
 
   /** Before tactics exist there is nothing to prepare: straight into the water. */
-  choose(id: number): void {
-    if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', id);
-    else this.play(id);
+  private next(): void {
+    const run = nextRun(this.store.profile, LEVELS);
+    this.kinds.set(run.level, run.kind);
+    this.choose(run.level);
   }
 
-  play(id: number): void {
+  choose(level: Level): void {
+    if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
+    else this.play(level);
+  }
+
+  play(level: Level): void {
     if (!this.view) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    this.load(id);
+    this.load(level);
     this.setMode('play');
   }
 
@@ -217,7 +231,9 @@ export class App {
     const first = !Object.keys(p.stars).length;
     const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
-    const record = this.store.finish({ level: id, won, stars: g.stars, score, pearls, paths });
+    const { record } = this.store.finish({
+      kind: this.kinds.get(g.level) ?? 'level', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
+    });
     if (won && first) keepStorage();
     this.setMode('result');
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record });
@@ -226,6 +242,7 @@ export class App {
   private tick(): void {
     const input = this.bot ? this.bot(this.game) : this.controls.read();
     step(this.game, input);
+    this.tracker.watch(this.game);
     this.view.consume(this.game);
     const { events, combo } = this.game;
     this.sound.hear(events.list, events.length, combo);
@@ -285,6 +302,11 @@ export class App {
     } else if (phase === 'lost' && (this.endWait += dt) > 1.1) this.finish();
   }
 
+  /** The journey and the list of levels cover everything: drawing under them would only cost them frames. */
+  private hidden3d(): boolean {
+    return this.mode !== 'play' && (this.screens.name === 'journey' || this.screens.name === 'levels');
+  }
+
   /** A panel hides most of the scene: half the frames are plenty, and the phone stays cool. */
   private covered(): boolean {
     return this.mode !== 'play' && this.screens.name !== 'home' && this.screens.name !== 'wardrobe';
@@ -299,7 +321,7 @@ export class App {
       // Nothing is drawn or simulated behind the menu until its shaders are built.
       rest = this.covered() && !rest;
       owed += dt;
-      if (!rest) {
+      if (!rest && !this.hidden3d()) {
         if (this.view.ready || this.mode !== 'menu') this.frame(Math.min(0.1, owed));
         owed = 0;
       }
@@ -321,8 +343,7 @@ export class App {
   /** Development only: play `level` with a bot up to second `seconds`, deterministically. */
   fastForward(level: number | Level, kind: BotKind, seconds: number, extra = 0, difficulty: Difficulty = 'normal'): void {
     this.store.profile.difficulty = difficulty;
-    this.play(typeof level === 'number' ? level : level.id);
-    if (typeof level !== 'number') { this.load(level); this.setMode('play'); }
+    this.play(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level);
     this.bot = createBot(kind);
     const frames = Math.round((seconds + extra) * 60);
     for (let i = 0; i < frames; i++) {

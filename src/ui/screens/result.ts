@@ -20,9 +20,8 @@ export function result(ctx: Ctx, r: ResultData): View {
       return star;
     }));
   const score = h('b', {}, '0');
-  const next = r.won && ctx.levels.some((l) => l.id === r.level + 1);
-  const forward = next
-    ? button(t('next'), 'primary big', () => ctx.actions.choose(r.level + 1))
+  const forward = r.won
+    ? button(t('next'), 'primary big', ctx.actions.next)
     : button(t('retry'), 'primary big', ctx.actions.retry);
   let frame = 0;
   const started = performance.now();
@@ -43,8 +42,8 @@ export function result(ctx: Ctx, r: ResultData): View {
         h('div', {}, h('small', {}, t('ducks')), h('b', {}, String(r.ducks))),
         h('div', {}, h('small', {}, t('pearls')), h('b', {}, String(r.pearls)))),
       main(forward),
-      ...(next ? [button(t('retry'), 'big', ctx.actions.retry)] : []),
-      button(t('menu'), 'big', ctx.actions.menu),
+      ...(r.won ? [button(t('retry'), 'big', ctx.actions.retry)] : []),
+      button(t('journey'), 'big', () => { ctx.actions.menu(); ctx.go('journey'); }),
     ],
     dispose: () => cancelAnimationFrame(frame),
   };
