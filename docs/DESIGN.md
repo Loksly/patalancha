@@ -237,7 +237,28 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
-**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día y la racha).
+**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día).
+
+### 4.1 Fantasmas y retos
+
+**El fantasma.** Al repetir un nivel o un recorrido, tu mejor partida baja a tu lado: una bandada medio transparente que va por donde fuiste, cambia de formación cuando cambiaste y lleva encima su número de patos. En la preparación se puede elegir el de otro perfil del dispositivo, o ninguno.
+
+- Gana quien llega con **más patos**; si empatan, quien tenga más puntos. Al final se ven las dos cuentas, y si ganas, el fantasma saluda y se deshace en burbujas.
+- En una bifurcación puede irse por el otro camino, y se le ve alejarse: otra razón para repetir.
+- En el jefe se queda mirando desde el borde; solo se comparan los patos del final.
+- No estorba: pálido, por debajo de la Mugre y de los carteles, sin tapar el número propio y sin tocar nada.
+- Es barato de dibujar: un máximo de 40 patitos del modelo más sencillo, sin sombra y en una sola llamada. El patosaurio, una silueta.
+
+**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad, contra el fantasma. Puede jugar sin perfil, y al terminar devolver el reto.
+
+- **Sin servidor.** Los datos van detrás de la `#`, que el navegador no manda a ningún sitio. Máximo 2.000 caracteres.
+- **Sin datos personales.** Nunca se usa el nombre del perfil: al mandarlo se puede escribir un apodo de hasta 16 letras y, si se deja vacío, es «Un pato misterioso».
+- **Lo que llega en un enlace no es de fiar:** se valida campo a campo y con topes, y el apodo se pinta siempre como texto. Un enlace roto lleva al inicio con un aviso amable.
+- Un reto no da plumas ni insignias por la partida del otro; la tuya cuenta como cualquiera.
+
+**Cómo se guarda.** Se graba **lo que se vio**, no lo que se pulsó: cada 2 u de canal, la posición lateral, el número de patos y la formación. Son menos de 1 KB por partida. Repetir las pulsaciones no serviría: `Math.sin` y compañía no dan lo mismo en todos los navegadores, y cualquier retoque del juego estropearía las partidas viejas. Junto a la grabación va una huella del nivel: si el nivel ha cambiado, se compite solo contra el número y se dice.
+
+Se guarda la mejor partida de cada nivel por perfil, y las de los diez últimos recorridos.
 
 ### Formato de nivel
 
@@ -330,4 +351,4 @@ Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récor
 
 ## 11. Fuera de alcance
 
-Multijugador, cuentas, clasificación en línea, servidor, telemetría de los jugadores y pagos. (`npm run field` mide en los dispositivos propios durante el desarrollo; no se compila en la versión pública.) No es que falten: es que no van.
+Multijugador en directo, cuentas, clasificación en línea, servidor, telemetría de los jugadores y pagos. (`npm run field` mide en los dispositivos propios durante el desarrollo; no se compila en la versión pública.) No es que falten: es que no van.
