@@ -15,7 +15,7 @@ const BUBBLES = 48;
 /** What differs between a jacuzzi and a pot: the colour of the liquid and how lively it is. */
 interface Brew { middle: string; edge: string; pace: number }
 const SPA: Brew = { middle: '.16, .86, .72', edge: '.45, .24, .85', pace: 1 };
-const BROTH: Brew = { middle: '.95, .55, .08', edge: '.62, .13, .03', pace: 0.45 };
+const BROTH: Brew = { middle: '.93, .36, .03', edge: '.48, .06, .02', pace: 0.45 };
 
 const water = (w: number, length: number, brew: Brew) => new ShaderMaterial({
   uniforms: { uTime: clock }, transparent: true, depthWrite: false,
@@ -89,6 +89,8 @@ export function poolGroup(w: number, length: number, rubber: MeshStandardMateria
   ), rubber);
   const ball = new SphereGeometry(0.17, 8, 6), phase = new Float32Array(BUBBLES);
   const bubbles = new InstancedMesh(ball, froth(brew), BUBBLES);
+  // A simmer, not a jacuzzi: half the bubbles, so the broth and what floats in it show.
+  if (pot) bubbles.count = BUBBLES / 2;
   const m = new Matrix4();
   for (let i = 0; i < BUBBLES; i++) {
     // A sunflower spread: even, and never in rows.
