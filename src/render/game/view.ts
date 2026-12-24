@@ -638,7 +638,8 @@ export class GameView {
         pitch = air ? pitch : Math.sin(time * 8.4 + id) * 0.035;
         squash = 1 + Math.abs(Math.sin(time * 4.2 + id)) * 0.04 - flash * 0.1;
         white = Math.max(white * 0.4, born?.flash ?? 0);
-        jump = (air ? jump * 0.6 : jump * 0.5) + (born?.lift ?? 0);
+        // Too heavy to fly high.
+        jump = jump * (air ? 0.25 : 0.5) + (born?.lift ?? 0);
         if (born && !born.size) continue;
       }
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : id % 5 === 4 || i === captain ? this.mates : this.ducks;
