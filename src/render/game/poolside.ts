@@ -6,6 +6,8 @@ import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry
 import { Herd, toyMaterial } from '../materials';
 import { donut, drinks, divingBoard, flamingo, garland, garlandBulbs, lounger, mattress, palm, palmBulbs } from '../poolDecor';
 import type { WorldLook } from '../stage';
+import { rails } from './rails';
+import { Tubes } from './tube';
 
 export const POOL_NIGHT: WorldLook = {
   sky: [0x14104a, 0x6a48b8], fog: 0x1d1760, sun: 0xfff2ea, sunPower: 2.1, ambient: [0xd8dcff, 0x4830a0, 0.95],
@@ -150,6 +152,8 @@ const far = (portrait: boolean): number => (portrait ? 62 : 74);
 export class Poolside {
   readonly group = new Group();
   readonly grime = rimmed();
+  readonly tubes = new Tubes();
+  readonly rails = rails();
   private readonly time = { value: 0 };
   private readonly moonX = { value: 0 };
   /** Centre and radius of the moon on the wall. */
@@ -181,7 +185,7 @@ export class Poolside {
     this.loungers = herd(lounger(), 1);
     this.all = [...this.floats, this.palms, this.palmLights, this.boards, this.garlands, this.bulbs, this.loungers];
     this.pool = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), water(this.time, this.moonX));
-    this.group.add(this.wall, this.behind, this.pool, ...this.all.map((h) => h.mesh));
+    this.group.add(this.wall, this.behind, this.pool, this.tubes.group, this.rails.mesh, ...this.all.map((h) => h.mesh));
   }
 
   /** `near` is the flock distance, `deck` the height of the channel there; `until` is the finish, past which only the party round the tub stands. */
@@ -189,6 +193,7 @@ export class Poolside {
     // With less motion the lights and the water hold still.
     const t = reduced ? 0 : time, end = far(portrait), x0 = centre(near);
     this.time.value = t;
+    this.tubes.update(near, time);
     Object.assign(this.moonAt.value, portrait ? { x: -10, y: 4.2, z: 2.8 } : { x: -24, y: 7, z: 4.2 });
     this.moonX.value = x0 + this.moonAt.value.x;
     this.pool.position.set(x0, seaY, -near - (end - 24) / 2);

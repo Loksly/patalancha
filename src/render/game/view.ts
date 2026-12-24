@@ -245,7 +245,7 @@ export class GameView {
     this.told = false;
     this.hush = 0;
     this.game = game;
-    this.track = new Track(game.level);
+    this.track = new Track(game.level, this.reducedMotion);
     const kitchen = game.level.world === 2;
     const night = game.level.world === 3;
     this.stage.setWorld(night ? POOL_NIGHT : kitchen ? KITCHEN : BATHROOM);
@@ -253,6 +253,7 @@ export class GameView {
     this.kitchen.group.visible = kitchen;
     if (night && !this.poolside) this.stage.scene.add((this.poolside = new Poolside()).group);
     if (this.poolside) this.poolside.group.visible = night;
+    this.things.wrap = night ? (s, x) => this.poolside!.tubes.wrap(s, x) : undefined;
     // Purple on a blue night gets lost: there the Grime wears a lilac rim.
     for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = night ? this.poolside!.grime : this.rubber;
     this.ghosts = ghosts(game, this.track.forks);
@@ -289,6 +290,7 @@ export class GameView {
     this.stage.setPieces(pieces);
     this.falls.set(lips);
     this.catapults.set(lips);
+    if (this.poolside?.group.visible) this.poolside.tubes.set(lips, this.at, this.reducedMotion);
     for (const g of this.ghosts) {
       g.route = [...game.choices];
       g.route[g.fork] = g.path;
@@ -636,8 +638,11 @@ export class GameView {
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    const here = this.at(s), centre = here.x;
-    this.ride(game, s, here.y, dt);
+    this.ride(game, s, this.at(s).y, dt);
+    // In a tube the camera follows the bends from a distance, or it would be seasickness.
+    // It does lean after the flock up the wall, or a narrow screen would lose it.
+    const climbed = this.poolside?.group.visible ? this.poolside.tubes.wrap(s, game.flock.x) : null;
+    const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
     this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
@@ -650,6 +655,7 @@ export class GameView {
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
     this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.cascade.active);
     this.catapults.update(s, game.load, time, this.seaY);
+    if (this.poolside?.group.visible) this.poolside.rails.update(game.gates, s, this.at);
     if (this.poolside?.group.visible) this.poolside.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.at(s).y, time, this.cascade.active, portrait, this.reducedMotion);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
@@ -673,7 +679,8 @@ export class GameView {
   private ride(game: Game, s: number, y: number, dt: number): void {
     const air = game.air, shot = this.shot;
     let amount = 0;
-    if (air) {
+    // A tube is watched from behind all the way down.
+    if (air && air.item.kind !== 'tube') {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
       // While the spoon bends the camera is already on its way round, to watch it happen.
@@ -714,7 +721,8 @@ export class GameView {
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
+    const wall = this.poolside?.group.visible ? this.poolside.tubes.wrap(s, fx) : null;
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + 1.6, -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
     game.baths.forEach((bath, k) => {
@@ -756,7 +764,7 @@ export class GameView {
       let o = this.at(bs), lift = o.y, drift = o.x;
       const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
       if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
-      if (air && bs > air.from) {
+      if (air && air.item.kind !== 'tube' && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
@@ -801,7 +809,15 @@ export class GameView {
       }
       const skinned = id % 5 === 4 || i === captain;
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
-      const px = x + drift + spread, py = lift + bob * 0.045 + jump + float * (tier ? 2 : 1);
+      // Down a tube they ride its round wall.
+      const wall = this.poolside?.group.visible ? this.poolside.tubes.wrap(bs, x) : null;
+      if (wall) {
+        roll += wall.roll;
+        // Mostly the bend of the flock as a whole: each duck's own would draw it out into a string.
+        const whole = this.at(game.flock.s).x;
+        drift = whole + (drift - whole) * 0.25;
+      }
+      const px = (wall?.x ?? x) + drift + spread, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1);
       herd.put(px, py, z, yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
