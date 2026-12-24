@@ -11,6 +11,14 @@ const FOG = `
 const END = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
+const vec = (hex: number): string => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+/** The sky as seen at height `h` of a direction: one gradient, wherever it is looked at from. */
+const SKY = `
+  vec3 sky(float h){
+    vec3 low = ${vec(SKY_LOW)};
+    vec3 c = mix(low, vec3(0.9, 0.32, 0.55), smoothstep(-0.12, 0.3, h));
+    return mix(c, ${vec(SKY_TOP)}, smoothstep(0.1, 0.75, h));
+  }`;
 const fog = () => ({ uFog: { value: new Color(SKY_LOW) }, uTime: clock });
 
 const pipeVertex = `
@@ -90,16 +98,21 @@ export const roofMaterial = () => new ShaderMaterial({
     }`,
 });
 
-/** White water with bands racing out of the nozzle. */
+/** White water with bands racing out of the nozzle, edged dark so it reads over pale water. */
 export const jetMaterial = () => new ShaderMaterial({
+  side: DoubleSide,
   uniforms: { uTime: clock },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     uniform float uTime;
     varying vec2 vUv;
     void main(){
-      float run = fract(vUv.x * 4.0 - uTime * 4.0 + sin(vUv.y * 12.566) * 0.12);
-      gl_FragColor = vec4(mix(vec3(1.0), vec3(0.5, 0.85, 1.0), smoothstep(0.6, 0.95, run)), 1.0);
+      float run = fract(vUv.x * 4.0 - uTime * 3.2 + sin(vUv.y * 12.566) * 0.14);
+      vec3 c = mix(vec3(1.0), vec3(0.45, 0.82, 1.0), smoothstep(0.45, 0.95, run));
+      float edge = min(vUv.y, 1.0 - vUv.y);
+      // It breaks into tongues at the far end.
+      if (vUv.x > 0.78 + 0.2 * sin(vUv.y * 25.0)) discard;
+      gl_FragColor = vec4(mix(vec3(0.05, 0.1, 0.38), c, smoothstep(0.05, 0.09, edge)), 1.0);
       ${END}
     }`,
 });
@@ -155,19 +168,22 @@ export const poolMaterial = (radius: number) => {
   return { material, splash };
 };
 
-/** The open sea, far below everything. */
+/** The open sea, far below everything. It fades into the very colour of the sky behind, so no line parts them. */
 export const seaMaterial = () => new ShaderMaterial({
-  uniforms: fog(),
-  vertexShader: flatVertex,
+  uniforms: { uTime: clock },
+  vertexShader: 'varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `
-    varying vec2 vAt;
-    ${FOG}
+    varying vec3 vWorld;
+    ${SKY}
     ${CAUSTICS}
     void main(){
-      float swell = sin(vAt.x * 0.11 + uTime * 0.7) * sin(vAt.y * 0.09 - uTime * 0.5);
+      vec2 at = vWorld.xz;
+      float swell = sin(at.x * 0.11 + uTime * 0.7) * sin(at.y * 0.09 - uTime * 0.5);
       vec3 c = vec3(0.02, 0.27, 0.6) + vec3(0.0, 0.1, 0.12) * swell;
-      c += vec3(0.25, 0.65, 0.85) * caustic(vAt * 0.16) * 0.45;
-      gl_FragColor = vec4(fogged(c), 1.0);
+      c += vec3(0.25, 0.65, 0.85) * caustic(at * 0.16) * 0.45;
+      vec3 view = vWorld - cameraPosition;
+      c = mix(c, sky(normalize(view).y), smoothstep(60.0, 320.0, length(view)));
+      gl_FragColor = vec4(c, 1.0);
       ${END}
     }`,
 });
@@ -175,17 +191,12 @@ export const seaMaterial = () => new ShaderMaterial({
 export const skyMaterial = () => new ShaderMaterial({
   side: BackSide,
   depthWrite: false,
-  uniforms: { uTop: { value: new Color(SKY_TOP) }, uLow: { value: new Color(SKY_LOW) } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform vec3 uTop, uLow;
+    ${SKY}
     varying vec3 vDir;
     void main(){
-      float h = normalize(vDir).y;
-      vec3 c = mix(uLow, vec3(0.9, 0.32, 0.55), smoothstep(-0.25, 0.12, h));
-      c = mix(c, uTop, smoothstep(0.05, 0.6, h));
-      c = mix(uLow, c, smoothstep(-0.45, -0.2, h));
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(sky(normalize(vDir).y), 1.0);
       ${END}
     }`,
 });

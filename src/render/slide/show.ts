@@ -62,7 +62,7 @@ export class SlideShow {
   private readonly sun = new DirectionalLight(0xfff0d2, 2.4);
   /** Rings nearer to the camera than this are seen through: the flock is behind them. */
   private readonly near = { value: 0 };
-  private readonly materials = { trough: troughMaterial(), roof: roofMaterial(), jet: jetMaterial(), outline: new MeshBasicMaterial({ color: 0x14104a, side: 1 }), paint: toyMaterial({ roughness: 0.3, rim: 0.3, bleed: 0.3 }), flat: new MeshBasicMaterial({ vertexColors: true }) };
+  private readonly materials = { trough: troughMaterial(), roof: roofMaterial(), jet: jetMaterial(), paint: toyMaterial({ roughness: 0.3, rim: 0.3, bleed: 0.3 }), flat: new MeshBasicMaterial({ vertexColors: true }) };
   /** Where the flock was a step ago, to draw between the two. */
   private was = { s: 0, x: 0 };
   private now = { s: 0, x: 0 };
@@ -167,7 +167,6 @@ export class SlideShow {
     add(splits(course, def), this.materials.paint);
     const streams = jets(course, def);
     add(streams?.water ?? null, this.materials.jet);
-    add(streams?.edge ?? null, this.materials.outline);
     add(streams?.nozzles ?? null, this.materials.paint);
     this.streams = streams?.mouths ?? [];
     add(roofs(course, def), this.materials.roof);
@@ -245,7 +244,7 @@ export class SlideShow {
         this.trauma = 1;
         this.v.copy(this.landing);
         this.crowns[0]!.start(this.v.x, this.v.y, this.v.z);
-        this.crowns[0]!.group.scale.set(2.3, 2.8, 2.3);
+        this.crowns[0]!.group.scale.set(1.8, 2.2, 1.8);
         for (let i = 0; i < (this.low ? 110 : 300); i++) {
           const a = this.rng.range(0, Math.PI * 2), u = this.rng.range(1, 11);
           this.throw(this.v, Math.cos(a) * u, this.rng.range(6, 22), Math.sin(a) * u, this.rng.range(0.9, 1.9), this.rng.range(0.08, 0.28), i % 4 ? WHITE : CYAN);
@@ -270,60 +269,95 @@ export class SlideShow {
     }
   }
 
-  /** The flock's own place at `s`, `x` across: along the trough, or through the air past its lip. */
+  /** The flock's own place at `s`, `x` across the trough. */
   private place(s: number, x: number, h: number, out: Vector3, f = this.f): Vector3 {
-    const { def } = this.slide;
-    this.course.frame(s, f);
-    if (s <= def.lip) return this.course.point(f, x / RADIUS, h, out);
-    // Down into the middle of the pool, which the flock reaches as the rules call the splash.
-    const u = (s - def.lip) / (def.length - TRAIL - def.lip), v = Math.min(1, u), lip = this.course.frame(def.lip, this.g).at;
-    out.copy(lip).lerp(this.landing, u).addScaledVector(f.right, x);
-    out.y = lip.y + h + 5.5 * Math.sin(Math.PI * v) * (1 - v) - DROP * v * v;
+    return this.course.point(this.course.frame(Math.min(s, this.slide.def.lip), f), x / RADIUS, h, out);
+  }
+
+  /** How far through the flight, 0 to 1, lingering at the top: only what is drawn slows down. */
+  private flown(s: number): number {
+    const { lip, length } = this.slide.def, u = clamp((s - lip) / (length - lip));
+    return this.calm ? u : u + (0.65 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
+  }
+
+  /** Where the middle of the flock is, `p` through its flight from the lip to the pool. */
+  private midair(x: number, led: boolean, p: number, out: Vector3): Vector3 {
+    this.place(this.slide.def.lip - TRAIL - (led ? 2 : 0), x, 0.3, out);
+    const from = out.y;
+    out.lerp(this.landing, p);
+    out.y = from + (this.landing.y - from) * p * p + 4.5 * Math.sin(Math.PI * p);
     return out;
   }
 
   /** One swimmer's own axes, leaning back and turned `yaw`, at `dot` across and `at` down the slide. */
   private seat(at: number, dot: number, h: number, yaw: number, lean: number): void {
     this.place(at, dot, h, this.v);
-    const angle = at <= this.slide.def.lip ? dot / RADIUS : 0;
+    const angle = dot / RADIUS;
     this.x.copy(this.f.right).applyAxisAngle(this.f.ahead, angle);
     this.y.copy(this.f.up).applyAxisAngle(this.f.ahead, angle);
     this.z.copy(this.f.ahead).negate();
+    this.turn(yaw, lean);
+  }
+
+  /** Square to the world, then turned `yaw` and leaning back `lean`. */
+  private level(yaw: number, lean: number): void {
+    this.x.set(1, 0, 0); this.y.set(0, 1, 0); this.z.set(0, 0, 1);
+    this.turn(yaw, lean);
+  }
+
+  private turn(yaw: number, lean: number): void {
     this.x.applyAxisAngle(this.y, yaw); this.z.applyAxisAngle(this.y, yaw);
     this.y.applyAxisAngle(this.x, lean); this.z.applyAxisAngle(this.x, lean);
   }
 
-  private drawDucks(s: number, x: number, jumping: number, dt: number): void {
-    const g = this.slide, n = Math.min(DUCKS, g.ducks), led = g.ducks >= KING_AT;
-    const grown = 0.6 + 0.4 * Math.sqrt(n / DUCKS), landed = g.phase === 'splash' || g.phase === 'done';
+  private drawDucks(s: number, x: number, dt: number): void {
+    const g = this.slide, n = Math.min(DUCKS, g.ducks), led = g.ducks >= KING_AT, portrait = this.camera.aspect < 0.9;
+    const grown = 0.6 + 0.4 * Math.sqrt(n / DUCKS), landed = g.phase === 'splash' || g.phase === 'done', flying = g.phase === 'air';
     // The patosaurio goes first, and the flock makes room behind it.
-    const centre = s - TRAIL - (led ? 2 : 0);
+    const centre = s - TRAIL - (led ? 2 : 0), takeoff = g.def.lip - TRAIL - (led ? 2 : 0);
+    const p = flying ? this.flown(s) : 1, arc = Math.sin(Math.PI * p);
     let floats = 0;
     for (let i = 0; i < n; i++) {
-      const r = Math.sqrt((i + 0.5) / n) * grown, a = i * GOLDEN;
-      const dx = Math.cos(a) * r * BROAD, ds = Math.sin(a) * r * LONG;
-      // The wall of a split keeps them all on the flock's side.
-      let dot = x + dx;
-      const split = splitAt(g.def, centre + ds);
-      if (split >= 0 && g.sides[split] !== undefined) dot = g.sides[split]! * Math.max(0.6, g.sides[split]! * x + dx * 0.55 + 0.7);
+      const r = Math.sqrt((i + 0.5) / n) * grown, a = i * GOLDEN, c = Math.cos(a) * r, d = Math.sin(a) * r;
+      const dx = c * BROAD, ds = d * LONG;
       const bob = Math.sin(this.time * 9 + i * 2.4), floating = i % 5 === 2;
       // Mostly in profile, so eyes and beaks show; one in seven looks back to see who is coming.
       const yaw = (i % 7 === 3 ? 2.5 : (i % 2 ? 1 : -1) * (0.45 + (i % 3) * 0.28)) + Math.sin(this.time * 2.2 + i) * 0.18;
-      if (landed) {
-        // Flung wide, then bobbing about in the pool.
-        const out = 1 - Math.exp(-this.wet * 2.6), far = Math.sqrt((i + 0.5) / n) * POOL * 0.72;
-        this.v.copy(this.landing);
-        this.v.x += dx + (Math.cos(a) * far - dx) * out;
-        this.v.z += -ds + (Math.sin(a) * far + ds) * out;
-        this.v.y += 0.1 + Math.max(0, Math.sin(Math.min(1, this.wet * 1.4 + i * 0.012) * Math.PI)) * 3 + bob * 0.08;
-        this.x.set(1, 0, 0); this.y.set(0, 1, 0); this.z.set(0, 0, 1);
-        const turn = i + this.wet * (i % 2 ? 2 : -2) * Math.exp(-this.wet);
-        this.x.applyAxisAngle(this.y, turn); this.z.applyAxisAngle(this.y, turn);
+      if (!flying && !landed) {
+        // The wall of a split keeps them all on the flock's side.
+        let dot = x + dx;
+        const split = splitAt(g.def, centre + ds);
+        if (split >= 0 && g.sides[split] !== undefined) dot = g.sides[split]! * Math.max(0.6, g.sides[split]! * x + dx * 0.55 + 0.7);
+        this.seat(centre + ds, dot, (floating ? 0.3 : 0.02) + bob * 0.04, yaw, 0.3);
       } else {
-        this.seat(centre + ds, dot, (floating ? 0.3 : 0.02) + bob * 0.04 + jumping * (i % 5) * 0.3, yaw, 0.3 + jumping * Math.sin(this.time * 7 + i) * 0.5);
+        // Where it comes down, a loose ring of them round the middle of the pool.
+        this.w.copy(this.landing);
+        this.w.x += c * (portrait ? 2.8 : 5);
+        this.w.z -= d * 4;
+        this.w.y += 0.1;
+        if (flying) {
+          // Each on an arc of its own: they open out as they rise and close little as they fall.
+          this.place(takeoff + ds, x + dx, 0.05, this.v);
+          const from = this.v.y;
+          this.v.lerp(this.w, p);
+          this.v.x += c * (portrait ? 1.8 : 4.5) * arc;
+          this.v.z -= d * 1.5 * arc;
+          this.v.y = from + (this.w.y - from) * p * p + (2 + (d + 1) * (portrait ? 2.2 : 1.4) + (i % 3) * 0.4) * arc;
+          const wild = this.calm ? 0.25 : 1;
+          this.level(yaw + (i % 2 ? 1 : -1) * p * Math.PI * 2 * (this.calm ? 0 : 1 + (i % 3 === 0 ? 1 : 0)), 0.3 + arc * wild * 0.7 * Math.sin(i * 1.7 + p * 5));
+          this.y.applyAxisAngle(this.z, arc * wild * 0.6 * Math.sin(i * 2.9)); this.x.applyAxisAngle(this.z, arc * wild * 0.6 * Math.sin(i * 2.9));
+        } else {
+          // Flung wide, then bobbing about in the pool.
+          const out = 1 - Math.exp(-this.wet * 2.6), far = Math.sqrt((i + 0.5) / n) * POOL * 0.72;
+          this.v.copy(this.w);
+          this.v.x += (Math.cos(a) * far + this.landing.x - this.w.x) * out;
+          this.v.z += (Math.sin(a) * far + this.landing.z - this.w.z) * out;
+          this.v.y += Math.max(0, Math.sin(Math.min(1, this.wet * 1.4 + i * 0.012) * Math.PI)) * 3 + bob * 0.08;
+          this.level(yaw + this.wet * (i % 2 ? 2 : -2) * Math.exp(-this.wet), 0);
+        }
       }
-      // Bigger once off the slide: the camera is far above by then.
-      const size = DUCK * (1 + 0.8 * clamp(this.wet * 3 + (s - g.def.lip) / 14));
+      // Bigger once off the slide: there is nothing else to look at.
+      const size = DUCK * (landed ? 1.8 : 1 + 0.6 * clamp((s - g.def.lip) / 5));
       if (floating) {
         this.w.copy(this.v).addScaledVector(this.y, -0.02);
         this.m.makeBasis(this.g.right.copy(this.x).multiplyScalar(size), this.g.up.copy(this.y).multiplyScalar(size), this.g.ahead.copy(this.z).multiplyScalar(size)).setPosition(this.w);
@@ -342,12 +376,50 @@ export class SlideShow {
     boss.mesh.visible = led;
     if (!led) return;
     boss.born = Math.min(1, boss.born + dt * 2.5);
-    if (landed) {
+    let size = KING * (boss.born + 0.25 * Math.sin(boss.born * Math.PI));
+    if (flying) {
+      // Out in front and over them all, head over heels.
+      this.place(g.def.lip - 0.4, x, 0.1, this.v);
+      const from = this.v.y;
+      this.v.lerp(this.w.copy(this.landing).setZ(this.landing.z - 2), p);
+      // A short screen has less sky between the count and the flock.
+      const high = !portrait ? 7 : this.stage.gl.domElement.clientHeight < 700 ? 8.2 : 10.5 - Math.max(0, this.camera.aspect - 0.45) * 8;
+      this.v.y = from + (this.landing.y - from) * p * p + high * arc;
+      this.v.z -= 2.5 * arc;
+      size *= 1 + (portrait ? 0.9 : 1.3) * clamp(p * 4);
+      // Calm, it sits the fall out facing us.
+      this.level((this.calm ? Math.PI : 0) + Math.sin(p * 5) * 0.4, this.calm ? 0.2 : 0.2 - p * Math.PI * 2);
+      // It spins about its middle, not its feet.
+      this.v.y += 0.7 * size;
+      this.v.addScaledVector(this.y, -0.7 * size);
+    } else if (landed) {
       this.v.copy(this.landing).y += 0.1 + Math.sin(this.time * 3) * 0.1;
-      this.x.set(1, 0, 0); this.y.set(0, 1, 0); this.z.set(0, 0, 1);
-    } else this.seat(s - 0.4, x, 0.05 + Math.sin(this.time * 7) * 0.05 + jumping * 1.2, Math.sin(this.time * 2) * 0.25, 0.18);
-    const size = KING * (boss.born + 0.25 * Math.sin(boss.born * Math.PI));
+      size *= 1.5;
+      this.level(Math.PI, 0);
+    } else this.seat(s - 0.4, x, 0.05 + Math.sin(this.time * 7) * 0.05, Math.sin(this.time * 2) * 0.25, 0.18);
     boss.mesh.matrix.makeBasis(this.x.multiplyScalar(size), this.y.multiplyScalar(size), this.z.multiplyScalar(size)).setPosition(this.v);
+  }
+
+  /** The count rides just above the highest of them, never on top of the flock. */
+  private tally(width: number, height: number, bump: number): void {
+    const camera = this.camera, led = this.boss.mesh.visible;
+    let top = -1, across = 0;
+    const see = (lift: number) => {
+      this.v.setFromMatrixPosition(this.m);
+      this.v.y += lift;
+      this.v.project(camera);
+      if (this.v.z < 1 && this.v.y > top) top = this.v.y;
+    };
+    for (let i = 0; i < this.ducks.count; i++) {
+      this.ducks.getMatrixAt(i, this.m);
+      see(DUCK * 1.6);
+      across += this.v.x;
+    }
+    if (led) { this.m.copy(this.boss.mesh.matrix); see(this.m.getMaxScaleOnAxis() * 2.2); }
+    // Clear of the chain and its prize at the top of the screen.
+    const under = 1 - (2 * (height > width ? 185 : 92)) / height;
+    this.v.set(across / Math.max(1, this.ducks.count), Math.min(under, top + 52 / height), 0.9).unproject(camera);
+    this.labels.count(this.slide.ducks, false, bump, this.v.x, this.v.y, this.v.z, camera);
   }
 
   private drawRings(s: number): void {
@@ -426,7 +498,6 @@ export class SlideShow {
   private shoot(s: number, x: number, dt: number): void {
     const { def, phase } = this.slide, camera = this.camera;
     const portrait = camera.aspect < 0.9;
-    const air = clamp((s - def.lip) / 6);
     let shut = 0, fork = 0, gate = 0;
     for (const t of def.tubes) shut = Math.max(shut, Math.min(1, (s - t.s + 7) / 7, (t.s + t.length - s + 2) / 7));
     // Two seconds before a split the camera climbs and falls back, to show both mouths whole.
@@ -455,22 +526,28 @@ export class SlideShow {
     if (fork) this.frameGate(gate, fork);
     this.hold(s, x, fork);
 
-    if (air || phase !== 'slide') {
-      // Over the lip: up and behind, looking down into the pool, and then down with the splash.
-      this.course.frame(def.lip, this.f);
-      const fall = phase === 'slide' || phase === 'air' ? 0 : clamp(this.wet / 1.3), eased = 1 - (1 - fall) ** 3;
-      this.v.copy(this.f.at);
-      this.v.y += 10 + (portrait ? 2 : 0);
-      this.v.z += 2;
-      this.v.x += 2;
-      this.x.copy(this.landing);
-      this.x.y += portrait ? 13 : 7;
-      this.x.z += portrait ? 26 : 21;
-      this.v.lerp(this.x, eased);
-      camera.position.lerp(this.v, air);
-      camera.up.lerp(this.y.set(0, 1, 0), air).normalize();
-      this.v.copy(this.landing).lerp(this.place(Math.min(s, def.length) - TRAIL * (1 - fall), x, 0, this.x), (1 - fall) * 0.6);
-      this.w.lerp(this.v, air);
+    if (phase !== 'slide') {
+      // Over the lip the camera goes with them, close, and down as they fall; then it draws back with the splash.
+      const led = this.slide.ducks >= KING_AT, p = phase === 'air' ? this.flown(s) : 1;
+      this.midair(x, led, p, this.anchor);
+      const away = portrait ? 17 : 14.5;
+      this.v.set(0.1, 0.5, 0.86).normalize().multiplyScalar(away).add(this.anchor);
+      this.x.copy(this.anchor);
+      this.x.y += portrait ? 3.6 : 4.2;
+      this.x.z -= 1;
+      if (phase !== 'air') {
+        const pull = 1 - (1 - clamp(this.wet / 0.9)) ** 3;
+        this.z.copy(this.landing);
+        this.z.y += portrait ? 14 : 8;
+        this.z.z += portrait ? 27 : 21;
+        this.v.lerp(this.z, pull);
+        this.z.copy(this.landing).y += portrait ? 2.5 : 2;
+        this.x.lerp(this.z, pull);
+      }
+      const off = clamp(p / 0.14), blend = off * off * (3 - 2 * off);
+      camera.position.lerp(this.v, blend);
+      this.w.lerp(this.x, blend);
+      camera.up.lerp(this.y.set(0, 1, 0), blend).normalize();
     }
     const k = this.calm ? 0 : this.trauma * this.trauma, n = (p: number) => Math.sin(this.time * 41 + p) * Math.sin(this.time * 27 + p * 2.3);
     camera.position.x += n(1) * k * 1.4;
@@ -502,10 +579,9 @@ export class SlideShow {
     this.pulse = Math.max(0, this.pulse - dt * 5);
     this.trauma = Math.max(0, this.trauma - dt * 1.2);
     const s = this.was.s + (this.now.s - this.was.s) * alpha, x = this.was.x + (this.now.x - this.was.x) * alpha;
-    const jumping = g.phase === 'air' ? Math.sin(Math.PI * Math.min(1, (s - g.def.lip) / (g.def.length - g.def.lip))) : 0;
     this.camera.aspect = width / height;
     this.shoot(s, x, dt);
-    this.drawDucks(s, x, jumping, dt);
+    this.drawDucks(s, x, dt);
     this.drawRings(s);
     // Spray off both sides of the flock, and out of the nozzles coming up.
     if (g.phase === 'slide' && !this.calm) {
@@ -514,15 +590,15 @@ export class SlideShow {
         this.burst(this.v, 2, 3, 0.11, WHITE, SLIDE_SPEED * 0.6);
       }
       for (const m of this.streams) {
-        if (m.s - s > 16 || m.s - s < -2 || this.rng.next() > dt * (this.low ? 6 : 18)) continue;
+        if (m.s - s > 16 || m.s - s < -2 || this.rng.next() > dt * (this.low ? 8 : 24)) continue;
         const u = this.rng.range(7, 11);
-        this.throw(m.at, m.towards.x * u, m.towards.y * u + 2, m.towards.z * u, 0.6, this.rng.range(0.14, 0.26), WHITE);
+        this.throw(m.at, m.towards.x * u, m.towards.y * u + 1, m.towards.z * u, 0.45, this.rng.range(0.14, 0.26), WHITE);
       }
     }
     this.water.splash.value = g.phase === 'splash' || g.phase === 'done' ? this.wet : -1;
     if (this.wet > 0.3 && this.wet - dt <= 0.3) {
       this.crowns[1]!.start(this.landing.x, this.landing.y, this.landing.z);
-      this.crowns[1]!.group.scale.set(1.2, 1.8, 1.2);
+      this.crowns[1]!.group.scale.set(1, 1.5, 1);
     }
     for (const crown of this.crowns) crown.update(dt);
     this.fireworks(dt);
@@ -532,11 +608,7 @@ export class SlideShow {
     // What the rings must not hide: from the camera to a little past the front of the flock.
     this.near.value = -this.v.copy(this.anchor).applyMatrix4(this.camera.matrixWorldInverse).z + TRAIL + 0.8;
     this.labels.begin(width, height);
-    if (g.phase !== 'done') {
-      if (g.phase === 'splash') this.v.copy(this.landing).setY(this.landing.y + 6);
-      else this.place(s - TRAIL - 1.2, x, 2.4, this.v);
-      this.labels.count(g.ducks, false, this.pulse, this.v.x, this.v.y, this.v.z, this.camera);
-    }
+    if (g.phase !== 'done') this.tally(width, height, this.pulse);
     this.labels.end(dt, this.camera);
     if (!render) return;
     this.stage.timer.begin();

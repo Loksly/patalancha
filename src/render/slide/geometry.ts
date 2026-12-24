@@ -1,6 +1,6 @@
 /** Everything about a slide that never moves, built once when it is loaded. */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, TorusGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SlideDef, Span } from '../../sim/slide';
@@ -38,31 +38,46 @@ export const trough = (course: Course, def: SlideDef): BufferGeometry =>
 export const roofs = (course: Course, def: SlideDef): BufferGeometry | null =>
   def.tubes.length ? mergeGeometries(def.tubes.map((t) => sweep(course, t.s, t.s + t.length, WALL, Math.PI * 2 - WALL, 22, () => 2))) : null;
 
+/** One flat colour a triangle, so a stripe ends on a clean line. `pick` is told its centre and how it faces. */
+function striped(g: BufferGeometry, pick: (centre: Vector3, i: number) => Color): BufferGeometry {
+  const out = g.index ? g.toNonIndexed() : g, p = out.getAttribute('position'), colors = new Float32Array(p.count * 3);
+  const centre = new Vector3(), v = new Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    centre.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) centre.add(v.fromBufferAttribute(p, i + k));
+    const color = pick(centre.divideScalar(3), i);
+    for (let k = 0; k < 3; k++) color.toArray(colors, (i + k) * 3);
+  }
+  out.setAttribute('color', new BufferAttribute(colors, 3));
+  return out;
+}
+
 /** The fat candy rims along the top of both walls. */
 export function rims(course: Course, def: SlideDef): BufferGeometry {
   const red = new Color(0xff3f6c), white = new Color(0xffffff), dark = new Color(0x1a1650);
   const parts: BufferGeometry[] = [], f = frame(), v = new Vector3(), centre = new Vector3();
-  const SIDES = 8, rows = Math.ceil(def.lip + 24) + 1;
+  const SIDES = 8, STEP = 0.75, rows = Math.ceil((def.lip + 24) / STEP) + 1;
   for (const side of [-1, 1]) {
-    const position = new Float32Array(rows * (SIDES + 1) * 3), color = new Float32Array(rows * (SIDES + 1) * 3), index: number[] = [];
+    const position = new Float32Array(rows * (SIDES + 1) * 3), index: number[] = [];
     for (let i = 0; i < rows; i++) {
-      const s = -24 + i;
+      const s = -24 + i * STEP;
       course.frame(Math.min(s, def.lip), f);
       course.point(f, side * WALL, 0, centre);
       for (let j = 0; j <= SIDES; j++) {
-        const t = (j / SIDES) * Math.PI * 2, k = (i * (SIDES + 1) + j) * 3;
-        v.copy(centre).addScaledVector(f.right, Math.cos(t) * 0.36).addScaledVector(f.up, Math.sin(t) * 0.36).toArray(position, k);
-        // Candy stripes, and a dark underside so it reads against the sky.
-        const c = Math.sin(t) < -0.6 ? dark : Math.floor((s + 24) / 3) % 2 ? red : white;
-        c.toArray(color, k);
+        const t = (j / SIDES) * Math.PI * 2;
+        v.copy(centre).addScaledVector(f.right, Math.cos(t) * 0.36).addScaledVector(f.up, Math.sin(t) * 0.36).toArray(position, (i * (SIDES + 1) + j) * 3);
         if (i && j) { const q = i * (SIDES + 1) + j; index.push(q - SIDES - 2, q - 1, q, q - SIDES - 2, q, q - SIDES - 1); }
       }
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(position, 3));
-    g.setAttribute('color', new BufferAttribute(color, 3));
     g.setIndex(index);
-    parts.push(g);
+    // Candy stripes four rows long, and a dark underside so it reads against the sky.
+    const perRow = SIDES * 6;
+    parts.push(striped(g, (_c, i) => {
+      const row = Math.floor(i / perRow), around = (Math.floor(i / 6) % SIDES) + 0.5;
+      return Math.sin((around / SIDES) * Math.PI * 2) < -0.6 ? dark : Math.floor(row / 4) % 2 ? red : white;
+    }));
   }
   return mergeGeometries(parts)!;
 }
@@ -142,57 +157,57 @@ export function splits(course: Course, def: SlideDef): BufferGeometry | null {
   return parts.length ? mergeGeometries(parts.map((g) => { if (!g.getAttribute('normal')) g.computeVertexNormals(); return g; })) : null;
 }
 
-export interface Jets { water: BufferGeometry; edge: BufferGeometry; nozzles: BufferGeometry; /** Where each stream leaves the wall, and how far down the slide. */ mouths: { s: number; at: Vector3; towards: Vector3 }[] }
+export interface Jets { water: BufferGeometry; nozzles: BufferGeometry; /** Where each stream leaves the wall, and how far down the slide. */ mouths: { s: number; at: Vector3; towards: Vector3 }[] }
 
-/** Thick streams shot across the trough, each from a nozzle on the wall it comes out of. */
+/**
+ * One big nozzle a jet, and its water fanning flat over the floor, under the rings: the push is read off
+ * the water without hiding what is to be caught.
+ */
 export function jets(course: Course, def: SlideDef): Jets | null {
-  const water: BufferGeometry[] = [], edge: BufferGeometry[] = [], nozzles: BufferGeometry[] = [], mouths: Jets['mouths'] = [];
+  const water: BufferGeometry[] = [], nozzles: BufferGeometry[] = [], mouths: Jets['mouths'] = [];
   const f = frame(), v = new Vector3(), up = new Vector3(0, 1, 0);
-  const SEGMENTS = 20, SIDES = 8, RADIUS_OUT = 0.34;
+  const ALONG = 18, ACROSS = 6;
   for (const jet of def.jets) {
-    for (let s = jet.s + 1.5; s < jet.s + jet.length; s += 3) {
-      const path: Vector3[] = [];
-      for (let i = 0; i <= 8; i++) {
-        const u = i / 8;
-        course.frame(s + u * 1.6, f);
-        path.push(course.point(f, -jet.push * (1.12 - 1.45 * u), 0.55 + 1.15 * Math.sin(u * Math.PI) - 0.4 * u, new Vector3()));
+    const s = jet.s + jet.length / 2;
+    const position: number[] = [], uv: number[] = [], index: number[] = [];
+    for (let i = 0; i <= ALONG; i++) {
+      const u = i / ALONG, angle = -jet.push * (1.08 - 1.4 * u), h = 0.12 + 0.65 * (1 - u) ** 3, wide = 0.45 + 2.3 * u;
+      for (let j = 0; j <= ACROSS; j++) {
+        const t = j / ACROSS;
+        course.frame(s + (t - 0.5) * 2 * wide, f);
+        course.point(f, angle, h + 0.12 * Math.sin(t * Math.PI), v);
+        position.push(v.x, v.y, v.z);
+        uv.push(u, t);
+        if (i && j) { const q = i * (ACROSS + 1) + j; index.push(q - ACROSS - 2, q - ACROSS - 1, q, q - ACROSS - 2, q, q - 1); }
       }
-      const curve = new CatmullRomCurve3(path);
-      // The same tube twice: the dark one a little fatter and seen from inside, as an outline.
-      for (const [list, fat] of [[water, 1], [edge, 1.45]] as const) {
-        const g = new TubeGeometry(curve, SEGMENTS, RADIUS_OUT, SIDES);
-        const p = g.getAttribute('position');
-        for (let i = 0; i < p.count; i++) {
-          const u = Math.floor(i / (SIDES + 1)) / SEGMENTS;
-          curve.getPointAt(u, v);
-          const k = (0.65 + 0.75 * u * u) * fat;
-          p.setXYZ(i, v.x + (p.getX(i) - v.x) * k, v.y + (p.getY(i) - v.y) * k, v.z + (p.getZ(i) - v.z) * k);
-        }
-        list.push(g);
-      }
-      const towards = curve.getTangentAt(0), place = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(up, towards)).setPosition(path[0]!);
-      for (const [geometry, color] of [
-        [new CylinderGeometry(0.46, 0.62, 0.9, 14), 0xffc61a], [new TorusGeometry(0.5, 0.15, 8, 20).rotateX(Math.PI / 2).translate(0, 0.45, 0), 0x14104a],
-        [new TorusGeometry(0.66, 0.15, 8, 20).rotateX(Math.PI / 2).translate(0, -0.35, 0), 0x14104a],
-      ] as const) nozzles.push(painted(geometry, color).applyMatrix4(place));
-      mouths.push({ s, at: path[0]!.clone().addScaledVector(towards, 0.55), towards });
     }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(index);
+    water.push(g);
+    course.frame(s, f);
+    const at = course.point(f, -jet.push * 1.14, 0.75, new Vector3()), towards = course.point(f, -jet.push * 0.6, 0.6, new Vector3()).sub(at).normalize();
+    const place = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(up, towards)).setPosition(at);
+    for (const [geometry, color] of [
+      [new CylinderGeometry(0.72, 0.98, 1.3, 18), 0xffc61a],
+      [new TorusGeometry(0.8, 0.22, 8, 24).rotateX(Math.PI / 2).translate(0, 0.65, 0), 0x14104a],
+      [new TorusGeometry(1.04, 0.22, 8, 24).rotateX(Math.PI / 2).translate(0, -0.55, 0), 0x14104a],
+    ] as const) nozzles.push(painted(geometry, color).applyMatrix4(place));
+    mouths.push({ s, at: at.clone().addScaledVector(towards, 0.8), towards });
   }
-  return water.length ? { water: mergeGeometries(water)!, edge: mergeGeometries(edge)!, nozzles: mergeGeometries(nozzles)!, mouths } : null;
+  return water.length ? { water: mergeGeometries(water)!, nozzles: mergeGeometries(nozzles)!, mouths } : null;
 }
 
 /** The inflatable edge of the pool, striped like the rims of the slide. */
 export function poolRim(radius: number): BufferGeometry {
-  const g = new TorusGeometry(radius, 1.25, 12, 96).rotateX(-Math.PI / 2), p = g.getAttribute('position');
-  const red = new Color(0xff3f6c), white = new Color(0xffffff), colors = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const stripe = Math.floor((Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI * 2) + 0.5) * 24) % 2;
-    const under = p.getY(i) < -0.6 ? 0.55 : 1;
-    (stripe ? red : white).toArray(colors, i * 3);
-    for (let k = 0; k < 3; k++) colors[i * 3 + k]! *= under;
-  }
-  g.setAttribute('color', new BufferAttribute(colors, 3));
-  return g;
+  // Four segments a stripe, so each boundary is an edge of the mesh.
+  const STRIPES = 24, g = new TorusGeometry(radius, 1.25, 12, STRIPES * 4).rotateX(-Math.PI / 2);
+  const red = new Color(0xff3f6c), white = new Color(0xffffff), redUnder = red.clone().multiplyScalar(0.55), whiteUnder = white.clone().multiplyScalar(0.55);
+  return striped(g, (c) => {
+    const stripe = Math.floor((Math.atan2(c.z, c.x) / (Math.PI * 2) + 1) * STRIPES) % 2;
+    return c.y < -0.6 ? (stripe ? redUnder : whiteUnder) : stripe ? red : white;
+  });
 }
 
 /** Giant swim rings round the trough every so often: something to hurtle through. */
