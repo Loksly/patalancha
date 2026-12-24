@@ -217,6 +217,8 @@ Una gota de aceite de freír, enorme, dorada y brillante, con gorro de cocinero 
 
 - **La tapa** cubre siempre medio canal. Las gotas y bombas que llegan por ese lado rebotan con un *clonc* y no hacen nada. Se la cambia de mano a ratos, avisando 0,9 s antes: la tapa tiembla y su sombra cruza el agua.
 - **El tenedor** cae en una columna de 2,6 de ancho, **siempre en el lado sin tapa** y donde esté la bandada en ese momento. Fuera de la columna no toca a nadie: basta con apartarse, o ir en Fila y hacerlo por poco. Se queda **clavado 2 s**, y mientras tira de él baja la tapa: se le puede dar por los dos lados y a daño ×2.
+- **La tapa se abolla.** Cada golpe que para la deja peor (se ve en tres pasos) y al final sale despedida con un gong: 2 s con las manos vacías. Así, quien no entienda la tapa también avanza.
+- **Con pocos patos**, menos de 150, las puertas que entran dan 40 más. En Marejada, no.
 - **El aceitazo** deja dos manchas que duran 5 s. No quitan patos: sobre ellas la bandada patina y tarda en obedecer. Nunca tapan las dos salidas a la vez.
 - **Refugio.** El lado de la tapa es seguro, pero allí no se le hace nada: sirve para esperar un golpe, no para ganar.
 
@@ -255,6 +257,17 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
 **Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (§4.2).
+
+#### La Piscina
+
+De noche, en la fiesta de un hotel. El canal cruza una piscina enorme y todo lo que se ve brilla: es el mundo más oscuro y el más colorido. **Lo importante siempre es lo más luminoso:** patos, Mugre y puertas se leen antes que el decorado, que se queda en siluetas con un borde de luz.
+
+- **Agua:** azul eléctrico con focos sumergidos que laten despacio; el canal, un tono más claro que el mar. Reflejos alargados de cian y magenta.
+- **Bordes:** corcho de calles de natación, en cian y magenta que se encienden por tramos cuando pasa la bandada.
+- **Decorado:** flamencos y rosquillas hinchables, colchonetas, palmeras con bombillas, guirnaldas de luces cruzando de lado a lado, vasos con sombrilla, un trampolín, y al fondo la silueta del hotel con ventanas que se encienden y se apagan. Luna grande y pocas estrellas.
+- **Pieza grande del cambio de canal: El Tubo** (§2.8), de plástico translúcido con anillos de neón que se encienden al paso.
+- **Nada de luces de verdad:** todo es color que brilla. Tiene que costar lo mismo que La Cocina.
+- **Destellos:** ninguno pasa de tres por segundo, y con «menos movimiento» no late nada.
 
 ### 4.1 Fantasmas y retos
 
