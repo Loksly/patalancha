@@ -49,10 +49,14 @@ export class Cascade {
     forge.order(['tubGlass'], tub.glass);
     forge.order(['tubRim'], tub.rim);
     forge.order(['dishRim'], tub.dishRim);
-    forge.order(['kitchen', 'slice', 0xffffff], tub.lemon);
     this.fall = waterfallMesh(9.4, -FLOOR - 1.5, 4.5);
     this.group.add(this.tub, this.fall);
     this.group.visible = false;
+  }
+
+  /** La Cocina serves a dish with a slice of lemon, whose model travels with that world. */
+  dress(forge: Forge): void {
+    forge.order(['kitchen', 'slice', 0xffffff], this.bath.lemon);
   }
 
   /** The tub stands ready before the end, so it comes into view on the way there. */

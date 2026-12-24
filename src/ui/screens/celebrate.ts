@@ -7,9 +7,8 @@ import { t } from '../../i18n';
 import { duckKey } from '../../render/portraits';
 import { place, RANKS, tileNumber, type Medal } from '../../progress';
 import { h } from '../dom';
-import { badgeName, medal, tierName } from '../medals';
+import { badgeName, medal, tierName, featherIcon } from '../medals';
 import { button, main, type Ctx } from './kit';
-import { featherIcon } from './journey';
 
 /** The best three, and a count of the rest. */
 export function medalRow(medals: readonly Medal[]): HTMLElement {

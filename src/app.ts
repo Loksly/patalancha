@@ -16,7 +16,9 @@ import type { Quality } from './render/stage';
 import { slideFor } from './levels/slide';
 import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
 import type { SlideShow } from './render/slide/show';
-import { SlideHud } from './ui/slideHud';
+import type { SlideHud } from './ui/slideHud';
+import { ALL_PARTS, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
+import { recover } from './pwa/recover';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
 import { EDGE } from './sim/constants';
@@ -105,7 +107,7 @@ export class App {
         apply: () => this.apply(),
         preview: (look) => this.preview(look),
       },
-    });
+    }, (part) => this.need(part));
     document.body.append(this.skip, this.screens.root, this.toast);
     this.controls.onPause = () => (this.mode === 'play' ? this.pause() : this.mode === 'pause' ? this.resume() : this.screens.back());
     this.controls.onAny = () => { if (this.mode === 'play' && this.view.cascading) this.view.skipCascade(); };
@@ -141,6 +143,7 @@ export class App {
       // Put the flock in place without drawing, so the first pictures already have everyone in them.
       this.frame(0, false);
       this.prepared = this.view.prepare();
+      void this.prepared.then(() => this.prefetch());
       if (this.screens.name === 'wardrobe') this.screens.refresh();
       done();
     }, 0))));
@@ -160,6 +163,53 @@ export class App {
     }
     this.incoming = { level, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(level) };
     this.screens.challenge(this.incoming);
+  }
+
+  /** Ask for a part that is wanted now. False if it cannot be had, and then the player is told. */
+  private async need(part: PartName): Promise<boolean> {
+    try {
+      await parts.load(part);
+      return true;
+    } catch {
+      this.lost();
+      return false;
+    }
+  }
+
+  private lost(): void {
+    if (!recover()) this.say(t('loadFailed'));
+  }
+
+  /** Everything the first run did not need, one part per quiet moment. */
+  private async prefetch(): Promise<void> {
+    for (const part of ALL_PARTS) {
+      await new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 500 }) : setTimeout(done, 200)));
+      // Nobody is waiting yet: a failure here is dealt with when the part is wanted.
+      await parts.load(part).catch(() => {});
+    }
+    await this.settleWorlds();
+  }
+
+  /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
+  private async settleWorlds(): Promise<void> {
+    for (const world of [1, 2] as const) {
+      const got = parts.get(WORLD_PARTS[world]);
+      if (got && this.mode === 'menu') await this.view.mount(world, got.part);
+    }
+  }
+
+  private async stage(world: World): Promise<boolean> {
+    await this.booted;
+    await this.prepared;
+    if (!await this.need(WORLD_PARTS[world])) return false;
+    await this.view.mount(world, parts.get(WORLD_PARTS[world])!.part);
+    return true;
+  }
+
+  /** Development only: have everything at hand before jumping anywhere. */
+  async loadAll(): Promise<void> {
+    await Promise.all(ALL_PARTS.map((part) => parts.load(part)));
+    await this.settleWorlds();
   }
 
   /** A newer version is waiting. It is only ever offered on the home screen, so no run is cut short. */
@@ -187,8 +237,7 @@ export class App {
       this.hud.show(shown);
       this.screens.root.before(this.hud.root);
       this.slideHud?.root.remove();
-      this.slideHud = new SlideHud(() => this.pause());
-      this.screens.root.before(this.slideHud.root);
+      this.slideHud = undefined;
       this.skip.textContent = t('skip');
     }
     const reduced = s.motion === 'reduced' || (s.motion === 'auto' && this.motion.matches);
@@ -273,6 +322,8 @@ export class App {
     this.loadShowcase();
     this.setMode('menu');
     this.screens.show('home');
+    // A part that arrived during a run could not be staged then.
+    void this.settleWorlds();
   }
 
   private next(): void {
@@ -296,8 +347,21 @@ export class App {
     else this.play(level);
   }
 
+  /** Into the water; if the level's world has not arrived yet, after waiting for it where one prepares. */
   play(level: Level, against?: Dare, wave?: string): void {
     if (!this.view) return;
+    const world = worldNeeded(level);
+    if (!world || this.view.mounted(world)) { this.start(level, against, wave); return; }
+    if (this.screens.name !== 'prep') this.screens.show('prep', level);
+    const visit = this.screens.wait();
+    void this.stage(world).then((ok) => {
+      if (visit !== this.screens.visit) return;
+      if (ok) this.start(level, against, wave);
+      else this.screens.idle();
+    });
+  }
+
+  private start(level: Level, against?: Dare, wave?: string): void {
     (document.activeElement as HTMLElement | null)?.blur();
     this.load(level, against, wave);
     this.setMode('play');
@@ -325,6 +389,21 @@ export class App {
   /** Down the slide of this rank. */
   slide(rank: number, n: number): void {
     if (!this.view) return;
+    const got = parts.get('slide');
+    if (!got) {
+      const visit = this.screens.wait();
+      void this.need('slide').then((ok) => {
+        if (visit !== this.screens.visit) return;
+        if (ok) this.slide(rank, n);
+        else this.screens.idle();
+      });
+      return;
+    }
+    this.view.slideScene = got.SlideShow;
+    if (!this.slideHud) {
+      this.slideHud = new got.SlideHud(() => this.pause());
+      this.screens.root.before(this.slideHud.root);
+    }
     (document.activeElement as HTMLElement | null)?.blur();
     this.quality.calm();
     this.controls.reset();
@@ -371,6 +450,8 @@ export class App {
 
   /** Development only: ride slide `n` of `rank` with a bot up to second `seconds`. */
   slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number): void {
+    // Guarded so that the bots, which only tests and development use, stay out of the download.
+    if (!import.meta.env.DEV) return;
     this.slide(rank, n);
     this.ride!.bot = slideBot(kind);
     const frames = Math.round(seconds * 60);
@@ -541,6 +622,7 @@ export class App {
 
   /** Development only: play `level` with a bot up to second `seconds`, deterministically. */
   fastForward(level: number | Level, kind: BotKind, seconds: number, extra = 0, difficulty: Difficulty = 'normal'): void {
+    if (!import.meta.env.DEV) return;
     this.store.profile.difficulty = difficulty;
     this.play(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level);
     this.bot = createBot(kind);

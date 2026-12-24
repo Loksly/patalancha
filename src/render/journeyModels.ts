@@ -1,12 +1,11 @@
 /**
- * What stands beside the path of the journey and nowhere else: an eggshell for the first rank and a few
- * things from each world. Same clay as everything else, looking towards +Z, about two units across.
+ * What stands beside the path of the journey and nowhere else: a few things from each world. Same clay as everything else, looking towards +Z, about two units across.
  */
 import { BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { place } from './models';
-import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
+import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, roundBox, sculpt, sphere, tinted } from './sculpt';
 
-export type JourneyModel = 'shell' | 'plinth' | 'lemon' | 'mug' | 'pot' | 'plates' | 'candle' | 'flamingo' | 'palm' | 'pipe' | 'mushroom' | 'cloud';
+export type JourneyModel = 'plinth' | 'lemon' | 'mug' | 'pot' | 'plates' | 'candle' | 'flamingo' | 'palm' | 'pipe' | 'mushroom' | 'cloud';
 
 const CELL = 0.05;
 const orb = (r: number, color: number, x: number, y: number, z: number, sx = 1, sy = sx, sz = sx) =>
@@ -14,17 +13,6 @@ const orb = (r: number, color: number, x: number, y: number, z: number, sx = 1, 
 
 export function journeyGeometry(kind: JourneyModel): BufferGeometry {
   switch (kind) {
-    case 'shell': {
-      // The bottom half of an egg, broken in a zigzag, big enough for a duck to sit in.
-      const outer = ellipsoid(0, 0.55, 0, 0.82, 0.86, 0.9), inner = ellipsoid(0, 0.55, 0, 0.74, 0.78, 0.82);
-      const cut: Sdf = (x, y, z) => {
-        const a = (Math.atan2(x, z) / (Math.PI * 2)) * 9, tooth = Math.abs((a - Math.floor(a)) * 2 - 1);
-        return (0.5 + tooth * 0.3 - y) * 0.6;
-      };
-      const half: Sdf = (x, y, z) => Math.max(outer(x, y, z), -inner(x, y, z), -cut(x, y, z));
-      return fuse(sculpt(half, { bounds: [-0.95, -0.35, -1.05, 0.95, 1.0, 1.05], cell: 0.038, color: 0xfff1d8, ao: 0.45 }),
-        orb(0.1, 0xf2cf96, 0.5, 0.25, 0.68, 1, 1, 0.3), orb(0.07, 0xf2cf96, -0.35, 0.05, 0.72, 1, 1, 0.3), orb(0.06, 0xf2cf96, -0.66, 0.4, 0.42, 0.4, 1, 1));
-    }
     case 'plinth': return fuse(
       tinted(new CylinderGeometry(0.95, 1.08, 0.3, 40), 0xf4f7ff, place(0, -0.15, 0)),
       tinted(new CylinderGeometry(0.78, 0.82, 0.2, 40), 0xf4f7ff, place(0, 0.06, 0)),

@@ -7,6 +7,7 @@ import { BufferGeometry } from 'three';
 import type { Herd } from './materials';
 import { unpack } from './geometryWire';
 import { build, type Recipe } from './recipes';
+import workerUrl from 'virtual:sculpt-worker';
 import type { Delivery, Order } from './sculpt.worker';
 
 interface Job { id: number; recipe: Recipe; use: (g: BufferGeometry) => void; urgent: boolean }
@@ -48,13 +49,20 @@ export class Forge {
     for (const job of [...this.waiting.values()]) if (job.urgent || !this.worker) this.make(job);
   }
 
+  private readonly idlers: (() => void)[] = [];
+  /** Resolves once everything ordered so far has arrived. */
+  settled(): Promise<void> {
+    return this.waiting.size ? new Promise((done) => this.idlers.push(done)) : Promise.resolve();
+  }
+
   private hire(): void {
     if (this.worker || typeof Worker === 'undefined') return;
     try {
-      const worker = new Worker(new URL('./sculpt.worker.ts', import.meta.url), { type: 'module' });
+      const worker = new Worker(workerUrl, { type: 'module' });
       worker.onmessage = (e: MessageEvent<Delivery>) => {
         const job = this.waiting.get(e.data.id);
         if (!job) return;
+        if (!e.data.wire) { this.make(job); return; }
         this.waiting.delete(job.id);
         job.use(unpack(e.data.wire));
         this.settle();
@@ -83,7 +91,9 @@ export class Forge {
   }
 
   private settle(): void {
-    if (this.waiting.size || !this.done) return;
+    if (this.waiting.size) return;
+    for (const done of this.idlers.splice(0)) done();
+    if (!this.done) return;
     const done = this.done;
     this.done = undefined;
     done();
