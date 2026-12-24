@@ -79,7 +79,7 @@ const header = (n) => {
 
 // The defaults of a new profile, then everything at full.
 const usual = { music: 0.6, sound: 0.8 }, full = { music: 1, sound: 1 };
-const effects = ['quack', 'bigquack', 'plop', 'bomb', 'pop', 'merge', 'pearl', 'avalanche', 'crack', 'tick', 'munch', 'tap', 'gateUp', 'gateDown', 'flourish', 'win', 'lose', 'fall', 'splash', 'roar', 'warn'];
+const effects = ['quack', 'bigquack', 'hose', 'blow', 'toss', 'soak', 'squeak', 'bloop', 'windup', 'plop', 'bomb', 'pop', 'merge', 'pearl', 'avalanche', 'crack', 'tick', 'munch', 'tap', 'gateUp', 'gateDown', 'flourish', 'win', 'lose', 'fall', 'splash', 'roar', 'warn'];
 const cases = [
   ...effects.map((e) => [e, { ...usual, effect: e, seconds: 2.5 }]),
   ...[0, 1, 2].map((i) => [`music w1 intensity ${i}`, { ...usual, world: 1, intensity: i, seconds: 20 }]),

@@ -52,9 +52,13 @@ export function wield(g: Game, power: number): void {
   const arm = g.weapon, id = arm.id!;
   for (const m of mounts(g, power)) {
     STREAM[id]?.(g, m);
+    // For the ear: a jet or a gust is heard in breaths, not in every step.
+    if (STREAM[id] && !m.big && g.ticks % 18 === 0) g.events.push(Ev.Throw, m.x, m.s, WEAPONS.indexOf(id));
     const hurl = THROW[id];
     const k = m.big ? 1 : 0;
-    if (hurl && (arm.cool[k] -= DT) <= 0) arm.cool[k] += hurl(g, m);
+    if (!hurl || (arm.cool[k] -= DT) > 0) continue;
+    arm.cool[k] += hurl(g, m);
+    g.events.push(Ev.Throw, m.x, m.s, WEAPONS.indexOf(id), m.big ? 1 : 0);
   }
   if ((arm.time -= DT) > 0) return;
   g.events.push(Ev.WeaponEnd, g.flock.x, g.flock.s, WEAPONS.indexOf(id));
