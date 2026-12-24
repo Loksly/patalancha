@@ -7,6 +7,7 @@ import { CHEST_IDS, type ChestId } from '../progress/chests';
 import { FEATHERS } from '../progress/feathers';
 import { award } from '../progress/book';
 import { LEVELS } from '../levels';
+import { cleanGhosts, type Recording } from '../ghost/recording';
 
 export const VERSION = 3;
 export const MAX_PROFILES = 6;
@@ -55,6 +56,8 @@ export interface Profile {
   chests: ChestId[];
   /** An older save was just credited: the player is told once. */
   welcome: boolean;
+  /** The best run of each level as it was seen, and of the last few courses. */
+  ghosts: Record<string, Recording>;
 }
 
 /** Running totals and best feats, for the badges. */
@@ -81,7 +84,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
-  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false,
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {},
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -169,6 +172,7 @@ function profile(v: unknown): Profile | null {
     shown: listOf(v.shown, BADGES).filter((id) => badges[id]).slice(0, 3),
     chests: listOf(v.chests, CHEST_IDS),
     welcome: v.welcome === true,
+    ghosts: cleanGhosts(v.ghosts, LEVEL_SLOTS),
   };
 }
 

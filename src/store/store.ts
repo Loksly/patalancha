@@ -1,14 +1,15 @@
 /** Profiles on this device: loading, saving and every change the game makes to them. */
 import { SKIN_PRICE, TRAIL_PRICE, type SkinId, type TrailId } from './catalog';
 import { LEVELS } from '../levels';
+import { keepBest, type Recording } from '../ghost/recording';
 import { award, book, type Gain, type Outcome } from '../progress/book';
 import { chestPrize, chestState, type ChestId, type Prize } from '../progress/chests';
 import { cleanName, MAX_PROFILES, migrate, newProfile, validate, VERSION, type Profile, type SaveData } from './data';
 
 export const KEY = 'patalancha';
 export const CORRUPT_KEY = `${KEY}.corrupt`;
-/** Imported files bigger than this are not saves. */
-const MAX_IMPORT = 200_000;
+/** Imported files bigger than this are not saves. Six players with every ghost stay well under it. */
+const MAX_IMPORT = 500_000;
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -94,6 +95,11 @@ export class Store {
     const gain = book(this.profile, r, LEVELS);
     this.save();
     return gain;
+  }
+
+  /** Remembers a won run as the ghost of its level, if it is the best one. */
+  keepGhost(key: string, run: Recording): void {
+    if (keepBest(this.profile.ghosts, key, run)) this.save();
   }
 
   /** Opens a chest once its stars are there. Null when they are not, or it was already open. */

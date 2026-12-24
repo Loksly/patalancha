@@ -4,6 +4,8 @@ import { Sound } from './audio/sound';
 import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
+import { ghostKey, Recorder } from './ghost/recording';
+import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
 import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
 import { GameView } from './render/game/view';
@@ -28,6 +30,10 @@ export class App {
   private game: Game;
   private bot?: Bot;
   private tracker = new RunTracker();
+  private recorder = new Recorder();
+  /** Whose ghost to race on each level this session: a profile, or nobody. Unset is one's own. */
+  private readonly picks = new Map<number, string>();
+  private rival?: Rival;
   /** Badges already announced in this run, by name and tier. */
   private readonly told = new Set<string>();
   private steps = 0;
@@ -65,6 +71,7 @@ export class App {
       store: this.store,
       levels: LEVELS,
       portraits: new Portraits(() => this.view?.stage.gl),
+      picks: this.picks,
       actions: {
         next: () => this.next(),
         choose: (level) => this.choose(level),
@@ -182,6 +189,10 @@ export class App {
     this.acc = this.hold = this.endWait = this.tense = this.splashes = 0;
     this.bot = undefined;
     this.tracker = new RunTracker();
+    this.recorder = new Recorder();
+    this.rival = showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
+    // A changed level leaves only the number to beat: there is no path to follow.
+    this.view.rival.race(this.rival && !this.rival.stale ? this.rival.run : null);
     this.told.clear();
     this.steps = 0;
   }
@@ -212,7 +223,9 @@ export class App {
 
   /** Before tactics exist there is nothing to prepare: straight into the water. */
   choose(level: Level): void {
-    if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
+    // Somebody else's ghost has to be asked for, so there is something to prepare even before tactics.
+    const others = rivals(this.store.data, level, LEVELS.includes(level)).some((r) => !r.own);
+    if (others || tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
     else this.play(level);
   }
 
@@ -243,15 +256,19 @@ export class App {
       kind: this.kinds.get(g.level) ?? 'level', offered: g.level === this.offered, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
     if (won) this.offered = undefined;
+    // Only a run that reached the end is worth racing.
+    if (won) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), this.recorder.finish(g.level, g.difficulty, g, score));
     if (won && first) keepStorage();
     this.setMode('result');
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals });
+    const r = this.rival;
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, ducks: r.run.n, score: r.run.s, stale: r.stale } });
   }
 
   private tick(): void {
     const input = this.bot ? this.bot(this.game) : this.controls.read();
     step(this.game, input);
     this.tracker.watch(this.game);
+    this.recorder.watch(this.game);
     // Twice a second is soon enough to say that a badge is yours.
     if (++this.steps % 30 === 0) this.announce();
     this.view.consume(this.game);
