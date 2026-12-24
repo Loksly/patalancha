@@ -161,6 +161,29 @@ Son juguetes de baño, no armas de verdad. Cada una debe reconocerse por su silu
 - **Se aprenden de una en una:** globos en el nivel 2, pastilla en el 3, manguera en el 4 (justo antes del Grandullón) y pompas en el 5; el 6 deja elegir manguera o globos antes de Don Tapón. Torpedos en el 7, secador en el 9. Desde el 8 se mezclan.
 - **Con la Avalancha** no compiten: esa sigue siendo el gran botón.
 
+### 2.10 El jacuzzi y el tobogán
+
+**El jacuzzi: descansar o disparar.** Una poza redonda de burbujas que ocupa la mitad del canal, a un lado. El pato que entra **se relaja: cierra los ojos, sube y baja con las burbujas y no dispara**. A cambio, la bandada crece mientras está dentro y el patosaurio se cura entero.
+
+- Quien queda fuera sigue disparando, así que la formación decide: en Fila entran todos y crece más; en Línea, media bandada se baña y la otra media vigila.
+- Largo de 10 a 14 u (unos 2 s). Bañarse entero da entre un 15 y un 30 % de patos, como una puerta buena, con un tope de 60. El número sube a la vista, de uno en uno y con un «plin» cada vez más agudo.
+- Siempre hay algo que lo pone difícil: una horda que llega de frente, o una puerta o un arma en el otro lado. Un jacuzzi sin dilema es solo un regalo, y eso queda para justo antes de un jefe.
+- A la Mugre el agua caliente la ablanda: dentro recibe el doble de daño. Un jacuzzi lleno de bichos es para disparar, no para bañarse.
+- El arma no gasta su tiempo mientras se está dentro, y la Avalancha se puede soltar igual.
+- Cada mundo tiene el suyo: burbujas en La Bañera, una olla que hierve a fuego lento en La Cocina, el jacuzzi de verdad con luces en La Piscina y un géiser en La Alcantarilla.
+- En la llegada, si se consiguen las tres estrellas, la bañera de cristal **enciende los chorros** y los patos se quedan en remojo.
+
+**El tobogán: bajar a otro mundo.** Una bajada larga (20–25 s) al doble de velocidad, con las paredes altas y curvas cerradas. No hay Mugre ni disparos y **no se puede perder**: es el premio. Se juega con el mismo dedo.
+
+- Al moverse a un lado, la bandada sube por la pared. **Aros de colores** marcan la mejor trazada: cada uno da patos y perlas, y encadenarlos sin fallar sube el premio. Fallar solo corta la cadena.
+- Dos o tres veces el tubo se divide y se elige boca: una con aros difíciles y dorados, otra con muchos fáciles.
+- Chorros laterales que empujan, tramos de tubo cerrado con luces que pasan, y al final un salto y un planchazo que vacía media piscina.
+- **Cuándo sale.** La primera vez, al vencer a Don Tapón: era el tapón, y al soltarse, todo se va por el desagüe hasta La Cocina. Después, tras cada jefe y en la **última casilla de cada rango** del viaje: el tobogán es el camino al paisaje siguiente. También puede salir, corto (6–8 s), a mitad de un recorrido.
+- Premio: perlas, y plumas según los aros (de 10 a 30).
+- No sustituye al salto de La Piscina (§2.8), que dura 2 s y es un respiro; este se juega.
+- La simulación sigue siendo recta: las curvas y la inclinación son solo dibujo. Con movimiento reducido la cámara no se inclina y las curvas son suaves.
+
+
 ## 3. La Mugre
 
 ![](img/lookdev-grime.jpg)
