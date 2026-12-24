@@ -249,7 +249,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 - No estorba: pálido, por debajo de la Mugre y de los carteles, sin tapar el número propio y sin tocar nada.
 - Es barato de dibujar: un máximo de 40 patitos del modelo más sencillo, sin sombra y en una sola llamada. El patosaurio, una silueta.
 
-**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad, contra el fantasma. Puede jugar sin perfil, y al terminar devolver el reto.
+**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad y las mismas tácticas (aunque aún no las tenga), contra el fantasma. Puede jugar sin perfil y, si lo iguala o lo supera, devolver el reto.
 
 - **Sin servidor.** Los datos van detrás de la `#`, que el navegador no manda a ningún sitio. Máximo 2.000 caracteres.
 - **Sin datos personales.** Nunca se usa el nombre del perfil: al mandarlo se puede escribir un apodo de hasta 16 letras y, si se deja vacío, es «Un pato misterioso».

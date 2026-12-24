@@ -5,6 +5,7 @@ import { LEVELS } from '../src/levels';
 import { book } from '../src/progress';
 import { createBot, createGame, finalScore, step } from '../src/sim';
 import { Rng } from '../src/sim/rng';
+import { tacticBits, tacticsOf } from '../src/sim/tactics';
 import { newProfile } from '../src/store';
 
 const BASE = 'https://loksly.github.io/patalancha/';
@@ -18,7 +19,7 @@ function swim(id: number): Recording {
 
 /** The longest thing the format can be asked to carry, with counts that never settle. */
 const longest = (jump: number): Recording => ({
-  h: 'ffffffff', d: 'storm', n: 9999, s: 1e9, c: '22222222',
+  h: 'ffffffff', d: 'storm', t: 0b11000000, n: 9999, s: 1e9, c: '22222222',
   k: encode(Array.from({ length: MAX_SAMPLES }, (_, i): Sample => ({ x: Math.sin(i) * 3, n: (i % 2) * jump, formation: (i % 3) as Sample['formation'] }))),
 });
 
@@ -36,8 +37,14 @@ describe('challenge link', () => {
     expect((readChallenge(hashOf(good)) as Challenge).run.h).toBe(levelPrint(LEVELS[1]!));
   });
 
+  it('carries the tactics it was played with', () => {
+    const t = tacticBits(['magnet', 'early']), got = readChallenge(hashOf(link({ ...run, t }))) as Challenge;
+    expect(tacticsOf(got.run.t!)).toEqual(['early', 'magnet']);
+    expect((readChallenge(hashOf(good)) as Challenge).run.t).toBeUndefined();
+  });
+
   it('keeps room for a generated course', () => {
-    const target = { kind: 'course', rank: 7, n: 4_000_000_000 } as const;
+    const target = { kind: 'course', rank: 7, seed: 4_000_000_000 } as const;
     expect((readChallenge(hashOf(link(run, '', target))) as Challenge).target).toEqual(target);
   });
 
@@ -74,15 +81,18 @@ describe('challenge link', () => {
   it('refuses absurd numbers', () => {
     const bytes = bytesOf(link(run));
     const withByte = (at: number, v: number) => hashFrom(bytes.map((b, i) => (i === at ? v : b)));
-    // version, kind, id, difficulty, print (4), ducks (2), score (4), forks, …
+    // version, kind, id, difficulty, tactics (2), print (4), ducks (2), score (4), forks, …
     expect(readChallenge(withByte(0, 0))).toBe('broken');
     expect(readChallenge(withByte(1, 9))).toBe('broken');
     expect(readChallenge(withByte(3, 200))).toBe('broken');
-    expect(readChallenge(withByte(8, 255))).toBe('broken');
     expect(readChallenge(withByte(10, 255))).toBe('broken');
-    expect(readChallenge(withByte(14, 200))).toBe('broken');
+    expect(readChallenge(withByte(12, 255))).toBe('broken');
+    expect(readChallenge(withByte(16, 200))).toBe('broken');
+    // A tactic nobody has, and three at once.
+    expect(readChallenge(withByte(4, 1))).toBe('broken');
+    expect(readChallenge(withByte(5, 0b111))).toBe('broken');
     // A count that goes below nothing, and one that never ends.
-    const head = bytes.slice(0, 14).concat(run.c.length ? [run.c.length, ...[...run.c].map(Number)] : [0], 0, 1, 1, 0, 1);
+    const head = bytes.slice(0, 16).concat(run.c.length ? [run.c.length, ...[...run.c].map(Number)] : [0], 0, 1, 1, 0, 1);
     expect(readChallenge(hashFrom([...head, 3, 100]))).toBe('broken');
     expect(readChallenge(hashFrom([...head, 255, 255, 255, 255, 100]))).toBe('broken');
   });

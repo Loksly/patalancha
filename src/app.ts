@@ -5,14 +5,14 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { readChallenge } from './ghost/challenge';
-import { ghostKey, levelPrint, Recorder } from './ghost/recording';
+import { beats, ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
 import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
 import { GameView } from './render/game/view';
 import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
-import { tacticModifiers, tacticSlots } from './sim/tactics';
+import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
 import { createBot, createGame, DT, earnedPearls, finalScore, step, type Bot, type BotKind, type Difficulty, type Game, type Level } from './sim';
 import { h } from './ui/dom';
@@ -39,6 +39,7 @@ export class App {
   /** The challenge last received, and the one the run in the water answers. */
   private incoming?: Dare;
   private against?: Dare;
+  private tactics: readonly TacticId[] = [];
   /** Badges already announced in this run, by name and tier. */
   private readonly told = new Set<string>();
   private steps = 0;
@@ -205,9 +206,10 @@ export class App {
 
   private load(level: number | Level, against?: Dare): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
-    const chosen = showcase ? [] : p.tactics.slice(0, tacticSlots(p.unlocked));
+    // A challenge is played as it was sent: same difficulty and same tactics, one's own or not.
+    this.tactics = showcase ? [] : against ? tacticsOf(against.run.t ?? 0) : p.tactics.slice(0, tacticSlots(p.unlocked));
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
-      { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(chosen) });
+      { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
     this.view.load(this.game);
@@ -278,21 +280,25 @@ export class App {
   private finish(): void {
     const g = this.game, won = g.phase === 'won', id = g.level.id, p = this.store.profile;
     const first = !Object.keys(p.stars).length;
-    const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
+    const closed = !!this.against && id > p.unlocked;
+    // The stars of a level not yet open are paid when it opens: until then nobody remembers they were won.
+    const pearls = earnedPearls(g, closed ? 3 : p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
     const { record, from, to, medals } = this.store.finish({
-      kind: this.against ? 'level' : this.kinds.get(g.level) ?? 'level', offered: !this.against && g.level === this.offered, difficulty: g.difficulty, closed: !!this.against && id > p.unlocked, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
+      kind: this.against ? 'level' : this.kinds.get(g.level) ?? 'level', offered: !this.against && g.level === this.offered, difficulty: g.difficulty, closed, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
     if (won && !this.against) this.offered = undefined;
     // Only a run that reached the end is worth racing.
-    const run = won ? this.recorder.finish(g.level, g.difficulty, g, score) : undefined;
+    const run = won ? this.recorder.finish(g.level, g.difficulty, g, score, tacticBits(this.tactics)) : undefined;
     if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
     if (won && first) keepStorage();
     this.setMode('result');
     const r = this.rival;
+    // There is nothing to send back until the run received has been matched.
+    const answers = !this.against || !beats(this.against.run, { n: g.flock.n, s: score });
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against && (this.against.nick || t('dare.mystery')), ducks: r.run.n, score: r.run.s, stale: r.stale },
       // Only the levels of the list travel in a link so far.
-      send: run && LEVELS.includes(g.level) ? { level: id, run, back: !!this.against } : undefined });
+      send: run && answers && LEVELS.includes(g.level) ? { level: id, run, back: !!this.against } : undefined });
   }
 
   private tick(): void {

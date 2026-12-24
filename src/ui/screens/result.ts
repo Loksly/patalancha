@@ -71,7 +71,7 @@ export function result(ctx: Ctx, r: ResultData): View {
     body.inert = true;
     scene.focus({ preventScroll: true });
   };
-  const dare = r.send && button(t(r.send.back ? 'dare.back' : 'dare'), 'big send-button', () => {
+  const dare = r.send && button(t(r.send.back ? 'dare.reply' : 'dare'), 'big send-button', () => {
     // The bar ends first: a new rank has its scene before anything else.
     gain?.finish();
     if (scene) return;

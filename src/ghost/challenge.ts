@@ -3,8 +3,9 @@
  * a stranger's text, so it is capped before it is decoded, read byte by byte and checked by the same
  * gate as a stored recording. Pure.
  *
- * Bytes, in order: version; target (0 and a level, or 1, a rank and a course number); difficulty; print
- * of the level; ducks; score; forks; nickname; how far position and count were thinned; samples.
+ * Bytes, in order: version; target (0 and a level, or 1, a rank and the seed of a course); difficulty;
+ * tactics; print of the level; ducks; score; forks; nickname; how far position and count were thinned;
+ * samples.
  */
 import { MAX_DUCKS } from '../sim/constants';
 import { cleanRecording, decode, DIFFICULTIES, encode, MAX_SAMPLES, type Recording, type Sample } from './recording';
@@ -17,7 +18,7 @@ const MARK = '#r=';
 const NICK_BYTES = NICK_LENGTH * 4;
 
 /** Generated courses have their place in the format already; nothing makes or plays them yet. */
-export type Target = { kind: 'level'; id: number } | { kind: 'course'; rank: number; n: number };
+export type Target = { kind: 'level'; id: number } | { kind: 'course'; rank: number; seed: number };
 export interface Challenge { target: Target; run: Recording; nick: string }
 
 /** No control, format or direction characters, no pile of accents, sixteen letters at most. */
@@ -44,8 +45,10 @@ function pack({ target, run, nick }: Challenge, xStride: number, nStride: number
   const put = (value: number, bytes: number) => { for (let i = bytes - 1; i >= 0; i--) out.push(Math.floor(value / 256 ** i) % 256); };
   put(VERSION, 1);
   if (target.kind === 'level') { put(0, 1); put(target.id, 1); }
-  else { put(1, 1); put(target.rank, 1); put(target.n, 4); }
+  else { put(1, 1); put(target.rank, 1); put(target.seed, 4); }
   put(DIFFICULTIES.indexOf(run.d), 1);
+  // Room for eight more than there are.
+  put(run.t ?? 0, 2);
   put(parseInt(run.h, 16), 4);
   put(run.n, 2);
   put(run.s, 4);
@@ -104,8 +107,9 @@ function unpack(bytes: string): Challenge | 'broken' | 'newer' {
   if (version > VERSION) return 'newer';
   if (version !== VERSION) return 'broken';
   const kind = upTo(1, 1);
-  const target: Target = kind === 0 ? { kind: 'level', id: byte() } : { kind: 'course', rank: byte(), n: get(4) };
+  const target: Target = kind === 0 ? { kind: 'level', id: byte() } : { kind: 'course', rank: byte(), seed: get(4) };
   const d = DIFFICULTIES[byte()] ?? fail();
+  const t = get(2);
   const h = get(4).toString(16).padStart(8, '0');
   const n = upTo(2, MAX_DUCKS), s = get(4);
   const c = Array.from({ length: upTo(1, 8) }, () => upTo(1, 2)).join('');
@@ -140,6 +144,6 @@ function unpack(bytes: string): Challenge | 'broken' | 'newer' {
     const x = to === i ? xs[next]! : xs[next - 1]! + (xs[next]! - xs[next - 1]!) * ((i - from) / (to - from));
     return { ...counts[Math.floor(i / nStride)]!, x };
   });
-  const run = cleanRecording({ h, d, n, s, c, k: encode(samples) });
+  const run = cleanRecording({ h, d, t, n, s, c, k: encode(samples) });
   return run ? { target, run, nick } : 'broken';
 }
