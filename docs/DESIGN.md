@@ -241,34 +241,52 @@ type Item =
 
 ### 5.1 El viaje
 
-El mapa es un viaje, no una lista. Tu pato nada por un canal que cruza los cuatro mundos; al ganar, avanza hasta la parada siguiente delante de ti. Se ve de un vistazo dónde estás, qué has hecho y qué viene.
+El viaje es **tu evolución**: juegas, ganas plumas y tu pato avanza por un camino larguísimo que cambia de paisaje. No hace falta elegir nada: un botón grande de **Jugar** te da siempre la partida que toca. El camino es la pantalla principal del progreso; los niveles sueltos viven en una lista aparte.
 
-**El mapa**
-- Ocupa toda la pantalla, sin tarjeta blanca. Se recorre hacia arriba con el dedo, la rueda o las flechas, y se abre donde está tu pato.
-- Cada mundo es un tramo con su paisaje y sus colores (§4): agua, bordes, cielo y objetos flotando a los lados. Los objetos y los jefes son **retratos de los modelos del propio juego**, hechos al vuelo una vez y guardados en memoria: nada de imágenes sueltas en el repositorio.
-- **Paradas:** redondas y grandes, con número, estrellas y los caminos hechos. La siguiente late. La del jefe es el doble de grande y enseña al jefe: en sombra si no se le ha vencido, y con cara de derrota después.
-- **Bifurcaciones a la vista:** donde un nivel tiene dos caminos, el canal del mapa se parte en azul y naranja y vuelve a unirse. El camino hecho se ilumina; el que falta queda punteado.
-- **Cofres:** uno a mitad de cada mundo (9 estrellas del mundo) y otro al final (15). Dan perlas, y el segundo además un aspecto o una estela.
-- Lo que aún no existe no se repite parada a parada: tras el último mundo hecho hay **un solo** banco de niebla con la silueta del mundo siguiente y «Próximamente».
+**La pantalla**
+- Ocupa todo, sin tarjeta blanca. El camino es un canal de agua que serpentea hacia arriba con **casillas flotantes numeradas**; tu pato está en la suya, con tu nombre y tu aspecto. Se recorre con el dedo, la rueda o las flechas, y se abre donde estás.
+- **Abajo, siempre a mano:** tus plumas, la barra hasta la casilla siguiente con su número, el botón **Jugar** y, a su lado, el de **Niveles**.
+- **Arriba:** rango y casilla.
+- A los lados del canal, **estatuas grandes de patos y jefes en el material del rango** (goma, bronce, plata, oro, cristal…), brillando, junto a los objetos del mundo. Son retratos de los modelos del propio juego, hechos al vuelo una vez y guardados en memoria: nada de imágenes en el repositorio.
+- El paisaje siguiente **asoma por arriba** para que apetezca llegar.
+- De vez en cuando la capitana dice una frase corta en un bocadillo: un truco útil o una broma, nunca un reproche ni una prisa.
 
-**Rangos.** Todo lo que haces por primera vez da **plumas**, y repetir también da algo:
+**Rangos y casillas.** Ocho rangos de diez casillas, cada uno con paisaje propio. Los cuatro mundos (§4) ponen dos cada uno, de día y de noche:
+
+| Rango | Paisaje | Plumas por casilla |
+|---|---|---|
+| **Huevo** | La Bañera, de mañana | 30 |
+| **Patito** | La Bañera, a la luz de las velas | 50 |
+| **Bronce** | La Cocina, al atardecer | 75 |
+| **Plata** | La Cocina, de noche con el fuego encendido | 100 |
+| **Oro** | La Piscina, a pleno sol | 130 |
+| **Cristal** | La Piscina, noche de neón | 165 |
+| **Campeón** | La Alcantarilla | 200 |
+| **Leyenda** | sobre las nubes de espuma; casillas sin fin | 250 |
+
+**El pato evoluciona** con el rango: el Huevo asoma la cabeza por la cáscara, el Patito es de goma, los metales brillan, el Cristal se transparenta y la Leyenda lleva corona y estela. Se ve en el camino y en el marco del menú. Al volver de ganar, el pato nada hasta su casilla nueva delante de ti mientras se llena la barra; subir de rango tiene una escena corta y saltable: la figura vieja se rompe en burbujas y sale la nueva.
+
+**De dónde salen las plumas**
 
 | Se consigue | Plumas |
 |---|---|
-| superar un nivel por primera vez / un jefe | 50 / 150 |
-| cada estrella nueva | 30 |
-| cada camino nuevo | 25 |
-| insignia de bronce / plata / oro | 40 / 80 / 150 |
-| volver a ganar un nivel | 10 |
+| ganar una partida | 20 + 10 por estrella |
+| ganar otra vez un nivel de la lista | la mitad |
 | perder habiendo pasado de la mitad | 5 |
+| camino nuevo / jefe vencido por primera vez | 25 / 100 |
+| insignia de bronce / plata / oro | 40 / 80 / 150 |
 
-Ocho rangos de cinco escalones: **Huevo** (60 plumas por escalón), **Patito** (100), **Bronce** (150), **Plata** (220), **Oro** (300), **Cristal** (400), **Campeón** (520) y **Leyenda**. El rango cambia a tu pato del mapa y su marco en el menú: el Huevo asoma la cabeza por la cáscara, el Patito es de goma, los metales brillan, el Cristal se transparenta y la Leyenda lleva corona y estela. Subir de escalón se celebra en la pantalla de resultado; subir de rango tiene su propia escena corta, saltable.
+Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen falta unas cuantas. Nunca se baja.
+
+**Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Mientras el generador no exista, Jugar propone el nivel con menos estrellas.
+
+**Niveles.** Lista por mundos con número, nombre, estrellas y caminos hechos, para repetir el que se quiera. Cada mundo tiene dos cofres: con 9 estrellas, perlas; con 15, además un aspecto o una estela. Lo que aún no existe aparece una sola vez: «Próximamente» y la silueta del mundo.
 
 **Insignias.** Dieciséis, cada una en bronce, plata y oro. En la **vitrina** se ven todas, también las que faltan, con lo que piden y cuánto llevas:
 
 | Insignia | Bronce / plata / oro |
 |---|---|
-| Viajera | 1 / 6 / 24 niveles superados |
+| Viajera | 1 / 25 / 150 partidas ganadas |
 | Constelación | 6 / 30 / 72 estrellas |
 | Exploradora | 4 / 16 / todos los caminos |
 | Valiente | ganar por 2 / 8 / todos los caminos naranjas |
@@ -285,7 +303,7 @@ Ocho rangos de cinco escalones: **Huevo** (60 plumas por escalón), **Patito** (
 | Estilista | 2 / 6 / 12 aspectos |
 | Tormenta | 1 / 6 / 24 niveles ganados en Tormenta |
 
-- Al ganar una, sale en la pantalla de resultado (como mucho tres, la mejor primero). En plena partida solo un aviso pequeño arriba, que no tape nada.
+- Al ganar una insignia, sale en la pantalla de resultado (como mucho tres, la mejor primero). En plena partida solo un aviso pequeño arriba, que no tape nada.
 - El jugador elige hasta tres para lucirlas junto a su nombre en el menú.
 - Se calculan mirando los sucesos de la partida, sin tocar la simulación: un observador, como el del sonido.
 
