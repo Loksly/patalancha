@@ -271,7 +271,7 @@ El viaje es **tu evolución**: juegas, ganas plumas y tu pato avanza por un cami
 | Se consigue | Plumas |
 |---|---|
 | ganar una partida | 20 + 10 por estrella |
-| ganar otra vez un nivel de la lista | la mitad |
+| ganar otra vez un nivel elegido en la lista | la mitad (lo que propone Jugar paga siempre entero) |
 | perder habiendo pasado de la mitad | 5 |
 | camino nuevo / jefe vencido por primera vez | 25 / 100 |
 | insignia de bronce / plata / oro | 40 / 80 / 150 |
@@ -292,7 +292,7 @@ Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen fal
 | Valiente | ganar por 2 / 8 / todos los caminos naranjas |
 | Cazajefes | 1 / 2 / 4 jefes vencidos |
 | Sin mojarse | ganar perdiendo como mucho 10 / 3 / 0 patos |
-| Por los pelos | ganar con 10 / 3 / 1 patos o menos |
+| Por los pelos | ganar con 10 / 3 / 1 patos o menos (en Chapoteo no cuenta: allí siempre queda uno) |
 | Patosaurio | llegar a 150 / 300 / 600 patos |
 | Dominó | 3 / 5 / 8 bombas en cadena |
 | Surfista | 100 / 200 / 350 bichos con una avalancha |

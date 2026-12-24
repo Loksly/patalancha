@@ -105,7 +105,6 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
 .journey-tile b { font: 400 1.1em 'Lilita One', system-ui, sans-serif; }
 .journey-tile small { font-size: .7em; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 360px); }
-.tile.later small { display: block; font-size: 11px; line-height: 1; }
 .cards { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .card b { display: block; font: 400 24px 'Lilita One', system-ui, sans-serif; }
 

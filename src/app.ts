@@ -30,6 +30,8 @@ export class App {
   private tracker = new RunTracker();
   /** What kind each run that `next` handed out is; levels picked from the list are not in it. */
   private readonly kinds = new WeakMap<Level, RunKind>();
+  /** What Play handed out last, until it is won. */
+  private offered?: Level;
   private view!: GameView;
   private readonly controls: Controls;
   private hud!: Hud;
@@ -196,13 +198,14 @@ export class App {
     this.screens.show('home');
   }
 
-  /** Before tactics exist there is nothing to prepare: straight into the water. */
   private next(): void {
     const run = nextRun(this.store.profile, LEVELS);
+    this.offered = run.level;
     this.kinds.set(run.level, run.kind);
     this.choose(run.level);
   }
 
+  /** Before tactics exist there is nothing to prepare: straight into the water. */
   choose(level: Level): void {
     if (tacticSlots(this.store.profile.unlocked)) this.screens.show('prep', level);
     else this.play(level);
@@ -232,8 +235,9 @@ export class App {
     const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
     const { record } = this.store.finish({
-      kind: this.kinds.get(g.level) ?? 'level', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
+      kind: this.kinds.get(g.level) ?? 'level', offered: g.level === this.offered, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
+    if (won) this.offered = undefined;
     if (won && first) keepStorage();
     this.setMode('result');
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record });

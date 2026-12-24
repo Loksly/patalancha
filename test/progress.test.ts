@@ -4,6 +4,7 @@ import {
   award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, nextRun, place, RunTracker, thresholds, tierFor,
   type Outcome,
 } from '../src/progress';
+import { pathCounts } from '../src/progress/badges';
 import { createBot, createGame, step } from '../src/sim';
 import { KEY, newProfile, Store, validate, type Profile, type StorageLike } from '../src/store';
 
@@ -58,6 +59,27 @@ describe('booking a run', () => {
     expect(boss.to - boss.from).toBe(30 + 100 + 40 + 40);
     const after = book(p, won(6, 1), LEVELS);
     expect(after.to - after.from).toBe(15);
+  });
+
+  it('pays in full what Play hands out, even a level already won, but its boss only once', () => {
+    const p = fresh();
+    book(p, won(6, 3), LEVELS);
+    const again = book(p, won(6, 3, { offered: true }), LEVELS);
+    expect(again.to - again.from).toBe(50);
+  });
+
+  it('does not call it a close win when one duck always survives', () => {
+    const p = fresh();
+    book(p, won(1, 1, { splash: true, run: { ...emptyRun(), left: 1 } }), LEVELS);
+    expect(p.stats.close).toBe(-1);
+    book(p, won(1, 1, { run: { ...emptyRun(), left: 3 } }), LEVELS);
+    expect(p.stats.close).toBe(3);
+  });
+
+  it('can reach every path it asks for, also with two forks in a level', () => {
+    const forked = LEVELS.find((l) => l.items.some((i) => i.t === 'fork'))!, fork = forked.items.find((i) => i.t === 'fork')!;
+    const twice = { ...forked, items: [fork, fork] };
+    expect(pathCounts([twice])).toEqual(pathCounts([{ ...forked, items: [fork] }]));
   });
 
   it('pays a slide by its rings', () => {

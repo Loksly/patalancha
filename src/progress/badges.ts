@@ -14,13 +14,18 @@ export const bits = (mask: number): number => (mask & 1) + ((mask >> 1) & 1) + (
 export const sum = (record: Record<string, number>, of: (v: number) => number = (v) => v): number =>
   Object.values(record).reduce((a, v) => a + of(v), 0);
 
-/** Paths that exist in the list of levels, and how many of them are the brave kind. */
+/** Paths that exist in the list of levels, and how many of them are brave: counted as saves do, one bit per side and level. */
 export function pathCounts(levels: readonly Level[]): { all: number; brave: number } {
   let all = 0, brave = 0;
-  for (const level of levels) for (const item of level.items) {
-    if (item.t !== 'fork') continue;
-    all += item.paths.length;
-    brave += item.signs.filter((s) => s.tone === 'brave').length;
+  for (const level of levels) {
+    let ways = 0, bold = 0;
+    for (const item of level.items) {
+      if (item.t !== 'fork') continue;
+      item.paths.forEach((_, path) => { ways |= 1 << path; });
+      item.signs.forEach((s, path) => { if (s.tone === 'brave') bold |= 1 << path; });
+    }
+    all += bits(ways);
+    brave += bits(bold);
   }
   return { all, brave };
 }

@@ -11,6 +11,10 @@ export interface Outcome {
   kind?: RunKind;
   rings?: number;
   level: number;
+  /** Play handed this run out, instead of the player picking it from the list: it pays in full. */
+  offered?: boolean;
+  /** On the easy setting one duck always survives, so ending with few is no feat. */
+  splash?: boolean;
   won: boolean;
   stars: number;
   score: number;
@@ -56,7 +60,7 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
   const record = listed && r.won && r.score > (p.best[key] ?? 0);
   // Pearls picked up count even when the level is lost.
   p.pearls = add(p.pearls, r.pearls);
-  let feathers = runFeathers({ kind: r.kind, rings: r.rings, won: r.won, stars: r.stars, again, pastHalf: !!r.pastHalf });
+  let feathers = runFeathers({ kind: r.kind, rings: r.rings, won: r.won, stars: r.stars, again: again && !r.offered, pastHalf: !!r.pastHalf });
   // A path travelled counts too, however the level ended.
   if (listed && r.paths) {
     const before = p.paths[key] ?? 0;
@@ -85,7 +89,7 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
     s.pearls = add(s.pearls, run.pearls);
     if (r.won) {
       s.dry = s.dry < 0 ? run.lost : Math.min(s.dry, run.lost);
-      s.close = s.close < 0 ? run.left : Math.min(s.close, run.left);
+      if (!r.splash) s.close = s.close < 0 ? run.left : Math.min(s.close, run.left);
       if (run.formations === 7) s.shifter = add(s.shifter, 1);
     }
   }

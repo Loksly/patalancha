@@ -5,7 +5,6 @@ import { button, main, pearls, playerName, type Ctx, type View } from './kit';
 
 export function home(ctx: Ctx): View {
   const p = ctx.store.profile, here = place(p.feathers);
-  const later = (label: string) => button(h('span', {}, label, h('small', {}, t('soon'))), 'tile later', () => {}, { disabled: '' });
   return {
     cls: 'home',
     nodes: [
@@ -19,8 +18,7 @@ export function home(ctx: Ctx): View {
         button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
         button(t('records'), 'tile', () => ctx.go('records')),
         button(t('settings'), 'tile', () => ctx.go('settings')),
-        button(t('levels'), 'tile', () => ctx.go('levels')),
-        later(t('river')), later(t('daily'))),
+        button(t('levels'), 'tile', () => ctx.go('levels'))),
       ...(ctx.update
         ? [h('div', { class: 'update', role: 'status' }, h('span', {}, t('update.ready')), button(t('update.now'), 'small primary', ctx.update, { 'data-key': 'update' }))]
         : []),
