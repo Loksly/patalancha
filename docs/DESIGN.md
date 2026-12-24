@@ -44,10 +44,13 @@ Cambiar tarda 0,35 s en recolocarse y tiene 0,6 s de recarga.
 
 ### 2.2 La cuenta y la fusión
 
-- `N` es la suma de vida de la bandada. Hay cuerpos de tres tamaños: pato (1), **patazo** (10) y **patosaurio** (100).
-- Con más de 120 patos pequeños se fusionan de 10 en 10 en un patazo («¡plop!» y destello). Con más de 20 patazos, 10 forman un patosaurio. Tope: 9.999.
-- Un cuerpo grande herido pierde vida; si no queda ninguno pequeño y llega al 50 %, se deshace en pequeños.
-- Así hay como mucho ~150 cuerpos y el rendimiento no depende de `N`.
+- `N` es la suma de vida de la bandada. Hay cuerpos de dos tamaños: patito (1) y **patosaurio** (100), nuestro propio jefe. No hay tamaño intermedio.
+- Siempre quedan entre 50 y 149 patitos: al llegar a 150, cien se funden en un patosaurio. 150 = 1 + 50, 230 = 1 + 130, 250 = 2 + 50, 460 = 4 + 60. Se cuenta de un vistazo y nunca va solo. Tope: 9.999.
+- **Aparición.** Los cien patitos giran en espiral hacia un punto, «¡PLOP!», corona de agua y sale dando un salto, con un CUAC grave. La primera vez de cada partida, rótulo «¡Patosaurio!». Menos de un segundo, sin parar el juego ni perder el control; durante la fusión no se pierde ningún pato.
+- **Aspecto.** Un jefe, no un pato ampliado: modelo propio, unas 4,5 veces más alto que un patito, corona, cejas decididas y pecho hinchado. Lleva siempre el aspecto elegido. Mira hacia donde vas, se bambolea con peso y deja estela ancha. Nunca tapa los números de las puertas ni los avisos del jefe enemigo.
+- **Disparo.** Lanza bolas de agua en vez de gotas. Cada bola reúne el daño de varias gotas y atraviesa enemigos hasta gastarlo: el daño total de la bandada no cambia, solo cómo se ve (y hay menos gotas que dibujar).
+- **Herido** pierde vida y encoge un poco. Las puertas y los golpes sueltos se llevan antes a los patitos. Si no queda ninguno y llega al 50 %, se deshace en patitos.
+- Así hay como mucho 149 patitos y el rendimiento no depende de `N`.
 
 ### 2.3 Puertas (películas de jabón)
 
@@ -61,6 +64,7 @@ Deciden por el **centro** de la bandada. En una pareja solo cuenta una.
 | **Móvil** | `×3` que va y viene | sinusoide: `amp`, `period` |
 | **Mejora** | 💧 cadencia +20 %, 🎯 alcance +20 %, 💥 daño +1, ➹ atravesar +1 | dorada; dura todo el nivel |
 | **Oficio** | bombero, paraguas, silbato | dorada; ver abajo |
+| **Arma** | manguera, globos… | morada con el dibujo del arma; ver §2.9 |
 
 **Oficios** (máx. 3 de cada uno; van en cabeza y se distinguen por su accesorio):
 - **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u.
@@ -135,6 +139,27 @@ Lo normal es que la bifurcación acabe en un salto: **dos cascadas, y eliges por
 - En la simulación, `{ t: 'fork'; s; length; paths: Item[][]; signs: Sign[] }` y `{ t: 'leap'; s; kind }`. Solo existen los objetos del camino elegido; el otro es decorado.
 - Equilibrio: el experto debe ganar por **cualquiera** de los caminos y acabar con una diferencia de patos menor del 35 % entre ellos; ninguno puede ser siempre el mejor. El cartel azul cumple lo que promete: el robot torpe nunca gana menos por él que por el naranja (24 partidas por cada lado, con un margen de 2).
 - Reparto: salto en todos los niveles sin jefe, desde el 1; bifurcaciones desde el 2. En el río sin fin, una bifurcación cada 60 s.
+
+### 2.9 Armas
+
+La gotita es el disparo de siempre. Un **arma** la sustituye durante 12 s y luego se acaba. Se recogen en el canal, en puertas moradas (a menudo dos distintas, a elegir) o en cajas de juguetes, y disparan solas: ni un botón más. Solo se lleva una; coger otra la cambia, y **repetir la misma la sube a nivel 2** (más grande, +50 % de daño, y el tiempo vuelve a empezar).
+
+Son juguetes de baño, no armas de verdad. Cada una debe reconocerse por su silueta y su sonido, y ser la mejor en algo y floja en otra cosa:
+
+| Arma | Qué hace | Brilla contra | Floja contra |
+|---|---|---|---|
+| **Manguera** | chorro continuo y recto que lo atraviesa todo | Grandullones y jefes, hordas en fila | hordas anchas: hay que barrer con el dedo |
+| **Globos de agua** | vuelan en arco y revientan en radio 2,2 | montones apretados, lo que hay tras una pastilla de jabón | lo que ya está encima: caen lejos |
+| **Pastilla rebotona** | jabón que resbala, rebota en los bordes y tumba lo que toca, hasta 12 golpes | hordas anchas en canal estrecho | Grandullones: les hace cosquillas |
+| **Pompas** | encierran bichos y se los llevan flotando; a un Grandullón lo frenan a la mitad | Costras (la pompa no nota su coraza), emergencias de cerca | jefes: no caben en una pompa |
+| **Patos torpedo** | patitos de cuerda que buscan solos al más grande y explotan (radio 2) | Grandullones, puntos débiles de jefe | hordas de bichos pequeños: llegan pocos |
+| **Secador** | ráfaga ancha y corta que empuja hacia atrás y despeina | ganar tiempo, tirar Mugre a remolinos y cepillos | matar: hace poco daño |
+
+- **Medida del equilibrio:** en lo suyo, 1,6 veces la gotita; en lo que no, 0,7. Ninguna es siempre la mejor, y coger la que no toca no debe hacer perder el nivel.
+- **El patosaurio** (§2.2) lleva la versión gigante: chorro doble, globo enorme, torpedo con corona.
+- **En pantalla:** la bandada lleva el arma encima (los patitos con manguera, casco de torpedo…) y junto al contador hay un icono con un aro que se vacía. Los 2 últimos segundos parpadea.
+- **Se aprenden de una en una:** globos en el nivel 2, pastilla en el 3, manguera en el 4 (justo antes del Grandullón) y pompas en el 5; el 6 deja elegir manguera o globos antes de Don Tapón. Torpedos en el 7, secador en el 9. Desde el 8 se mezclan.
+- **Con la Avalancha** no compiten: esa sigue siendo el gran botón.
 
 ## 3. La Mugre
 
