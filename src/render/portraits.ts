@@ -51,7 +51,9 @@ function statue(rank: RankId, model: string): Shot {
   const finish = RANK_FINISH[rank];
   const boss = model.startsWith('boss-') ? (model.slice(5) as 'plug' | 'grease' | 'hairkraken' | 'clog') : null;
   // The plinth is 2.2 across and its top is at 0.16; a boss is about six across.
-  const figure: Part = boss
+  const figure: Part = model === 'patosaurio'
+    ? { recipe: ['patosaurio', 'classic'], finish, at: [0, 0.14, 0], scale: 1.15 }
+    : boss
     ? { recipe: ['boss', boss], finish, at: [0, 0.16, 0], scale: 0.34 }
     : { recipe: ['duck', model.slice(5) as SkinId, 'hero'], finish, at: [0, 0.14, 0], scale: 1.45 };
   return {
