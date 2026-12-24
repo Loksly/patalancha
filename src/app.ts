@@ -5,7 +5,7 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { setLang, t, lang } from './i18n';
-import { nextRun, RunTracker, type RunKind } from './progress';
+import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
 import { GameView } from './render/game/view';
 import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
@@ -28,6 +28,9 @@ export class App {
   private game: Game;
   private bot?: Bot;
   private tracker = new RunTracker();
+  /** Badges already announced in this run, by name and tier. */
+  private readonly told = new Set<string>();
+  private steps = 0;
   /** What kind each run that `next` handed out is; levels picked from the list are not in it. */
   private readonly kinds = new WeakMap<Level, RunKind>();
   /** What Play handed out last, until it is won. */
@@ -179,6 +182,8 @@ export class App {
     this.acc = this.hold = this.endWait = this.tense = this.splashes = 0;
     this.bot = undefined;
     this.tracker = new RunTracker();
+    this.told.clear();
+    this.steps = 0;
   }
 
   private loadShowcase(): void { this.load(SHOWCASE); }
@@ -234,24 +239,35 @@ export class App {
     const first = !Object.keys(p.stars).length;
     const pearls = earnedPearls(g, p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
-    const { record } = this.store.finish({
+    const { record, from, to, medals } = this.store.finish({
       kind: this.kinds.get(g.level) ?? 'level', offered: g.level === this.offered, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
     if (won) this.offered = undefined;
     if (won && first) keepStorage();
     this.setMode('result');
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record });
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals });
   }
 
   private tick(): void {
     const input = this.bot ? this.bot(this.game) : this.controls.read();
     step(this.game, input);
     this.tracker.watch(this.game);
+    // Twice a second is soon enough to say that a badge is yours.
+    if (++this.steps % 30 === 0) this.announce();
     this.view.consume(this.game);
     const { events, combo } = this.game;
     this.sound.hear(events.list, events.length, combo);
     const buzz = vibration(events.list, events.length);
     if (buzz !== null) this.sound.buzz(buzz);
+  }
+
+  private announce(): void {
+    for (const m of liveMedals(this.store.profile, this.tracker.run, LEVELS)) {
+      const key = `${m.id}:${m.tier}`;
+      if (this.told.has(key)) continue;
+      this.told.add(key);
+      this.hud.medal(m.id, m.tier);
+    }
   }
 
   /** What the band should be playing, and the splashes of the closing bath. */

@@ -159,6 +159,8 @@ export class Portraits {
     return el;
   }
 
+  has(key: PortraitKey): boolean { return this.cache.has(key); }
+
   /** Work only while a screen that shows portraits is open. */
   start(): void {
     this.open = true;
