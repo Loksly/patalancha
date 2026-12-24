@@ -3,7 +3,7 @@ import { BOSS_AHEAD, BOSS_RUNOUT } from '../constants';
 import type { BossId, Level } from '../types';
 
 /** What a boss does in turn. `gifts` sends in the gates and the gunk that rebuild the flock. */
-export type Move = 'chain' | 'drain' | 'drains' | 'gifts';
+export type Move = 'chain' | 'drain' | 'drains' | 'gifts' | 'fork' | 'oil' | 'swap';
 export type Mood = 'waiting' | 'entering' | 'idle' | 'tell' | 'strike' | 'open' | 'rest' | 'rage' | 'dying' | 'beaten';
 
 /** Seconds each mood lasts. Every attack is drawn on the water for `tell` seconds before it lands. */
@@ -35,6 +35,15 @@ export interface Boss {
   bursts: number;
   /** Gate pairs sent in so far. */
   sent: number;
+  /** Chef Grasa only: the side his lid covers, -1 or 1. Once split, the side of the half that is crouched. */
+  lid: number;
+  /** How bent the lid is, 0 to 1, and seconds left without it once it has flown off. */
+  dent: number; bare: number;
+  /** Seconds until the two halves change places. */
+  swap: number;
+  puddles: { x: number; s: number; time: number }[];
+  /** Sideways course of an oiled flock, per tick. */
+  skid: number;
 }
 
 export function createBoss(level: Level, toughness: number): Boss {
@@ -42,6 +51,7 @@ export function createBoss(level: Level, toughness: number): Boss {
   return {
     id: level.boss!, hp, max: hp, x: 0, s: stop + BOSS_AHEAD, stop, phase: 1, mood: 'waiting', time: 0, step: 0,
     move: 'gifts', side: 1, marks: [], flash: 0, waveSeen: 0, bursts: 0, sent: 0,
+    lid: 0, dent: 0, bare: 0, swap: 0, puddles: [], skid: 0,
   };
 }
 
