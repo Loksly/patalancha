@@ -23,7 +23,13 @@ const duckling = (y: number, z: number, scale: number): BufferGeometry[] => [
 ];
 
 /** What is thrown, pointing up the channel (-z), about one unit across. */
-const THROWN: Record<'balloons' | 'soap' | 'torpedo', () => BufferGeometry> = {
+const THROWN: Record<'balloons' | 'soap' | 'torpedo' | 'crowned', () => BufferGeometry> = {
+  // A patosaurio's torpedo wears a crown.
+  crowned: () => fuse(
+    THROWN.torpedo(),
+    tinted(new CylinderGeometry(0.19, 0.19, 0.1, 10, 1, true), 0xffc400, place(0, 0.52, -0.35)),
+    ...[0, 1, 2, 3, 4].map((i) => tinted(new ConeGeometry(0.06, 0.18, 6), 0xffc400, place(Math.sin(i * 1.257) * 0.16, 0.64, -0.35 + Math.cos(i * 1.257) * 0.16))),
+  ),
   balloons: () => fuse(
     tinted(new SphereGeometry(0.5, 14, 11), 0x2fb8ff, place(0, 0, 0)),
     tinted(new ConeGeometry(0.17, 0.24, 8), 0x1466d8, place(0, 0.54, 0, Math.PI)),
@@ -204,7 +210,7 @@ export class Weapons {
       } else if (kind === 'soap') {
         this.put(this.thrown.soap, x, o.y + 0.42, -s, 1.15 * size, 1.15 * size, 1.15 * size, time * 9 * Math.sign(t.vx[i]!) + i);
       } else if (kind === 'torpedo') {
-        this.put(this.thrown.torpedo, x, o.y + 0.55 + Math.sin(time * 14 + i) * 0.08, -s, 1.1 * size, 1.1 * size, 1.1 * size, Math.atan2(-t.vx[i]!, t.vs[i]!));
+        this.put(t.big[i] ? this.thrown.crowned : this.thrown.torpedo, x, o.y + 0.55 + Math.sin(time * 14 + i) * 0.08, -s, 1.1 * size, 1.1 * size, 1.1 * size, Math.atan2(-t.vx[i]!, t.vs[i]!));
       } else {
         const r = t.radius[i]! * (0.6 + Math.min(1, t.t[i]! * 4) * 0.6);
         this.put(this.bubbles, x, o.y + 0.75 + Math.sin(time * 5 + i) * 0.18 + u * 0.5, -s, r, r * (1 + Math.sin(time * 11 + i) * 0.06), r);
