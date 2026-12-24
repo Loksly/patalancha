@@ -67,7 +67,7 @@ Deciden por el **centro** de la bandada. En una pareja solo cuenta una.
 | **Arma** | manguera, globos… | morada con el dibujo del arma; ver §2.9 |
 
 **Oficios** (máx. 3 de cada uno; van en cabeza y se distinguen por su accesorio):
-- **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u.
+- **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u; tarda 0,7 s en caer. Como mucho dos, que se turnan.
 - **Paraguas:** absorbe 15 de daño; se regenera tras 4 s sin recibir golpes.
 - **Silbato:** frena un 25 % a los enemigos a menos de 8 u (dos: 40 %, tres: 50 %).
 
