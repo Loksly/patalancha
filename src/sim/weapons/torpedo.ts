@@ -1,5 +1,6 @@
 /** Torpedo ducks: wind-up ducklings that seek out the biggest thing around and blow up on it. */
 import { enemyRadius } from '../combat';
+import { aimX } from '../boss/grease';
 import { hitBoss } from '../boss/hit';
 import { BOSS_RADIUS, vulnerable } from '../boss/state';
 import { DT, EDGE } from '../constants';
@@ -47,7 +48,7 @@ export function swimTorpedo(g: Game, i: number): void {
   const t = g.toys, e = g.enemies;
   let k = t.target[i]!;
   if (k >= 0 && !open(g, k)) k = t.target[i] = quarry(g, t.x[i]!, t.s[i]!);
-  const at = k === BOSS && g.boss ? { x: g.boss.x, s: g.boss.s, r: BOSS_RADIUS[g.boss.id] } : k >= 0 ? { x: e.x[k]!, s: e.s[k]!, r: enemyRadius(g, k) } : null;
+  const at = k === BOSS && g.boss ? { x: aimX(g.boss), s: g.boss.s, r: BOSS_RADIUS[g.boss.id] } : k >= 0 ? { x: e.x[k]!, s: e.s[k]!, r: enemyRadius(g, k) } : null;
   if (at) {
     const dx = at.x - t.x[i]!, ds = at.s - t.s[i]!, d = Math.hypot(dx, ds) || 1;
     t.vx[i]! += ((dx / d) * SPEED_ON - t.vx[i]!) * TURN * DT;

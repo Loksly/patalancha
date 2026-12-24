@@ -1,5 +1,6 @@
 /** Automatic players for balancing and demos. They only see what a player sees. */
-import { GUNK_PER_DUCK, SPEED, TIER_HP } from './constants';
+import { DT, GUNK_PER_DUCK, SPEED, TIER_HP } from './constants';
+import { aimX } from './boss/grease';
 import { BATH_CAP } from './jacuzzi';
 import { enemyRadius } from './combat';
 import { K_BRUTE, K_CRUST, K_GUNK, KIND_HP } from './pools';
@@ -25,6 +26,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
       if (g.ticks % 90 === 0) input.x = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.6, 3.2);
       if (g.ticks % 240 === 0 && rng.next() < 0.4) input.formation = rng.int(3) as Formation;
       if (rng.next() < 0.004) input.avalanche = true;
+      clumsyChef(g, input, rng);
       const fork = route === undefined ? undefined : g.forks[g.choices.length];
       if (fork && fork.s - g.flock.s < 24) input.x = route ? 2.2 : -2.2;
       return input;
@@ -45,11 +47,28 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
     const boss = g.boss;
     if (boss && boss.move === 'chain' && (boss.mood === 'tell' || (boss.mood === 'strike' && boss.time < 0.1))) input.x = -boss.side * 3.6;
     input.formation = pickFormation(g);
+    // Out of the fork's column, to the side the lid covers.
+    const fork2 = forkComing(boss);
+    if (fork2) input.x = boss!.lid * 3.6;
     // Narrow is what gets a big flock clear of a sweep.
     if (boss && boss.move === 'chain' && boss.mood === 'tell' && g.flock.halfW > 2.4) input.formation = FILE;
+    if (fork2 && g.flock.halfW > 1.8) input.formation = FILE;
     input.avalanche = wantsAvalanche(g);
     return input;
   };
+}
+
+const forkComing = (b: Game['boss']): boolean => !!b && b.move === 'fork' && (b.mood === 'tell' || (b.mood === 'strike' && b.time < 0.1));
+
+/** Somebody playing at random still sees a lid and a fork as big as those, only not always and not at once. */
+function clumsyChef(g: Game, input: Input, rng: Rng): void {
+  const b = g.boss;
+  if (!b || b.id !== 'grease' || b.mood === 'waiting' || b.mood === 'beaten') return;
+  if (g.ticks % 90 === 0 && rng.next() < 0.6) input.x = -b.lid * rng.range(0.6, 3.2);
+  if (b.move === 'fork' && b.mood === 'tell' && b.time >= 0.4 && b.time < 0.4 + DT && rng.next() < 0.5) {
+    input.x = b.lid * 3.4;
+    input.formation = FILE;
+  }
 }
 
 /** How good it is to swim towards `x`, in ducks, looking 25 u ahead. */
@@ -60,7 +79,8 @@ function rate(g: Game, x: number): number {
   // Only the next few gates matter; a nearer choice is a more certain one.
   const boss = g.boss;
   if (boss && boss.mood !== 'waiting' && boss.mood !== 'beaten') {
-    const off = Math.abs(x - boss.x);
+    // Behind a lid nothing counts: aim at the bare side.
+    const off = Math.abs(x - aimX(boss));
     score += off < 1.2 ? (boss.mood === 'open' ? 22 : 7) : off < 2.4 ? 3 : 0;
   }
   for (const gate of g.gates) {

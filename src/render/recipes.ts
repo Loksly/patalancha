@@ -4,6 +4,7 @@
  */
 import type { BufferGeometry } from 'three';
 import type { BossId, PlugPiece } from './bosses';
+import type { GreasePiece } from './greaseModels';
 import { decorGeometry, type DecorKind } from './decor';
 import type { KitchenKind } from './kitchenDecor';
 import type { JourneyModel } from './journeyModels';
@@ -27,6 +28,7 @@ export type Recipe =
   | ['plug', PlugPiece]
   // Portraits of the journey.
   | ['boss', BossId]
+  | ['grease', GreasePiece]
   | ['crown']
   | ['toybox']
   | ['bathbomb']
@@ -48,6 +50,7 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'dishRim': return dishRimGeometry();
     case 'plug': return shapes.boss!.plugPiece(recipe[1]);
     case 'boss': return shapes.boss!.bossGeometry(recipe[1]);
+    case 'grease': return shapes.boss!.greasePiece(recipe[1], shapes.boss!.OIL);
     case 'crown': return crownGeometry();
     case 'toybox': return toyBoxGeometry();
     case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');

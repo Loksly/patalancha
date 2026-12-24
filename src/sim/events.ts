@@ -6,6 +6,10 @@ export const enum Ev {
   Weapon, WeaponEnd, Burst, Throw, Soak,
   /** A loaded leap lets go. */
   Fling,
+  /** Something bounced off a lid; the halves of a boss: one bubbles, then they change places. */
+  BossBlock, BossBubble, BossTurn,
+  /** The lid flies off, and is taken up again. */
+  BossGong, BossLid,
   /** A fireduck throws; `id` is its body. */
   Lob,
 }

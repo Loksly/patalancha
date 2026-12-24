@@ -1,6 +1,7 @@
 /** One fixed step of the game. Pure: the same state and input always give the same result. */
 import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
 import { updateBoss } from './boss';
+import { greaseSteer } from './boss/grease';
 import { contact, moveBullets, moveWave, popKamikazes, startAvalanche } from './combat';
 import { shoot } from './shooting';
 import { moveToys } from './weapons';
@@ -33,7 +34,8 @@ export function step(g: Game, input: Input): void {
   const limit = lateralLimit(g);
   const speed = LATERAL * (f.formation === 2 ? 1.3 : 1) * g.mods.lateral * DT;
   const want = Math.max(-limit, Math.min(limit, input.x));
-  f.x += Math.max(-speed, Math.min(speed, want - f.x));
+  if (g.boss?.id === 'grease') greaseSteer(g, g.boss, want, speed);
+  else f.x += Math.max(-speed, Math.min(speed, want - f.x));
   if (g.load > 0) {
     g.load = Math.max(0, g.load - DT);
     if (!g.load) g.events.push(Ev.Fling, f.x, f.s);

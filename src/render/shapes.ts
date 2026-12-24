@@ -11,6 +11,7 @@ export const shapes: {
 /** What each of those recipes needs before it can be built. */
 export const SHAPE_FILES: Readonly<Record<string, () => Promise<unknown>>> = {
   boss: () => import('./shapes/boss'),
+  grease: () => import('./shapes/boss'),
   journey: () => import('./shapes/journey'),
   plug: () => import('./shapes/boss'),
   kitchen: () => import('./shapes/kitchen'),

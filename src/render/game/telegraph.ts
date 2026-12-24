@@ -4,6 +4,7 @@
  */
 import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { SWEEP_FROM } from '../../sim/boss';
+import { FORK_HALF } from '../../sim/boss/grease';
 import { DURATIONS, type Boss } from '../../sim/boss/state';
 import { HALF } from '../../sim/constants';
 import { clock } from '../materials';
@@ -56,15 +57,21 @@ export class Telegraph {
 
   /** `s` is the flock distance; (x, y) is where the channel is there. */
   update(boss: Boss | null, s: number, x: number, y: number): void {
-    const telling = boss?.mood === 'tell';
+    // A lid changing sides shows itself with its own shade, and falling oil is drawn by who spills it.
+    const telling = boss?.mood === 'tell' && boss.move !== 'swap' && boss.move !== 'oil';
     this.marks.forEach((m, i) => {
       const at = telling ? boss.marks[i] : undefined;
       m.mesh.visible = at !== undefined;
       if (at === undefined || !boss) return;
       m.fill.value = Math.min(1, boss.time / (DURATIONS.tell * 0.92));
-      const sweep = boss.move === 'chain';
-      m.round.value = sweep ? 0 : 1;
-      if (sweep) {
+      const sweep = boss.move === 'chain', fork = boss.move === 'fork';
+      m.round.value = sweep || fork ? 0 : 1;
+      if (fork) {
+        const long = boss.s - s + BEHIND;
+        m.size.value = [FORK_HALF * 2, long];
+        m.mesh.scale.set(FORK_HALF * 2, 1, long);
+        m.mesh.position.set(x + at, y + 0.18, -(s - BEHIND + long / 2));
+      } else if (sweep) {
         const wide = HALF - SWEEP_FROM, long = boss.s - s + BEHIND;
         m.size.value = [wide, long];
         m.mesh.scale.set(wide, 1, long);

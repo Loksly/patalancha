@@ -27,7 +27,7 @@ export const KITCHEN_CREW: Level[] = [
           gate(282, 0, add(20), { w: 6 }),
         ]],
         [sign('brave', 'gate', 'big'), [
-          gate(244, 0, role('fireman'), { w: 9 }),
+          gate(246, 0, role('fireman'), { w: 9 }),
           horde(262, 0, 8.6, 300, 'gunk', { mix: { crust: 0.07 } }),
           bomb(274, -2.4, 10),
           gate(290, 0, mul(2), { w: 9 }),
