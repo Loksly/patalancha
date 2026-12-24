@@ -26,6 +26,9 @@ import { move, press } from './ui/nav';
 import { Screens } from './ui/screens';
 import type { Dare } from './ui/screens/kit';
 
+/** How hard the wind blows on the slide, 0 to 1: it picks up from the gate and peaks in the air. */
+const rush = (run: Slide): number => (run.phase === 'air' ? 1 : run.phase !== 'slide' ? 0 : 0.25 + 0.55 * Math.min(1, run.s / 90));
+
 const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
 type Mode = 'menu' | 'play' | 'pause' | 'result';
 
@@ -90,6 +93,7 @@ export class App {
         next: () => this.next(),
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
+        ride: () => this.ridden(),
         resume: () => this.resume(),
         retry: () => (this.ride ? this.slide(this.ride.rank, this.ride.n) : this.play(this.game.level, this.against)),
         accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
@@ -259,6 +263,12 @@ export class App {
 
   private next(): void {
     const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind === 'slide') {
+      // The first time, a line says why the water is running away.
+      if (!this.store.profile.rides) this.screens.show('drain');
+      else this.slide(run.rank, run.n);
+      return;
+    }
     this.offered = run.level;
     this.kinds.set(run.level, run.kind);
     this.choose(run.level);
@@ -277,6 +287,11 @@ export class App {
     (document.activeElement as HTMLElement | null)?.blur();
     this.load(level, against);
     this.setMode('play');
+  }
+
+  private ridden(): void {
+    const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind === 'slide') this.slide(run.rank, run.n);
   }
 
   /** Down the slide of this rank. */
@@ -398,6 +413,7 @@ export class App {
   /** What the band should be playing, and the splashes of the closing bath. */
   private score(dt: number): void {
     const g = this.game, playing = this.mode === 'play' || this.mode === 'pause';
+    this.sound.wind(this.mode === 'play' && this.ride ? rush(this.ride.run) : 0);
     if (this.ride) { this.sound.scene(2, playing ? 2 : 1, this.mode === 'pause'); return; }
     if (this.mode === 'play' && g.phase === 'play') {
       let near = 0;

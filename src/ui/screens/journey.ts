@@ -59,6 +59,9 @@ export const featherIcon = (): SVGSVGElement => {
   return svg;
 };
 
+/** A little water slide: a ladder, the bend of the tube and the water at its foot. */
+const SLIDE = '<path d="M10 44V10M20 44V10M10 20h10M10 31h10" fill="none" stroke="#14104a" stroke-width="4" stroke-linecap="round"/><path d="M14 10C34 6 20 34 44 36" fill="none" stroke="#14104a" stroke-width="13" stroke-linecap="round"/><path d="M15 10C34 7 20 34 43 36" fill="none" stroke="#ff3f6c" stroke-width="7" stroke-linecap="round"/><path d="M30 45q4-4 8 0t8 0" fill="none" stroke="#1697d6" stroke-width="4" stroke-linecap="round"/>';
+
 const svg = (tag: string, attrs: Record<string, string>): SVGElement => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -148,6 +151,12 @@ export function journey(ctx: Ctx): View {
       const state = index < here.index ? 'done' : index === here.index ? 'here' : 'next';
       const last = land.rank < LAST_RANK && i === land.count - 1;
       const tile = h('div', { class: `stop ${state}${last ? ' goal' : ''}` }, h('i'), h('b', {}, String(tileNumber(index))));
+      // Its last tile is the way down to the next landscape.
+      if (last) {
+        const mark = icon(SLIDE);
+        mark.classList.add('slide-mark');
+        tile.append(mark);
+      }
       tile.style.setProperty('--bob', `${-(index % 7) * 0.4}s`);
       section.append(at(tile, along(bend(land.base + y)), y));
     }

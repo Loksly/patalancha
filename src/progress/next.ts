@@ -6,14 +6,15 @@ import { courseFor } from '../levels/courses';
 import type { Profile } from '../store/data';
 import type { Level } from '../sim/types';
 import { place } from './ranks';
+import { slidesDue } from './slides';
 
-/**
- * A level of the list; later also a generated course, or the water slide that ends a rank and cannot be lost.
- */
+/** A level of the list, a generated course, or the water slide, which cannot be lost. */
 export type RunKind = 'level' | 'course' | 'slide';
-export interface NextRun { kind: RunKind; level: Level }
+export type NextRun = { kind: 'level' | 'course'; level: Level } | { kind: 'slide'; rank: number; n: number };
 
 export function nextRun(p: Profile, levels: readonly Level[]): NextRun {
+  // The prize comes before whatever was next.
+  if (slidesDue(p, levels).length) return { kind: 'slide', rank: place(p.feathers).rank, n: p.rides };
   const stars = (l: Level) => p.stars[String(l.id)] ?? 0;
   // Wins move the list of courses on: a course that was lost comes back until it is beaten.
   if (levels.every((l) => stars(l))) return { kind: 'course', level: courseFor(place(p.feathers).rank, p.stats.wins) };

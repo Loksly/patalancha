@@ -71,4 +71,16 @@ describe('the slide', () => {
     expect(g.x).toBe(0);
     expect(g.s).toBeCloseTo(SLIDE_SPEED * DT);
   });
+
+  it('still builds exactly what was published', () => {
+    // FNV-1a over everything in the slide, to a thousandth. A change here needs a new version beside it.
+    const print = (rank: number): string => {
+      let hash = 0x811c9dc5;
+      for (let n = 0; n < 24; n++) {
+        for (const c of JSON.stringify(slideFor(rank, n), (_k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))) hash = Math.imul(hash ^ c.charCodeAt(0), 0x01000193) >>> 0;
+      }
+      return hash.toString(16);
+    };
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(print)).toEqual(['b16060a', '25daf76c', 'cca032e8', 'd6780cb7', '6c505704', '18c188ba', 'efb7e9d0', '36002e75']);
+  });
 });

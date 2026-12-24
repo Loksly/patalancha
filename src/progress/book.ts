@@ -5,6 +5,7 @@ import type { Profile } from '../store/data';
 import { badgeValue, BADGES, bits, tierFor, type Medal, type Tier } from './badges';
 import { BADGE_FEATHERS, FEATHERS, runFeathers } from './feathers';
 import type { RunKind } from './next';
+import { slidesDue } from './slides';
 import type { RunStats } from './tracker';
 
 export interface Outcome {
@@ -62,6 +63,11 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
   const listed = !r.closed && !!level && r.level >= 1 && r.level <= LEVEL_SLOTS;
   const again = listed && !!p.stars[key];
   const record = listed && r.won && r.score > (p.best[key] ?? 0);
+  // Settled before this run's feathers are added: a tile reached by riding is a new reason to ride.
+  if (r.kind === 'slide') {
+    p.slid.push(...slidesDue(p, levels));
+    p.rides = add(p.rides, 1);
+  }
   // Pearls picked up count even when the level is lost.
   p.pearls = add(p.pearls, r.pearls);
   let feathers = runFeathers({ kind: r.kind, rings: r.rings, won: r.won, stars: r.stars, again: again && !r.offered, pastHalf: !!r.pastHalf });

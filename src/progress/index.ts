@@ -5,4 +5,5 @@ export * from './feathers';
 export * from './live';
 export * from './next';
 export * from './ranks';
+export * from './slides';
 export * from './tracker';

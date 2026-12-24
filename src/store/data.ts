@@ -58,6 +58,9 @@ export interface Profile {
   welcome: boolean;
   /** The best run of each level as it was seen, and of the last few courses. */
   ghosts: Record<string, Recording>;
+  /** The reasons for a slide already ridden out (see progress/slides), and how many rides. */
+  slid: string[];
+  rides: number;
 }
 
 /** Running totals and best feats, for the badges. */
@@ -84,7 +87,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
-  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {},
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0,
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -173,6 +176,8 @@ function profile(v: unknown): Profile | null {
     chests: listOf(v.chests, CHEST_IDS),
     welcome: v.welcome === true,
     ghosts: cleanGhosts(v.ghosts, LEVEL_SLOTS),
+    slid: Array.isArray(v.slid) ? [...new Set(v.slid.filter((x): x is string => typeof x === 'string' && /^(boss\d{1,3}|rank\d)$/.test(x)))] : [],
+    rides: int(v.rides, 0, MAX_NUMBER, 0),
   };
 }
 

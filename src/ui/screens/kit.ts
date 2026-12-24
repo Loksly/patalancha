@@ -8,7 +8,7 @@ import type { SkinId, Store, TrailId } from '../../store';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide' | 'drain';
 
 export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; /** Whoever is not a profile of this device. */ name?: string; ducks: number; score: number; stale: boolean }; /** A won run that can be sent as a challenge; `back` when it answers one. */ send?: { target: Target; run: Recording; back: boolean } }
 
@@ -23,6 +23,8 @@ export interface AppActions {
   /** Go to a level: through the preparation screen when there is something to prepare. */
   choose: (level: Level) => void;
   play: (level: Level) => void;
+  /** Take the slide that is due. */
+  ride: () => void;
   resume: () => void;
   retry: () => void;
   /** Play the challenge received. */

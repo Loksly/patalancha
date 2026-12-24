@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import {
-  award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, RunTracker, thresholds, tierFor,
+  award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, slidesDue, RunTracker, thresholds, tierFor,
   type Outcome,
 } from '../src/progress';
 import { pathCounts } from '../src/progress/badges';
@@ -13,6 +13,12 @@ const memory = (seed: Record<string, string> = {}): StorageLike => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
 };
 const fresh = (): Profile => newProfile('a');
+/** The level or course that comes next; a slide is not one. */
+const upNext = (p: Profile) => {
+  const run = nextRun(p, LEVELS);
+  if (run.kind === 'slide') throw new Error('a slide is due');
+  return run;
+};
 const won = (level: number, stars = 1, more: Partial<Outcome> = {}): Outcome => ({ level, won: true, stars, score: 100, pearls: 0, ...more });
 
 describe('ranks', () => {
@@ -132,15 +138,58 @@ describe('what comes next', () => {
     const p = fresh();
     expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id: 1 } });
     for (let id = 1; id <= 5; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
-    expect(nextRun(p, LEVELS).level.id).toBe(6);
+    expect(upNext(p).level.id).toBe(6);
     book(p, won(6, 3), LEVELS);
-    const first = nextRun(p, LEVELS);
+    // The plug is out: down the drain before anything else.
+    expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'slide', n: 0 });
+    book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    const first = upNext(p);
     expect(first.kind).toBe('course');
     expect(first.level.course?.rank).toBe(place(p.feathers).rank);
-    expect(nextRun(p, LEVELS).level).toEqual(first.level);
+    expect(upNext(p).level).toEqual(first.level);
     book(p, { ...won(first.level.id, 2), kind: first.kind }, LEVELS);
-    expect(nextRun(p, LEVELS).level.tips).not.toEqual(first.level.tips);
+    expect(upNext(p).level.tips).not.toEqual(first.level.tips);
     expect(p.stars[String(first.level.id)]).toBeUndefined();
+  });
+});
+
+describe('when the slide comes out', () => {
+  const beaten = (): Profile => ({ ...fresh(), stars: { 6: 1 } });
+  const ride = (p: Profile) => book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+
+  it('not before Don Tapón gives way, however far the duck has got', () => {
+    const p = { ...fresh(), feathers: 5000, stars: { 1: 3 } };
+    expect(slidesDue(p, LEVELS)).toEqual([]);
+  });
+
+  it('once for whoever had beaten him already, settling every rank left behind at once', () => {
+    const p = { ...beaten(), feathers: 5000 };
+    expect(slidesDue(p, LEVELS).length).toBeGreaterThan(1);
+    ride(p);
+    expect([slidesDue(p, LEVELS), p.rides]).toEqual([[], 1]);
+  });
+
+  it('again at the last tile of each rank, once', () => {
+    const p = beaten();
+    ride(p);
+    p.feathers = 269;
+    expect(slidesDue(p, LEVELS)).toEqual([]);
+    p.feathers = 270;
+    expect(slidesDue(p, LEVELS)).toEqual(['rank0']);
+    // Riding into the next rank is not a second reason.
+    ride(p);
+    expect([slidesDue(p, LEVELS), p.rides]).toEqual([[], 2]);
+  });
+
+  it('is still owed after a reload until the ride is finished', () => {
+    const store = memory(), first = new Store(store);
+    first.profile.stars['6'] = 1;
+    first.save();
+    expect(nextRun(new Store(store).profile, LEVELS).kind).toBe('slide');
+    const again = new Store(store);
+    again.finish({ kind: 'slide', rings: 1, level: 0, won: true, stars: 0, score: 0, pearls: 3 });
+    const after = new Store(store).profile;
+    expect([after.slid, after.rides, after.pearls, slidesDue(after, LEVELS)]).toEqual([['boss6'], 1, 3, []]);
   });
 });
 
