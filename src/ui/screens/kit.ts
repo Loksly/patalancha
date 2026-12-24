@@ -8,9 +8,11 @@ import type { SkinId, Store, TrailId } from '../../store';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide';
 
 export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; /** Whoever is not a profile of this device. */ name?: string; ducks: number; score: number; stale: boolean }; /** A won run that can be sent as a challenge; `back` when it answers one. */ send?: { target: Target; run: Recording; back: boolean } }
+
+export interface SlideData { rings: number; of: number; best: number; pearls: number; ducks: number; from: number; to: number; medals: Medal[] }
 
 /** A challenge received, as its card shows it. */
 export interface Dare { level: Level; run: Recording; nick: string; stale: boolean }

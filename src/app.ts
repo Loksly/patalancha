@@ -12,8 +12,13 @@ import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
 import { GameView } from './render/game/view';
 import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
+import { slideFor } from './levels/slide';
+import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
+import type { SlideShow } from './render/slide/show';
+import { SlideHud } from './ui/slideHud';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
+import { EDGE } from './sim/constants';
 import { createBot, createGame, DT, earnedPearls, finalScore, step, type Bot, type BotKind, type Difficulty, type Game, type Level } from './sim';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
@@ -30,6 +35,9 @@ const storage = (): Storage | null => { try { return localStorage; } catch { ret
 export class App {
   private mode: Mode = 'menu';
   private game: Game;
+  /** The slide being ridden, if the run in the water is one. */
+  private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number };
+  private slideHud?: SlideHud;
   private bot?: Bot;
   private tracker = new RunTracker();
   private recorder = new Recorder();
@@ -83,7 +91,7 @@ export class App {
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
         resume: () => this.resume(),
-        retry: () => this.play(this.game.level, this.against),
+        retry: () => (this.ride ? this.slide(this.ride.rank, this.ride.n) : this.play(this.game.level, this.against)),
         accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
         menu: () => this.menu(),
         apply: () => this.apply(),
@@ -167,6 +175,9 @@ export class App {
       this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
       this.hud.show(shown);
       this.screens.root.before(this.hud.root);
+      this.slideHud?.root.remove();
+      this.slideHud = new SlideHud(() => this.pause());
+      this.screens.root.before(this.slideHud.root);
       this.skip.textContent = t('skip');
     }
     const reduced = s.motion === 'reduced' || (s.motion === 'auto' && this.motion.matches);
@@ -205,6 +216,8 @@ export class App {
   private load(level: number | Level, against?: Dare): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
     // A challenge is played as it was sent: same difficulty and same tactics, one's own or not.
+    // Anything loaded here takes the slide off.
+    this.ride = undefined;
     this.tactics = showcase ? [] : against ? tacticsOf(against.run.t ?? 0) : p.tactics.slice(0, tacticSlots(p.unlocked));
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
       { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
@@ -230,7 +243,9 @@ export class App {
   private setMode(mode: Mode): void {
     this.mode = mode;
     this.controls.enabled = mode === 'play';
-    this.hud.show(mode === 'play' || mode === 'pause');
+    const running = mode === 'play' || mode === 'pause';
+    this.hud.show(running && !this.ride);
+    this.slideHud?.show(running && !!this.ride);
     if (mode === 'play') this.screens.hide();
     if (mode !== 'play') this.skip.hidden = true;
     document.body.dataset.mode = mode;
@@ -264,8 +279,67 @@ export class App {
     this.setMode('play');
   }
 
+  /** Down the slide of this rank. */
+  slide(rank: number, n: number): void {
+    if (!this.view) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.quality.calm();
+    this.controls.reset();
+    const run = createSlide(slideFor(rank, n));
+    this.ride = { run, show: this.view.slide(run), rank, n };
+    this.acc = this.tense = 0;
+    this.slideHud!.reset();
+    this.setMode('play');
+    this.sound.play('fall');
+  }
+
+  private slideTick(): void {
+    const { run, show, bot } = this.ride!;
+    stepSlide(run, bot ? bot(run) : this.controls.read().x);
+    show.consume(run);
+    this.slideHud!.hear(run);
+    for (const e of run.events) {
+      if (e.type === 'ring') this.sound.play('pearl', Math.min(14, e.chain - 1), e.gold ? 1.3 : 1);
+      else if (e.type === 'miss') this.sound.play('tick');
+      else if (e.type === 'splash') { this.sound.play('splash', 0, 1.3); this.sound.buzz(120); }
+      else if (e.type === 'jump') this.sound.play('fall');
+    }
+  }
+
+  private slideFrame(dt: number, render: boolean): void {
+    const { run } = this.ride!;
+    let alpha = 1;
+    if (this.mode === 'play' && run.phase !== 'done') {
+      this.acc = Math.min(this.acc + dt, DT * 5);
+      while (this.acc >= DT) { this.slideTick(); this.acc -= DT; }
+      alpha = this.acc / DT;
+    }
+    this.view.drawSlide(alpha, this.mode === 'pause' ? 0 : dt, render);
+    this.slideHud!.update(run);
+    if (this.mode === 'play' && run.phase === 'done') this.finishSlide();
+  }
+
+  private finishSlide(): void {
+    const { run } = this.ride!;
+    const { from, to, medals } = this.store.finish({ kind: 'slide', rings: ringShare(run), level: 0, won: true, stars: 0, score: 0, pearls: run.pearls });
+    this.setMode('result');
+    this.screens.slideResult({ rings: run.caught, of: run.passed, best: run.best, pearls: run.pearls, ducks: run.ducks, from, to, medals });
+  }
+
+  /** Development only: ride slide `n` of `rank` with a bot up to second `seconds`. */
+  slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number): void {
+    this.slide(rank, n);
+    this.ride!.bot = slideBot(kind);
+    const frames = Math.round(seconds * 60);
+    for (let i = 0; i < frames; i++) {
+      if (i < frames - 90 && this.ride) { this.slideTick(); continue; }
+      this.frame(DT, false);
+    }
+    this.frame(DT);
+  }
+
   pause(): void {
-    if (this.mode !== 'play' || this.game.phase !== 'play') return;
+    if (this.mode !== 'play' || (this.ride ? this.ride.run.phase !== 'slide' : this.game.phase !== 'play')) return;
     this.setMode('pause');
     this.screens.show('pause');
   }
@@ -324,6 +398,7 @@ export class App {
   /** What the band should be playing, and the splashes of the closing bath. */
   private score(dt: number): void {
     const g = this.game, playing = this.mode === 'play' || this.mode === 'pause';
+    if (this.ride) { this.sound.scene(2, playing ? 2 : 1, this.mode === 'pause'); return; }
     if (this.mode === 'play' && g.phase === 'play') {
       let near = 0;
       const e = g.enemies;
@@ -343,6 +418,11 @@ export class App {
 
   /** One frame. `render: false` advances the show without paying for pixels (fast-forward). */
   frame(dt: number, render = true): void {
+    if (this.ride && this.mode !== 'menu') {
+      // Under the result the pool keeps bobbing.
+      this.slideFrame(dt, render);
+      return;
+    }
     if (this.mode === 'menu') {
       // The flock keeps swimming behind the menu, weaving a little.
       this.acc = Math.min(this.acc + dt, DT * 5);
@@ -388,7 +468,7 @@ export class App {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
-      this.controls.poll(this.mode === 'play' ? this.game : null, dt);
+      this.controls.poll(this.mode === 'play' && !this.ride ? this.game : null, dt, this.mode === 'play' && this.ride ? EDGE : 0);
       // Nothing is drawn or simulated behind the menu until its shaders are built.
       rest = this.covered() && !rest;
       owed += dt;
@@ -397,7 +477,7 @@ export class App {
         owed = 0;
       }
       this.score(dt);
-      if (this.mode === 'play') this.quality.sample(dt, this.quiet(), this.view.gpuMs);
+      if (this.mode === 'play') this.quality.sample(dt, !this.ride && this.quiet(), this.view.gpuMs);
       else if (this.mode === 'result') this.quality.calm();
       requestAnimationFrame(loop);
     };

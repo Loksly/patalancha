@@ -229,3 +229,13 @@ body.calm .panel, body.calm .stars span.got, body.calm .wave.ready { animation: 
 /* The ghost's number: pale, small and outlined, never to be taken for one's own. */
 .ghost-count { position: absolute; left: 0; top: 0; font: 400 clamp(15px, 3.8vmin, 22px)/1 'Lilita One', system-ui, sans-serif; color: #fff; white-space: nowrap; padding: 2px 9px; border: 2px dashed #fff; border-radius: 1em; background: rgba(22, 48, 107, .6); will-change: transform; }
 .ghost-count::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: .25em; vertical-align: -.12em; background: var(--ghost) center / contain no-repeat; }
+
+/* The slide. */
+.hud .score:has(.ring-icon) { flex-direction: row; align-items: center; }
+.ring-icon { display: inline-block; flex: none; width: .62em; height: .62em; margin-right: .25em; border: .15em solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #14104a, inset 0 0 0 2px #14104a; }
+.slide-chain { position: absolute; left: 0; right: 0; top: calc(78px + var(--safe-t)); text-align: center; font: 400 clamp(22px, 6vmin, 36px)/1 'Lilita One', system-ui, sans-serif; color: #ffd60a; -webkit-text-stroke: 5px #14104a; paint-order: stroke fill; pointer-events: none; }
+.slide-chain.jump { animation: slide-chain .3s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes slide-chain { from { transform: scale(1.6); } }
+body.calm .slide-chain { animation: none; }
+/* Lying down there is room between the progress bar and the pause button; lower it would sit on the flock. */
+@media (orientation: landscape) { .slide-chain { top: calc(10px + var(--safe-t)); } }
