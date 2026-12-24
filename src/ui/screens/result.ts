@@ -20,11 +20,11 @@ export function pause(ctx: Ctx): View {
 function duel(ctx: Ctx, r: ResultData): HTMLElement {
   const rival = r.rival!, mine = { n: r.won ? r.ducks : 0, s: r.score }, theirs = { n: rival.ducks, s: rival.score };
   const verdict = r.won && beats(mine, theirs) ? 'won' : r.won && !beats(theirs, mine) ? 'tie' : 'lost';
-  const name = rival.own ? t('ghostYours') : playerName(ctx, rival.id);
+  const name = rival.own ? t('duel.before') : playerName(ctx, rival.id);
   return h('div', { class: `duel ${verdict}`, role: 'status' },
     h('div', { class: 'duel-sides' },
-      h('span', { class: 'theirs' }, h('small', {}, `👻 ${name}`), h('b', {}, String(theirs.n))),
-      h('span', { class: 'mine' }, h('small', {}, t('you')), h('b', {}, String(mine.n)))),
+      h('span', { class: 'theirs' }, h('i', { class: 'ghost-icon', 'aria-hidden': 'true' }), h('small', {}, name), h('b', {}, String(theirs.n))),
+      h('span', { class: 'mine' }, h('small', {}, t(rival.own ? 'duel.now' : 'you')), h('b', {}, String(mine.n)))),
     h('p', {}, `${t(`duel.${verdict}`)}${r.won && mine.n === theirs.n && mine.s !== theirs.s ? ` ${t('byScore')}` : ''}`));
 }
 

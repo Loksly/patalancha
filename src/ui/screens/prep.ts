@@ -21,7 +21,7 @@ export function prep(ctx: Ctx, level: Level, from: ScreenName): View {
   const all = rivals(ctx.store.data, level, listed), rival = chosenRival(all, ctx.picks.get(id));
   const race = all.length
     ? [h('div', { class: 'ghost-pick' },
-      choice(`👻 ${t('ghost')}`, [...all.map((r): [string, string] => [r.id, `${r.own ? t('ghostYours') : playerName(ctx, r.id)} · ${r.run.n}`]), ['none', t('ghostNone')]],
+      choice(t('ghost'), [...all.map((r): [string, string] => [r.id, `${r.own ? t('ghostYours') : playerName(ctx, r.id)} · ${r.run.n}`]), ['none', t('ghostNone')]],
         rival?.id ?? 'none', (pick) => { ctx.picks.set(id, pick); ctx.refresh(); }),
       ...(rival?.stale ? [h('p', { class: 'note' }, t('ghostStale'))] : []))]
     : [];

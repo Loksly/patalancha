@@ -245,7 +245,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 
 - Gana quien llega con **más patos**; si empatan, quien tenga más puntos. Al final se ven las dos cuentas, y si ganas, el fantasma saluda y se deshace en burbujas.
 - En una bifurcación puede irse por el otro camino, y se le ve alejarse: otra razón para repetir.
-- En el jefe se queda mirando desde el borde; solo se comparan los patos del final.
+- Antes del jefe se desvanece: ahí ya hay bastante que mirar. Solo se comparan los patos del final.
 - No estorba: pálido, por debajo de la Mugre y de los carteles, sin tapar el número propio y sin tocar nada.
 - Es barato de dibujar: un máximo de 40 patitos del modelo más sencillo, sin sombra y en una sola llamada. El patosaurio, una silueta.
 
@@ -397,7 +397,7 @@ Dirección: **juguete brillante a la luz de la mañana.** Goma pulida, agua con 
 
 **Jugosidad obligatoria:** estirar y aplastar al nadar, saltar y recibir; enemigos despedidos dando vueltas en las explosiones; números que saltan al cruzar puertas; el contador late al cambiar; temblor de cámara por trauma²; destello blanco al recibir daño; puertas que revientan en pompas; la bandada se inclina al girar; la cámara se abre cuando `N` crece.
 
-**Calidad adaptable:** baja / media / alta / automática. Automática arranca según el dispositivo y mide: si el p95 de 2 s pasa de 20 ms baja primero la resolución (hasta 0,75×) y después el nivel. Presupuesto con 700 enemigos: 60 fps en alta con Intel UHD a 412×915×2 y en media con un móvil de gama media; menos de 80 llamadas de dibujo; JavaScript inicial por debajo de 300 KB comprimido. Modelos `game` para lo cercano y `far` a más de 25 u; los jefes tardan hasta 1,3 s en esculpirse, así que se generan en un *worker* o durante la carga del nivel, nunca en mitad de la partida.
+**Calidad adaptable:** baja / media / alta / automática. Automática arranca según el dispositivo y mide: si el p95 de 2 s pasa de 20 ms baja primero la resolución (hasta 0,75×) y después el nivel. Presupuesto con 700 enemigos: 60 fps en alta con Intel UHD a 412×915×2 y en media con un móvil de gama media; menos de 80 llamadas de dibujo; JavaScript inicial por debajo de 350 KB comprimido. Modelos `game` para lo cercano y `far` a más de 25 u; los jefes tardan hasta 1,3 s en esculpirse, así que se generan en un *worker* o durante la carga del nivel, nunca en mitad de la partida.
 
 ## 8. Sonido
 

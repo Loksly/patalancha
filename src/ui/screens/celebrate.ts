@@ -37,11 +37,11 @@ export function purse(from: number, to: number, onRank?: () => void): Purse {
   const before = place(from), after = place(to), calm = document.body.classList.contains('calm');
   const fill = h('i'), next = h('span', { class: 'next-tile' }), where = h('b');
   const pop = h('span', { class: 'tile-up', 'aria-hidden': 'true' });
-  const node = h('div', { class: 'gain', role: 'status', 'aria-label': `${t('feathersGot', { n: to - from })}. ${t(`rank.${RANKS[after.rank]!}`)}, ${t('tileN', { n: after.tile })}` },
-    h('div', { class: 'gain-row', 'aria-hidden': 'true' },
+  const node = h('div', { class: 'feather-card', role: 'status', 'aria-label': `${t('feathersGot', { n: to - from })}. ${t(`rank.${RANKS[after.rank]!}`)}, ${t('tileN', { n: after.tile })}` },
+    h('div', { class: 'feather-row', 'aria-hidden': 'true' },
       h('span', { class: 'feathers' }, featherIcon() as unknown as Node, h('b', {}, `+${to - from}`)),
       h('div', { class: 'gauge' }, fill), next),
-    h('div', { class: 'gain-where', 'aria-hidden': 'true' }, where), pop);
+    h('div', { class: 'feather-where', 'aria-hidden': 'true' }, where), pop);
   let index = before.index, frame = 0, told = false, start = 0;
   const show = (feathers: number) => {
     const s = place(feathers);

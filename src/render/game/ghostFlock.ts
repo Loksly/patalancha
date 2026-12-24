@@ -87,10 +87,12 @@ export class GhostFlock {
   private samples: Sample[] = [];
   private route: number[] = [];
   private run?: Recording;
-  /** Where it is across the channel, eased so formations and the boss's edge do not jump. */
+  /** Where it is across the channel, eased so formations do not jump. */
   private x = 0;
   private spread: [number, number] = [1, 1];
   private gone = false;
+  /** From 0 to 1 as it fades away before a boss. */
+  private leaving = 0;
   /** Seconds left of its goodbye. */
   private bye = 0;
   private fx?: Fx;
@@ -124,6 +126,7 @@ export class GhostFlock {
   restart(): void {
     this.x = this.samples[0]?.x ?? 0;
     this.gone = false;
+    this.leaving = 0;
     this.bye = 0;
     this.herd.mesh.visible = false;
   }
@@ -177,11 +180,12 @@ export class GhostFlock {
     // Out of sight while the flock is in the air: the two would fly through each other.
     if (!this.samples.length || this.gone || game.phase !== 'play' || (game.air && s > game.air.from)) return;
     const seen = sampleAt(this.samples, s);
-    // At a boss it watches from the side; only the ducks at the end are compared.
+    // At a boss it leaves the stage, which is crowded enough; only the ducks at the end are compared.
     const aside = !!game.boss && (present(game.boss) || s > game.level.length - BOSS_RUNOUT - 6);
-    const want = aside ? (seen.x < 0 ? -1 : 1) * (EDGE - 1.2) : seen.x;
+    this.leaving = aside ? Math.min(1, this.leaving + dt * 1.6) : 0;
+    if (this.leaving >= 1) return;
     const ease = Math.min(1, dt * 8);
-    this.x += (want - this.x) * ease;
+    this.x += (seen.x - this.x) * ease;
     const kings = seen.n >= MERGE_AT ? Math.min(2, Math.floor((seen.n - 50) / 100)) : 0;
     const ducks = Math.min(CAP - kings, seen.n - kings * 100);
     const [kx, ks] = SHAPE[seen.formation]!;
@@ -213,7 +217,7 @@ export class GhostFlock {
     this.head.set(cx + this.x, y + (kings ? 4 : 1.7), -(s + deep * 0.6));
     // Over the player's own flock it fades back, so neither count nor ducks are hard to read.
     const near = Math.abs(cx + this.x - mine);
-    this.fade.value = 0.16 + 0.84 * Math.min(1, near / 2.6);
+    this.fade.value = (0.16 + 0.84 * Math.min(1, near / 2.6)) * (1 - this.leaving);
   }
 
   /** Its number, over it. Call once the camera is set and the player's own count is placed. */

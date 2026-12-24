@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => {
     // A phone that reopens an old tab must not bring back an old build with it.
     preview: field ? { headers: { 'Cache-Control': 'no-store' } } : {},
     // Whole levels are played in the tests: a busy computer needs longer than the usual five seconds.
-    test: { testTimeout: 30_000 },
+    // The style sheets are read by a test, which would otherwise find them empty.
+    test: { testTimeout: 30_000, css: { include: /src\/ui\/.+\.css/ } },
     build: { rollupOptions: { input: 'index.html' }, chunkSizeWarningLimit: 900, outDir: field ? 'dist-field' : 'dist' },
   };
 });
