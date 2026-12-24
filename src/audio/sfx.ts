@@ -154,6 +154,13 @@ const warn: Effect = (rig, out, p) => {
   for (const at of [p.at, p.at + 0.2]) tone(rig, out, { at, type: 'square', from: 660, to: 990, glide: 0.1, peak: 0.12 * p.level, attack: 0.005, decay: 0.12 });
 };
 
+/** A pot lid sent flying: a struck gong, with partials that do not agree with each other. */
+const gong: Effect = (rig, out, p) => {
+  for (const [f, peak, decay] of [[146, 0.42, 1.5], [233, 0.22, 1.1], [397, 0.14, 0.8], [619, 0.08, 0.5]] as const)
+    tone(rig, out, { at: p.at, from: f * 1.03, to: f, glide: 0.08, peak: peak * p.level, attack: 0.004, decay });
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 2600, to: 900, q: 1.2, peak: 0.22 * p.level, attack: 0.002, decay: 0.12 });
+};
+
 /** The hose: a short breath of running water. Breaths overlap into one quiet stream. */
 const hose: Effect = (rig, out, p) => noise(rig, out, { at: p.at, filter: 'bandpass', from: 1900, to: 1500, q: 0.6, peak: 0.075 * p.level, attack: 0.12, decay: 0.3 });
 
@@ -191,7 +198,7 @@ const plin: Effect = (rig, out, p) => {
 };
 
 export const EFFECTS = {
-  plin,
+  plin, gong,
   hose, blow, toss, soak, squeak, bloop, windup,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),

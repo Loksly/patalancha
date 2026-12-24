@@ -4,7 +4,7 @@
  */
 import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { SWEEP_FROM } from '../../sim/boss';
-import { FORK_HALF, PUDDLE_RADIUS } from '../../sim/boss/grease';
+import { FORK_HALF } from '../../sim/boss/grease';
 import { DURATIONS, type Boss } from '../../sim/boss/state';
 import { HALF } from '../../sim/constants';
 import { clock } from '../materials';
@@ -57,8 +57,8 @@ export class Telegraph {
 
   /** `s` is the flock distance; (x, y) is where the channel is there. */
   update(boss: Boss | null, s: number, x: number, y: number): void {
-    // A lid changing sides shows itself with its own shade.
-    const telling = boss?.mood === 'tell' && boss.move !== 'swap';
+    // A lid changing sides shows itself with its own shade, and falling oil is drawn by who spills it.
+    const telling = boss?.mood === 'tell' && boss.move !== 'swap' && boss.move !== 'oil';
     this.marks.forEach((m, i) => {
       const at = telling ? boss.marks[i] : undefined;
       m.mesh.visible = at !== undefined;
@@ -77,9 +77,8 @@ export class Telegraph {
         m.mesh.scale.set(wide, 1, long);
         m.mesh.position.set(x + boss.side * (SWEEP_FROM + wide / 2), y + 0.16, -(s - BEHIND + long / 2));
       } else {
-        const r = boss.move === 'oil' ? PUDDLE_RADIUS : DRAIN;
-        m.size.value = [r * 2, r * 2];
-        m.mesh.scale.set(r * 2, 1, r * 2);
+        m.size.value = [DRAIN * 2, DRAIN * 2];
+        m.mesh.scale.set(DRAIN * 2, 1, DRAIN * 2);
         m.mesh.position.set(x + at, y + 0.16 + i * 0.01, -s);
       }
     });

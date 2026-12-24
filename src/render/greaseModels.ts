@@ -2,7 +2,7 @@
  * Chef Grasa in pieces, each moving by itself: a great drop of frying oil with a chef's hat and a moustache
  * of foam, a frying pan that floats after him, the lid of a pot and a fork taller than he is.
  */
-import { BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { place } from './models';
 import { blend, capsule, fuse, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
@@ -41,14 +41,6 @@ export function greasePiece(piece: GreasePiece, color: (x: number, y: number, z:
   );
 }
 
-/** What shows through him: air caught in the oil. */
-export function greaseBubbles(): BufferGeometry {
-  return fuse(...[...Array(11)].map((_, i) => {
-    const a = i * 2.4, h = 0.5 + ((i * 7) % 11) * 0.34, r = 0.9 + (i % 3) * 0.35;
-    return ball(0.1 + (i % 4) * 0.05, 0xfff2b0, Math.cos(a) * r, h, Math.sin(a) * r);
-  }));
-}
-
 /** The pot lid, standing and facing the player, as wide as half the channel. Centred on its middle. */
 export const LID_RADIUS = 2.3;
 export function greaseLid(): BufferGeometry {
@@ -64,6 +56,53 @@ export function greaseLid(): BufferGeometry {
   );
 }
 
+/** Where the lid takes its knocks, as (x, y, reach, depth): the first two at one blow's worth, the rest at the next. */
+const DENTS: [number, number, number, number][] = [[-0.95, 0.85, 1.05, 0.6], [1.1, -0.45, 0.95, 0.55], [0.55, 1.35, 1, 0.65], [-0.8, -1.2, 1.15, 0.65], [1.65, 0.8, 0.8, 0.5]];
+
+const BITES: [number, number, number][] = [[2.3, 0.55, 0.3], [-0.5, 0.5, 0.28], [0.95, 0.4, 0.22]];
+
+/** The same lid, bent: 0 as new, 1 knocked about, 2 about to go. Dents are pushed in and left dull. */
+export function dentedLid(stage: 0 | 1 | 2): BufferGeometry {
+  const geo = greaseLid();
+  const at = geo.getAttribute('position') as BufferAttribute, color = geo.getAttribute('color') as BufferAttribute;
+  for (const [x, y, reach, depth] of DENTS.slice(0, [0, 2, 5][stage])) {
+    for (let i = 0; i < at.count; i++) {
+      const near = 1 - Math.hypot(at.getX(i) - x, at.getY(i) - y) / reach;
+      if (near <= 0 || at.getZ(i) < 0) continue;
+      at.setZ(i, at.getZ(i) - depth * Math.min(1, near * 1.8));
+      const dull = 1 - 0.68 * Math.min(1, near * 2);
+      color.setXYZ(i, color.getX(i) * dull, color.getY(i) * dull, color.getZ(i) * dull);
+    }
+  }
+  // Bites out of the rim, which is what shows from across the channel: (angle, half width, depth).
+  for (const [angle, width, depth] of BITES.slice(0, [0, 2, 3][stage])) {
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), y = at.getY(i), r = Math.hypot(x, y);
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(y, x) - angle), Math.cos(Math.atan2(y, x) - angle)));
+      if (off >= width || r < LID_RADIUS * 0.55) continue;
+      const k = 1 - depth * (1 - (off / width) ** 2) * ((r - LID_RADIUS * 0.55) / (LID_RADIUS * 0.45));
+      at.setXY(i, x * k, y * k);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** The pan he stands in, at water level: a dark floor, a steel rim and a handle out to one side and back. */
+export const PAN_RADIUS = 4;
+export function greaseBase(): BufferGeometry {
+  const handle = (radius: number, length: number, from: number, color: number) =>
+    tinted(new CylinderGeometry(radius, radius, length, 10), color, place(Math.cos(0.55) * (from + length / 2), 0.42, -Math.sin(0.55) * (from + length / 2), 0, 0.55, Math.PI / 2));
+  return fuse(
+    tinted(new CylinderGeometry(PAN_RADIUS, PAN_RADIUS * 0.9, 0.4, 48), DARK, place(0, 0.02, 0)),
+    tinted(new TorusGeometry(PAN_RADIUS, 0.24, 10, 56), 0x454c60, place(0, 0.3, 0, Math.PI / 2)),
+    tinted(new TorusGeometry(PAN_RADIUS + 0.04, 0.08, 6, 56), STEEL, place(0, 0.52, 0, Math.PI / 2)),
+    handle(0.22, 0.9, PAN_RADIUS, RIM),
+    handle(0.34, 2.2, PAN_RADIUS + 0.8, 0x8a4a22),
+    ball(0.4, RIM, Math.cos(0.55) * (PAN_RADIUS + 3.1), 0.42, -Math.sin(0.55) * (PAN_RADIUS + 3.1)),
+  );
+}
+
 /** A fork as wide as the column it comes down on, tines down, their points at the origin. */
 export function greaseFork(): BufferGeometry {
   return fuse(
@@ -76,16 +115,5 @@ export function greaseFork(): BufferGeometry {
     tinted(new CylinderGeometry(0.2, 0.32, 2, 12), STEEL, place(0, 3.1, 0)),
     tinted(new CylinderGeometry(0.3, 0.3, 1.5, 14), 0x8a4a22, place(0, 4.75, 0)),
     ball(0.34, RIM, 0, 5.55, 0),
-  );
-}
-
-/** The frying pan, flat, its handle towards +X. */
-export function greasePan(): BufferGeometry {
-  return fuse(
-    tinted(new CylinderGeometry(1.25, 0.95, 0.45, 28), DARK),
-    tinted(new TorusGeometry(1.25, 0.11, 8, 32), RIM, place(0, 0.23, 0, Math.PI / 2)),
-    tinted(new CylinderGeometry(1.05, 1.05, 0.05, 28), 0x5a6072, place(0, 0.24, 0)),
-    tinted(new CylinderGeometry(0.16, 0.19, 1.7, 10), 0x8a4a22, place(2.05, 0.12, 0, 0, 0, Math.PI / 2)),
-    ball(0.2, RIM, 2.95, 0.12, 0),
   );
 }

@@ -3,7 +3,7 @@ import { Cause, Ev } from '../events';
 import { gainCharge } from '../combat';
 import { fireRate } from '../shooting';
 import type { Game } from '../state';
-import { covered } from './grease';
+import { covered, dentLid } from './grease';
 import { BOSS_RADIUS, vulnerable, type Boss } from './state';
 
 /** A droplet at (x, s) has reached the boss. It stops there even when it does no good. */
@@ -22,6 +22,7 @@ export function hitBoss(g: Game, damage: number, cause: Cause, x: number): void 
   const lid = b.id === 'grease' && covered(b, x);
   if (lid) {
     g.events.push(Ev.BossBlock, x, b.s, damage, 0, cause);
+    dentLid(g, b);
     if (g.difficulty !== 'splash') return;
   }
   // With the fork stuck the lid is down and the whole of him is soft.

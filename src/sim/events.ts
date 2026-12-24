@@ -8,6 +8,8 @@ export const enum Ev {
   Fling,
   /** Something bounced off a lid; the halves of a boss: one bubbles, then they change places. */
   BossBlock, BossBubble, BossTurn,
+  /** The lid flies off, and is taken up again. */
+  BossGong, BossLid,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

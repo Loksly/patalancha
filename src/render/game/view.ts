@@ -457,7 +457,7 @@ export class GameView {
           fx.trauma = Math.min(1, fx.trauma + 0.75);
           this.hitStop = 0.05;
         } else if (e.b === 3) {
-          for (const at of game.boss!.marks) for (let k = 0; k < 4; k++) fx.splat(o.x + at + (Math.random() - 0.5), 0.5, z, GOLD, 1.4);
+          for (const at of game.boss!.marks) for (let k = 0; k < 6; k++) fx.splat(o.x + at + (Math.random() - 0.5), 0.4, z + (Math.random() - 0.5) * 6, GOLD, 0.9);
         } else if (e.b === 1) fx.trauma = Math.min(1, fx.trauma + 0.3);
         break;
       case Ev.BossBlock:
@@ -466,6 +466,11 @@ export class GameView {
           this.labels.pop(t('clonk'), 'quack', x, y + 2.4, z + 3.6, 0.6);
           fx.sparkle(x, y + 1.6, z + 3.6, WHITE);
         }
+        break;
+      case Ev.BossGong:
+        this.labels.pop(t('gong'), 'shout', x, y + 4, z + 3.6, 1.1);
+        fx.trauma = Math.min(1, fx.trauma + 0.55);
+        for (let k = 0; k < 10; k++) fx.sparkle(x + (Math.random() - 0.5) * 4, y + 1 + Math.random() * 3, z + 3.6, GOLD);
         break;
       case Ev.BossTurn:
         for (let k = 0; k < 10; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 3, z + 3, 0.4 + Math.random() * 0.5);

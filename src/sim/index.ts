@@ -3,7 +3,7 @@ export * from './constants';
 export * from './events';
 export * from './modifiers';
 export { SWEEP_FROM } from './boss';
-export { FORK_HALF, PUDDLE_RADIUS, aimX } from './boss/grease';
+export { FORK_HALF, PUDDLE_HALF_W, PUDDLE_HALF_L, BARE_SECONDS, aimX, shielded } from './boss/grease';
 export { BOSS_RADIUS, DURATIONS, type Boss, type Mood } from './boss/state';
 export { createGame, materialise, pathSeeds, avalancheNeed, DIFFICULTY, type Game, type Leap, type Stock, type Options } from './state';
 export { LEAP_SPAN } from './spans';

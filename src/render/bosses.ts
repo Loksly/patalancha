@@ -1,7 +1,7 @@
 /** The big ones. Same toolkit as the small fry, looking towards +Z (the player). Authored about 5 units wide. */
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, sculpt, sphere, tinted, type Sdf } from './sculpt';
-import { GREASE, greaseFork, greaseLid, greasePan, greasePiece } from './greaseModels';
+import { GREASE, greaseBase, greaseFork, greaseLid, greasePiece } from './greaseModels';
 import { place } from './models';
 
 export type BossId = 'plug' | 'grease' | 'hairkraken' | 'clog';
@@ -80,7 +80,7 @@ export const LINKS = 13;
 export const chainRest = (t: number): [number, number, number] => [0.3 + t * 3.1, 4.05 + Math.sin(t * 2.6) * 0.75 - t * t * 2.7, 0.15 + t * 1.5];
 
 /** Amber at the bottom, gold up the belly, pale at the tip. */
-export const OIL = ramp(0xc96a00, 0xffb612, 0xffe680, 5.4);
+export const OIL = ramp(0x8a2e00, 0xe07c00, 0xffd23a, 5);
 
 /** The whites of his eyes and a smug little mouth; what moves is added by whoever draws him alive. */
 export const greaseFace = (still = true): BufferGeometry[] => face(GREASE.eyeY, GREASE.eyeZ, 0.82, 0x6b3208, false, still);
@@ -105,7 +105,7 @@ export function bossGeometry(id: BossId): BufferGeometry {
       greasePiece('hat', OIL).applyMatrix4(place(0.15, GREASE.tipY - 0.25, 0, 0, 0, -0.14)),
       greaseLid().applyMatrix4(place(2.4, 2, 2.2, 0, 0.25, 0)),
       greaseFork().applyMatrix4(place(-3, 0.2, 0.8, 0, 0, 0.1)),
-      greasePan().applyMatrix4(place(-2.3, 5.3, -0.6, 0.5, 0, 0.25)),
+      greaseBase(),
     );
   }
   if (id === 'hairkraken') {

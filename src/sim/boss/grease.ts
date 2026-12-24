@@ -12,8 +12,17 @@ import { DURATIONS, type Boss } from './state';
 /** Half the width of the column the fork comes down on. */
 export const FORK_HALF = 1.3;
 /** Share of the ducks a fork knocks out of its column. */
-const FORK_BITE = 0.6;
-export const PUDDLE_RADIUS = 1.25;
+const FORK_BITE = 0.7;
+/** A puddle is long and narrow, so it shows ahead of the flock and behind it: half its width and length. */
+export const PUDDLE_HALF_W = 1.1, PUDDLE_HALF_L = 4.5;
+/**
+ * Blows the lid takes before it flies off his hand, and for how long. Counted by the blow and not by the
+ * damage, so whoever keeps hammering at it gets the gong however small the flock.
+ */
+const LID_TOUGH = 110;
+export const BARE_SECONDS = 2;
+/** A flock smaller than this gets bigger gifts: the fight must not drag on for whoever is losing it. Not in storm. */
+const SMALL_FLOCK = 150, GIFT_HELP = 40;
 const PUDDLE_SECONDS = 5;
 /** Seconds between turns of the two halves, at least and at most. */
 const TURN = [3, 4] as const;
@@ -31,6 +40,7 @@ export function greaseRage(g: Game, b: Boss): void {
 /** Puddles dry up, and once split the halves change places on their own clock. */
 export function greaseTick(g: Game, b: Boss): void {
   for (let i = b.puddles.length - 1; i >= 0; i--) if ((b.puddles[i]!.time -= DT) <= 0) b.puddles.splice(i, 1);
+  if (b.bare > 0 && (b.bare -= DT) <= 0) g.events.push(Ev.BossLid, b.x + b.lid * 2.4, g.flock.s);
   if (b.phase !== 2 || b.mood === 'rage' || b.mood === 'dying') return;
   // Not under a falling or a stuck fork: whoever is about to come out bubbles again once it is over.
   if (b.move === 'fork' && (b.mood === 'tell' || b.mood === 'strike' || b.mood === 'open')) {
@@ -49,7 +59,7 @@ export function greaseTick(g: Game, b: Boss): void {
 export function greaseMove(g: Game, b: Boss): void {
   const f = g.flock;
   if (b.move === 'gifts') {
-    sendGifts(g, b);
+    sendGifts(g, b, f.n < SMALL_FLOCK && g.difficulty !== 'storm' ? GIFT_HELP : 0);
     enter(b, 'rest');
     return;
   }
@@ -89,7 +99,7 @@ function stab(g: Game, x: number): void {
 }
 
 export const oiled = (g: Game, b: Boss): boolean =>
-  b.puddles.some((p) => Math.abs(g.flock.x - p.x) < PUDDLE_RADIUS && Math.abs(g.flock.s - p.s) < PUDDLE_RADIUS);
+  b.puddles.some((p) => ((g.flock.x - p.x) / PUDDLE_HALF_W) ** 2 + ((g.flock.s - p.s) / PUDDLE_HALF_L) ** 2 < 1);
 
 /** Steering towards `want` with Chef Grasa about: on oil the flock takes up the new course late. */
 export function greaseSteer(g: Game, b: Boss, want: number, speed: number): void {
@@ -99,8 +109,19 @@ export function greaseSteer(g: Game, b: Boss, want: number, speed: number): void
   f.x = Math.max(-EDGE, Math.min(EDGE, f.x + b.skid));
 }
 
-/** Whether something coming from `x` hits the lid. Lowered while the fork is stuck. */
-export const covered = (b: Boss, x: number): boolean => b.mood !== 'open' && (x - b.x) * b.lid > 0;
+/** Whether he has the lid up: not while the fork is stuck, nor just after it has been knocked away. */
+export const shielded = (b: Boss): boolean => b.mood !== 'open' && b.bare <= 0;
+/** Whether something coming from `x` hits the lid. */
+export const covered = (b: Boss, x: number): boolean => shielded(b) && (x - b.x) * b.lid > 0;
+
+/** Every blow the lid stops bends it a little, until it goes off like a gong. */
+export function dentLid(g: Game, b: Boss): void {
+  b.dent += 1 / LID_TOUGH;
+  if (b.dent < 1) return;
+  b.dent = 0;
+  b.bare = BARE_SECONDS;
+  g.events.push(Ev.BossGong, b.x + b.lid * 2.4, g.flock.s);
+}
 
 /** Where to send whatever can choose its aim. */
-export const aimX = (b: Boss): number => (b.id === 'grease' && b.mood !== 'open' ? b.x - b.lid * 1.3 : b.x);
+export const aimX = (b: Boss): number => (b.id === 'grease' && shielded(b) ? b.x - b.lid * 1.3 : b.x);

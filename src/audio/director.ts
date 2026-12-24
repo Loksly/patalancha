@@ -17,7 +17,8 @@ export const LIMITS: Record<EffectName, Limit> = {
   hose: { voices: 2, gap: 0.25, length: 0.45 }, blow: { voices: 2, gap: 0.25, length: 0.45 },
   toss: { voices: 2, gap: 0.18, length: 0.15 }, soak: { voices: 2, gap: 0.16, length: 0.25 },
   squeak: { voices: 2, gap: 0.14, length: 0.11 }, bloop: { voices: 2, gap: 0.16, length: 0.14 }, windup: { voices: 2, gap: 0.2, length: 0.12 },
-  roar: { voices: 1, gap: 0.8, length: 1.2 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
+  roar: { voices: 1, gap: 0.8, length: 1.2 },
+  gong: { voices: 2, gap: 0.3, length: 1.6 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
 /** Across all effects. */
@@ -109,6 +110,8 @@ export class Director {
         case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : 'splash', now); break;
         case Ev.BossBlock: if (now - this.lastClonk > 0.35) { this.lastClonk = now; this.cue(out, 'crack', now, 0, 0.5); } break;
         case Ev.BossBubble: this.cue(out, 'soak', now); break;
+        case Ev.BossGong: this.cue(out, 'gong', now); break;
+        case Ev.BossLid: this.cue(out, 'crack', now); break;
         case Ev.BossTurn: this.cue(out, 'boing', now); break;
         case Ev.BossOpen: this.cue(out, 'flourish', now); break;
         case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
