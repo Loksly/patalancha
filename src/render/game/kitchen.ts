@@ -13,7 +13,7 @@ const BIG: readonly (readonly [KitchenKind, number, number])[] = [
   ['pot', 0xd97a3c, 1.1], ['ladle', 0xd5dde6, 0.9], ['cup', 0x3f7fd0, 0.95], ['scourer', 0xffffff, 1],
 ];
 const SMALL: readonly (readonly [KitchenKind, number, number])[] = [['slice', 0xffffff, 0.8], ['cube', 0xffffff, 1], ['lemon', 0xffffff, 0.55]];
-const STEP = 6.5, CRUMB = 4;
+const STEP = 7, CRUMB = 5.5;
 /** How far ahead of the flock the table ends and the wall stands. */
 const FAR = 72;
 

@@ -13,7 +13,7 @@ export function kitchenGeometry(kind: KitchenKind, color = 0xffffff): BufferGeom
   if (kind === 'plates') {
     // A wobbly stack: every plate a little off its neighbour, each with a painted band.
     const parts: BufferGeometry[] = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       const x = Math.sin(i * 2.3) * 0.22, z = Math.cos(i * 1.7) * 0.22, y = i * 0.62;
       parts.push(tinted(lathe([[0, 0], [2.1, 0], [3.2, 0.42], [3.05, 0.55], [2.1, 0.2], [0, 0.2]], 20), WHITE, place(x, y, z)));
       parts.push(tinted(new TorusGeometry(3.08, 0.11, 5, 24), color, place(x, y + 0.5, z, Math.PI / 2)));
