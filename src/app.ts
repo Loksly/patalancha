@@ -119,7 +119,10 @@ export class App {
     this.motion.addEventListener('change', () => this.apply());
     document.addEventListener('visibilitychange', () => {
       this.sound.hidden(document.hidden);
-      if (document.hidden && this.mode === 'play' && this.game.phase === 'play') this.pause();
+      if (!document.hidden || this.mode !== 'play') return;
+      if (this.ride || this.game.phase === 'play') this.pause();
+      // The run is decided and only the celebration is left: book it now, whoever leaves may not be back.
+      else { this.view.skipCascade(); this.skip.hidden = true; this.hud.show(false); this.finish(); }
     });
     this.game = createGame(LEVELS[0]!);
     this.apply();

@@ -153,12 +153,12 @@ Son juguetes de baño, no armas de verdad. Cada una debe reconocerse por su silu
 | **Pastilla rebotona** | jabón que resbala, rebota en los bordes y tumba lo que toca, hasta 12 golpes | hordas anchas en canal estrecho | Grandullones: les hace cosquillas |
 | **Pompas** | encierran bichos y se los llevan flotando; a un Grandullón lo frenan a la mitad | Costras (la pompa no nota su coraza), emergencias de cerca | jefes: no caben en una pompa |
 | **Patos torpedo** | patitos de cuerda que buscan solos al más grande y explotan (radio 2) | Grandullones, puntos débiles de jefe | hordas de bichos pequeños: llegan pocos |
-| **Secador** | ráfaga ancha y corta que empuja hacia atrás y despeina | ganar tiempo, tirar Mugre a remolinos y cepillos | matar: hace poco daño |
+| **Secador** | ráfaga ancha y corta que empuja hacia atrás y despeina | ganar tiempo: frena una horda entera | matar: hace poco daño |
 
 - **Medida del equilibrio:** en lo suyo, 1,6 veces la gotita; en lo que no, 0,7. Ninguna es siempre la mejor, y coger la que no toca no debe hacer perder el nivel.
 - **El patosaurio** (§2.2) lleva la versión gigante: chorro doble, globo enorme, torpedo con corona.
 - **En pantalla:** la bandada lleva el arma encima (los patitos con manguera, casco de torpedo…) y junto al contador hay un icono con un aro que se vacía. Los 2 últimos segundos parpadea.
-- **Se aprenden de una en una:** globos en el nivel 2, pastilla en el 3, manguera en el 4 (justo antes del Grandullón) y pompas en el 5; el 6 deja elegir manguera o globos antes de Don Tapón. Torpedos en el 7, secador en el 9. Desde el 8 se mezclan.
+- **Se aprenden de una en una:** globos en el nivel 2, pastilla en el 3, manguera en el 4 (justo antes del Grandullón) y pompas en el 5; el 6 deja elegir manguera o globos antes de Don Tapón. Torpedos en el 7, secador en el 8. Desde el 9 se mezclan.
 - **Con la Avalancha** no compiten: esa sigue siendo el gran botón.
 
 ### 2.10 El jacuzzi y el tobogán

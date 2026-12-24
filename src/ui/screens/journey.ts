@@ -251,7 +251,7 @@ export function journey(ctx: Ctx): View {
     const leave = () => { watching = false; };
     for (const type of ['pointerdown', 'wheel', 'keydown'] as const) scroll.addEventListener(type, leave, { once: true, passive: true });
     const tick = (now: number) => {
-      const u = Math.min(1, (now - start) / ms), e = ease(u);
+      const u = Math.max(0, Math.min(1, (now - start) / ms)), e = ease(u);
       const feathers = Math.round(seen + gained * e), standing = place(feathers);
       count.textContent = String(feathers);
       gauge(standing.into, standing.need);
