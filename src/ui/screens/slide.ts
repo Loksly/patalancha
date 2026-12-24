@@ -20,7 +20,7 @@ export function slideResult(ctx: Ctx, r: SlideData): View {
     nodes: [h('div', { class: 'result-body' },
       h('div', { class: 'result-news' },
         h('h2', { 'aria-live': 'polite' }, t('slide.done')),
-        h('div', { class: 'stats' }, figure(t('slide.rings'), `${r.rings}/${r.of}`), figure(t('slide.best'), `×${r.best}`), figure(t('pearls'), String(r.pearls)))),
+        h('div', { class: 'stats' }, figure(t('slide.rings'), `${r.rings}/${r.of}`), figure(t('slide.best'), String(r.best)), figure(t('pearls'), String(r.pearls)))),
       h('div', { class: 'result-rewards' }, gain.node, ...(r.medals.length ? [medalRow(r.medals)] : [])),
       h('div', { class: 'result-actions' },
         main(button(t('slide.on'), 'primary big', ctx.actions.next)),
