@@ -21,6 +21,7 @@ import { Debris } from './debris';
 import { Falls } from './falls';
 import { hatch, HATCH_SECONDS, PLOP_AT, spiral, SPIRAL_DUCKS } from './hatch';
 import { Forks } from './forks';
+import { GhostFlock } from './ghostFlock';
 import { ghosts, type Ghost } from './ghosts';
 import { Lens } from './lens';
 import { smooth, Track, type Offset } from './track';
@@ -82,6 +83,8 @@ export class GameView {
   private readonly falls = new Falls();
   private readonly crown = new Crown();
   private readonly lens: Lens;
+  /** The recorded run that swims beside the flock. */
+  readonly rival: GhostFlock;
   private readonly boss: BossShow;
   private readonly telegraph = new Telegraph();
   /** 0..1 as the camera leans in towards a boss. */
@@ -153,7 +156,9 @@ export class GameView {
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
     this.boss = new BossShow(this.forge, this.stage.field);
+    this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
+      this.rival.mesh,
       this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
@@ -224,6 +229,7 @@ export class GameView {
     this.forks.load(this.track.forks);
     this.cascade.load(game);
     this.boss.load();
+    this.rival.restart();
     this.facing = 0;
     this.relay(game);
     this.lens.clear();
@@ -426,6 +432,7 @@ export class GameView {
         fx.trauma = Math.min(1, fx.trauma + 0.9);
         break;
       case Ev.Win:
+        this.rival.finish(game, fx, this.reducedMotion);
         this.cascade.start(game, this.stage.camera, this.look);
         break;
       case Ev.Weapon:
@@ -511,6 +518,7 @@ export class GameView {
     this.drawGrime(game, alpha, fx, s);
     this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
+    this.rival.draw(game, s, time, dt, (at, route, out) => this.track!.offset(at, route, out));
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings);
     this.falls.update(s, dt, this.fx, this.seaY);
@@ -555,6 +563,7 @@ export class GameView {
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown) this.tags(game, fx, s);
+    this.rival.tag(s, this.labels, camera);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
     if (render) { this.stage.gl.info.reset(); this.stage.render(-s, dt); }

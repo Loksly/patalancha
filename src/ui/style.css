@@ -224,3 +224,7 @@ body.calm .panel, body.calm .stars span.got, body.calm .wave.ready { animation: 
   animation: lens-drop 1.3s ease-in both;
 }
 @keyframes lens-drop { 0% { opacity: 0; transform: scale(.4); } 8% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(46px) scale(.82, 1.15); } }
+
+/* The ghost's number: pale, small and outlined, never to be taken for one's own. */
+.ghost-count { position: absolute; left: 0; top: 0; font: 400 clamp(15px, 3.8vmin, 22px)/1 'Lilita One', system-ui, sans-serif; color: #fff; white-space: nowrap; padding: 2px 9px; border: 2px dashed #fff; border-radius: 1em; background: rgba(22, 48, 107, .6); will-change: transform; }
+.ghost-count::before { content: '👻 '; font-size: .85em; }

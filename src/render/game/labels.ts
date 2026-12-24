@@ -77,6 +77,14 @@ export class Labels {
     c.el.style.transform = `translate3d(${c.x}px, ${c.y}px, 0) translate(-50%, -50%) scale(${1 + pulse * 0.3})`;
   }
 
+  /** The ghost's number: small and white, and it gives way to the player's own. Call after `count`. */
+  ghost(n: number, at: Vector3, camera: PerspectiveCamera): void {
+    this.v.copy(at).project(camera);
+    const x = ((this.v.x + 1) / 2) * this.w, y = ((1 - this.v.y) / 2) * this.h, c = this.counter;
+    if (c?.on && Math.abs(x - c.x) < 76 && Math.abs(y - c.y) < 40) return;
+    this.tag('ghost', String(n), 'ghost-count', at.x, at.y, at.z, camera);
+  }
+
   /** The toy carried, beside the count: a ring that empties and blinks at the end. Call after `count`. */
   weapon(arm: Arm): void {
     if (!this.counter) return;
