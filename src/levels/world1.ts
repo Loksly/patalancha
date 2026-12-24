@@ -25,7 +25,7 @@ export const WORLD1: Level[] = [
   {
     // Bath bombs, and the first islet: a calm way round or a tide with a prize behind it.
     id: 2, world: 1, start: 22, length: 357, seed: 22, stars: [76, 135],
-    tips: [{ s: 8, key: 'tip.bomb' }, { s: 66, key: 'tip.fork' }, { s: 164, key: 'tip.weapon' }, { s: 262, key: 'tip.avalanche' }],
+    tips: [{ s: 8, key: 'tip.bomb' }, { s: 66, key: 'tip.fork' }, { s: 134, key: 'tip.weapon' }, { s: 262, key: 'tip.avalanche' }],
     items: [
       ...gatePair(26, add(20), add(12)),
       bomb(58, 0.4, 5),
@@ -42,8 +42,8 @@ export const WORLD1: Level[] = [
           bomb(116, -2.6, 8), bomb(120, 2.4, 8),
           gate(140, 0, mul(2), { w: 9 }),
         ]]),
+      gate(152, 0, arm('balloons'), { w: 9 }),
       waterfall(160),
-      gate(176, 0, arm('balloons'), { w: 9 }),
       ...gatePair(188, mul(2), add(30)),
       horde(220, 1.2, 6, 240, 'gunk', { door: { openAt: 192 } }),
       bomb(226, 2.6, 10), bomb(231, 0.4, 10),
@@ -159,8 +159,8 @@ export const WORLD1: Level[] = [
           gate(230, 0, add(80), { w: 9 }),
           waterfall(234, { dx: 5, dy: -5 }),
         ]]),
-      gate(246, 0, arm('bubbles'), { w: 9 }),
-      soap(258, 0, 30),
+      gate(254, 0, arm('bubbles'), { w: 9 }),
+      soap(261, 0, 30),
       gate(274, L, add(60), { pair: 901 }), gate(274, R, mul(2), { pair: 901 }),
       brute(316, 0, 400),
       box(322, -3, 25, { t: 'upgrade', up: 'rate' }),
