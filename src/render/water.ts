@@ -137,9 +137,12 @@ export class WaterField {
   }
 }
 
-export interface WaterLook { shallow: number; deep: number; glow: number; flow: number; scale: number; halfWidth: number; /** Light of its own, for water at night. */ shine?: number; /** How brightly the lines of light show. */ lines?: number; }
+export interface WaterLook { shallow: number; deep: number; glow: number; flow: number; scale: number; halfWidth: number; /** Light of its own, for water at night. */ shine?: number; /** How brightly the lines of light show. */ lines?: number; /** How much dimmer they are ahead of the flock, where the shooting is. */ calm?: number; }
 
 /** `channel` cuts and bends the surface; the sea is left alone. */
+/** The flock's distance, as far as the water is concerned. */
+export const waterFocus = { value: 0 };
+
 export type WaterMaterial = MeshStandardMaterial & { sync?: () => void; repaint?: (look: WaterLook) => void };
 
 export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterField, channel: ChannelUniforms = channelUniforms()): WaterMaterial {
@@ -147,9 +150,9 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
   const u = {
     uTime: clock, uCells: { value: cells }, uField: { value: field?.texture ?? null }, uWin: { value: field?.window ?? new Vector4() },
     uShallow: { value: new Color(look.shallow) }, uDeep: { value: new Color(look.deep) }, uGlow: { value: new Color(look.glow) },
-    uShine: { value: look.shine ?? 0 }, uLines: { value: look.lines ?? 0.3 }, uFlow: { value: look.flow }, uScale: { value: look.scale }, uHalf: { value: look.halfWidth },
+    uShine: { value: look.shine ?? 0 }, uLines: { value: look.lines ?? 0.3 }, uCalm: { value: look.calm ?? 0 }, uFocus: waterFocus, uFlow: { value: look.flow }, uScale: { value: look.scale }, uHalf: { value: look.halfWidth },
   };
-  m.repaint = (l) => { u.uShallow.value.set(l.shallow); u.uDeep.value.set(l.deep); u.uGlow.value.set(l.glow); u.uShine.value = l.shine ?? 0; u.uLines.value = l.lines ?? 0.3; };
+  m.repaint = (l) => { u.uShallow.value.set(l.shallow); u.uDeep.value.set(l.deep); u.uGlow.value.set(l.glow); u.uShine.value = l.shine ?? 0; u.uLines.value = l.lines ?? 0.3; u.uCalm.value = l.calm ?? 0; };
   if (field) m.sync = () => { u.uField.value = field.texture; };
   const bends = look.halfWidth > 0;
   m.defines = { ...m.defines, ...(field ? { FIELD: '' } : {}), ...(bends ? { CHANNEL: '' } : {}) };
@@ -158,7 +161,7 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${bends ? CHANNEL_GLSL : ''}`)
       .replace('#include <begin_vertex>', bends ? CHANNEL_VERTEX : '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; uniform float uTime, uFlow, uScale, uHalf, uShine, uLines;
+      varying vec3 vW; uniform float uTime, uFlow, uScale, uHalf, uShine, uLines, uCalm, uFocus;
       #ifdef CHANNEL
       ${CHANNEL_GLSL}
       #endif
@@ -198,7 +201,7 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
         vec2 n1 = wNoise(wuv * .16 - drift * .1) + wNoise(wuv * .31 + drift * .05 + .5) * .7;
         vec3 wn = normalize(vec3(n1.x * .5 * (1. - wFoam * .6), 1., n1.y * .5 * (1. - wFoam * .6)));
         normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(uGlow, wField.rgb + .15, clamp(dye * 1.2, 0., 1.)) * wLines * (1. - wFoam) * uLines;\ntotalEmissiveRadiance += diffuseColor.rgb * uShine;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(uGlow, wField.rgb + .15, clamp(dye * 1.2, 0., 1.)) * wLines * (1. - wFoam) * uLines * (1. - uCalm * smoothstep(-2., 5., -vW.z - uFocus));\ntotalEmissiveRadiance += diffuseColor.rgb * uShine;');
   };
   m.customProgramCacheKey = () => `water-${field ? 1 : 0}${bends ? 1 : 0}`;
   return m;

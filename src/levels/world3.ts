@@ -26,7 +26,7 @@ export const LEVEL_13: Level = {
     horde(164, 0, 8, 130),
     tube(184),
     pearls(210, -1.5, 8, 'wave'),
-    brush(222, 0),
+    { ...brush(222, 0), r: 0.7 },
     horde(234, 0, 7, 150),
     fork(246, 54,
       [sign('good', 'gate', 'pearls'), [

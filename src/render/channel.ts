@@ -1,5 +1,5 @@
 /** One stretch of inflatable channel: water and two rims, cut to a range of `s` and bent along a fork. */
-import { AdditiveBlending, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
+import { AdditiveBlending, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, type Piece } from './game/track';
 import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
@@ -39,9 +39,6 @@ export class Channel {
   readonly water: WaterMaterial;
   private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() }, uLanes: { value: 0 }, uFront: laneFront };
   private readonly rims: Mesh;
-  /** The light the lane floats throw around them: only made for a world that has them. */
-  private halo?: Mesh;
-  private readonly half: number;
 
   constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
     this.water = waterMaterial(cells, look.water, field, this.uniforms);
@@ -56,8 +53,6 @@ export class Channel {
     this.rims.frustumCulled = false;
     this.group.add(surface, this.rims);
     this.group.visible = false;
-    this.half = look.water.halfWidth;
-    this.glow(!!look.lanes);
   }
 
   repaint(look: ChannelLook): void {
@@ -65,16 +60,6 @@ export class Channel {
     this.stripes.cA.value.set(look.rim[0]);
     this.stripes.cB.value.set(look.rim[1]);
     this.stripes.uLanes.value = look.lanes ? 1 : 0;
-    this.glow(!!look.lanes);
-  }
-
-  private glow(on: boolean): void {
-    if (on && !this.halo) {
-      this.halo = new Mesh(haloShape(this.half), haloMaterial(this.half, { ...this.uniforms, ...this.stripes }));
-      this.halo.frustumCulled = false;
-      this.group.add(this.halo);
-    }
-    if (this.halo) this.halo.visible = on;
   }
 
   set(p: Piece, s: number): void {
@@ -123,35 +108,61 @@ export class Channel {
   }
 }
 
-const haloShapes = new Map<number, BufferGeometry>();
-/** Two flat bands, one along each rim, just above the water. */
-function haloShape(halfWidth: number): BufferGeometry {
-  let g = haloShapes.get(halfWidth);
-  if (!g) haloShapes.set(halfWidth, g = mergeGeometries([-1, 1].map((side) => new PlaneGeometry(4, 150, 1, 150).rotateX(-Math.PI / 2).translate(side * (halfWidth + 0.5), 0.04, -55)))!);
-  return g;
-}
+/** The varyings, or attributes, that stand in for one stretch's uniforms when all of them are drawn at once. */
+const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform [^;]*;/g, '')
+  .replace('float bendX', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendX`);
 
-/** Added light: a reflection of the floats on the water beside them, and a halo on the far side. */
-function haloMaterial(halfWidth: number, uniforms: Record<string, IUniform>): ShaderMaterial {
-  const half = halfWidth.toFixed(2);
-  return new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms,
-    vertexShader: `varying vec3 vW;${CHANNEL_GLSL}
-      void main(){ vec3 transformed = position; transformed.x += bendX(-(modelMatrix * vec4(transformed, 1.)).z);
-        vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vW; uniform vec3 cA, cB; uniform float uFront;${CHANNEL_GLSL}
-      void main(){
-        if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} + 1.1) discard;
-        float section = floor(-vW.z / 6.3), on = clamp((uFront + 14. - section * 6.3) / 3., 0., 1.);
-        vec3 tone = mod(section, 2.) < 1. ? cA : cB;
-        float d = abs(vW.x - uBase - bendX(-vW.z));
-        // Broken along the water, smooth in the air.
-        float inner = exp(-max(0., ${half} - d) * 2.3) * (.45 + .18 * sin(vW.z * 4.1 + d * 5.) * sin(vW.z * 1.7));
-        float outer = exp(-max(0., d - ${half} - 1.1) * 2.4) * .5;
-        gl_FragColor = vec4(tone * (d < ${half} + .5 ? inner : outer) * on, 1.);
-        #include <colorspace_fragment>
-      }`,
-  });
+/**
+ * Added light round the lane floats: a reflection on the water beside them and a halo on the far side.
+ * Every stretch of channel in one draw.
+ */
+export class LaneHalos {
+  readonly mesh: InstancedMesh;
+  private readonly span: InstancedBufferAttribute;
+  private readonly bend: InstancedBufferAttribute;
+  private readonly at = new Matrix4();
+
+  constructor(halfWidth: number, rim: [number, number], count: number) {
+    const geometry = mergeGeometries([-1, 1].map((side) => new PlaneGeometry(4, 150, 1, 150).rotateX(-Math.PI / 2).translate(side * (halfWidth + 0.5), 0.04, -55)))!;
+    this.span = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    this.bend = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    geometry.setAttribute('aSpan', this.span);
+    geometry.setAttribute('aBend', this.bend);
+    const half = halfWidth.toFixed(2);
+    this.mesh = new InstancedMesh(geometry, new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      uniforms: { cA: { value: new Color(rim[0]) }, cB: { value: new Color(rim[1]) }, uFront: laneFront },
+      vertexShader: `attribute vec4 aSpan, aBend; varying vec4 vSpan, vBend; varying vec3 vW;${perStretch('a')}
+        void main(){ vSpan = aSpan; vBend = aBend; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); w.x += bendX(-w.z);
+          vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec4 vSpan, vBend; varying vec3 vW; uniform vec3 cA, cB; uniform float uFront;${perStretch('v')}
+        void main(){
+          if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} + 1.1) discard;
+          float section = floor(-vW.z / 6.3), on = clamp((uFront + 14. - section * 6.3) / 3., 0., 1.);
+          vec3 tone = mod(section, 2.) < 1. ? cA : cB;
+          float d = abs(vW.x - uBase - bendX(-vW.z));
+          // Broken along the water, smooth in the air.
+          float inner = exp(-max(0., ${half} - d) * 2.3) * (.45 + .18 * sin(vW.z * 4.1 + d * 5.) * sin(vW.z * 1.7));
+          float outer = exp(-max(0., d - ${half} - 1.1) * 2.4) * .5;
+          gl_FragColor = vec4(tone * (d < ${half} + .5 ? inner : outer) * on, 1.);
+          #include <colorspace_fragment>
+        }`,
+    }), count);
+    this.mesh.frustumCulled = false;
+  }
+
+  set(channels: readonly Channel[]): void {
+    let n = 0;
+    for (const c of channels) {
+      if (!c.group.visible) continue;
+      const u = c.uniforms, b = u.uBend.value;
+      this.span.setXYZW(n, u.uStart.value, u.uEnd.value, u.uBase.value, u.uSibling.value);
+      this.bend.setXYZW(n, b.x, b.y, b.z, b.w);
+      this.mesh.setMatrixAt(n++, this.at.setPosition(c.group.position));
+    }
+    this.mesh.count = n;
+    this.span.needsUpdate = this.bend.needsUpdate = this.mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 /** Geometry shared by every stretch: 150 long, from 130 ahead of where it is placed to 20 behind. */

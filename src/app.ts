@@ -17,7 +17,7 @@ import { slideFor } from './levels/slide';
 import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
 import type { SlideShow } from './render/slide/show';
 import type { SlideHud } from './ui/slideHud';
-import { ALL_PARTS, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
+import { ALL_PARTS, EVERY_PART, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
 import { recover } from './pwa/recover';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
@@ -214,7 +214,7 @@ export class App {
 
   /** Development only: have everything at hand before jumping anywhere. */
   async loadAll(): Promise<void> {
-    await Promise.all(ALL_PARTS.map((part) => parts.load(part)));
+    await Promise.all(EVERY_PART.map((part) => parts.load(part)));
     await this.settleWorlds();
   }
 

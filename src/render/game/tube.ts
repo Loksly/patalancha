@@ -2,7 +2,7 @@
  * El Tubo: the pool's leap is a ride down a see-through slide. Neon rings light up as they are passed
  * and in the bends the flock climbs the walls. The sim knows nothing of it: it is an ordinary leap.
  */
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, ShaderMaterial, TorusGeometry } from 'three';
 import type { Lip, Offset } from './track';
 import type { Wall } from './worlds';
 
@@ -11,6 +11,8 @@ const R = 6.2, BANK = 0.7, CALM_BANK = 0.2;
 /** Stretches of the flight over which the flock takes to the round floor, and leaves it. */
 const EASE = 0.14;
 const ALONG = 80, AROUND = 40, POOL = 2;
+/** Half the width of the flat mouth, which meets the water of the channel, and the radius of the arch over it. */
+const MOUTH = 5.1, ARCH = 5.6;
 
 const ramp = (v: number): number => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
 
@@ -57,6 +59,8 @@ export class Tubes {
   private lips: readonly Lip[] = [];
   private calm = false;
   private front = 0;
+  /** An arch at each mouth, its feet on the rims: it also hides where the water changes shape. */
+  private readonly arches = new InstancedMesh(new TorusGeometry(ARCH, 0.24, 8, 40, Math.PI), new MeshBasicMaterial({ color: new Color(0x30f0ff).multiplyScalar(1.3) }), POOL * 2);
 
   constructor() {
     this.sets = Array.from({ length: POOL }, () => {
@@ -67,12 +71,24 @@ export class Tubes {
       this.group.add(mesh);
       return { mesh, glass };
     });
+    this.arches.frustumCulled = false;
+    this.arches.count = 0;
+    this.group.add(this.arches);
   }
 
   /** `at` is where the lane runs; the tubes are bent to follow it. */
   set(lips: readonly Lip[], at: (s: number) => Offset, calm: boolean): void {
     this.lips = lips.filter((l) => l.kind === 'tube').slice(0, POOL);
     this.calm = calm;
+    const to = new Matrix4();
+    this.lips.forEach((lip, n) => {
+      for (const [end, d] of [0, lip.span].entries()) {
+        const o = at(lip.s + d);
+        this.arches.setMatrixAt(n * 2 + end, to.makeTranslation(o.x, o.y, -(lip.s + d)));
+      }
+    });
+    this.arches.count = this.lips.length * 2;
+    this.arches.instanceMatrix.needsUpdate = true;
     this.sets.forEach((set, n) => {
       const lip = this.lips[n];
       set.lip = lip;
@@ -81,9 +97,13 @@ export class Tubes {
       const position = new Float32Array((ALONG + 1) * (AROUND + 1) * 3), wall = new Float32Array((ALONG + 1) * (AROUND + 1) * 2), index: number[] = [];
       for (let i = 0, v = 0; i <= ALONG; i++) {
         const d = -1 + (i / ALONG) * (lip.span + 2), o = at(lip.s + d);
+        // Flat as the channel at the mouths, round a little way in: the same easing as the flock's.
+        const round = ramp(d / lip.span / EASE) * ramp((1 - d / lip.span) / EASE);
         for (let j = 0; j <= AROUND; j++, v++) {
           const a = (j / AROUND) * Math.PI * 2 - Math.PI;
-          position.set([o.x + Math.sin(a) * (R + 0.12), o.y - 0.12 + (R + 0.12) * (1 - Math.cos(a)), -(lip.s + d)], v * 3);
+          const flat = Math.max(-MOUTH, Math.min(MOUTH, a * R)), edge = Math.max(0, Math.abs(a * R) - MOUTH) * 0.12;
+          const x = flat + (Math.sin(a) * (R + 0.12) - flat) * round, y = 0.02 + edge + ((R + 0.12) * (1 - Math.cos(a)) - 0.14 - edge) * round;
+          position.set([o.x + x, o.y + y, -(lip.s + d)], v * 3);
           wall.set([a, d], v * 2);
           if (i < ALONG && j < AROUND) index.push(v, v + AROUND + 1, v + 1, v + 1, v + AROUND + 1, v + AROUND + 2);
         }

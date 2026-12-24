@@ -11,7 +11,7 @@ import { Tubes } from './tube';
 
 export const POOL_NIGHT: WorldLook = {
   sky: [0x14104a, 0x6a48b8], fog: 0x1d1760, sun: 0xfff2ea, sunPower: 2.1, ambient: [0xd8dcff, 0x4830a0, 0.95],
-  channel: { shallow: 0x3f5ce0, deep: 0x1e1a90, glow: 0x30fff0, flow: 2.2, scale: 1, halfWidth: 4.7, shine: 0.08, lines: 0.45 },
+  channel: { shallow: 0x3f5ce0, deep: 0x1e1a90, glow: 0x30fff0, flow: 2.2, scale: 1, halfWidth: 4.7, shine: 0.08, lines: 0.36, calm: 0.3 },
   // Never seen: the pool below is drawn by Poolside.
   sea: { shallow: 0x123a90, deep: 0x081c58, glow: 0x2f80e0, flow: 0.35, scale: 0.34, halfWidth: 0 },
   rim: [0x10d8ff, 0xff20c0], lanes: true, table: true,
