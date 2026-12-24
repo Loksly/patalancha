@@ -209,6 +209,23 @@ Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de
 | 3 Piscina | **Pelukraken** | *Tentáculo*: aplasta un carril de 3. *Enredo*: pelo que frena la bandada 2 s | los tentáculos clavados (15 % de su vida cada uno) | dos tentáculos seguidos |
 | 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
 
+#### Chef Grasa (nivel 12)
+
+Una gota de aceite de freír, enorme, dorada y brillante, con gorro de cocinero y bigote de espuma, plantada en una **sartén que flota**. En una mano, la **tapa** de una olla; en la otra, un **tenedor** de dos metros. Es presumido y se ofende con facilidad: la gracia está en lo teatral, nunca en su tamaño.
+
+**La idea del combate: donde se le puede dar es donde cae el golpe.** Don Tapón enseña a esquivar; este enseña a elegir lado.
+
+- **La tapa** cubre siempre medio canal. Las gotas y bombas que llegan por ese lado rebotan con un *clonc* y no hacen nada. Se la cambia de mano a ratos, avisando 0,9 s antes: la tapa tiembla y su sombra cruza el agua.
+- **El tenedor** cae en una columna de 2,6 de ancho, **siempre en el lado sin tapa** y donde esté la bandada en ese momento. Fuera de la columna no toca a nadie: basta con apartarse, o ir en Fila y hacerlo por poco. Se queda **clavado 2 s**, y mientras tira de él baja la tapa: se le puede dar por los dos lados y a daño ×2.
+- **El aceitazo** deja dos manchas que duran 5 s. No quitan patos: sobre ellas la bandada patina y tarda en obedecer. Nunca tapan las dos salidas a la vez.
+- **Refugio.** El lado de la tapa es seguro, pero allí no se le hace nada: sirve para esperar un golpe, no para ganar.
+
+**Fase 2 (al 50 %).** Se parte en **dos mitades**, cada una con medio bigote, que comparten la barra de vida. Se turnan: una asoma y pelea, la otra se agacha bajo la tapa. Se cambian cada 3–4 s, y antes burbujea la que va a salir. El tenedor lo tiene siempre la que asoma.
+
+**Final.** Las dos mitades se juntan de un tirón, el gorro sale volando, la sartén da la vuelta y revienta en una lluvia de perlas y palomitas.
+
+**Dificultad.** Media de 45–60 s de combate con un jugador atento. En Chapoteo la tapa deja pasar la mitad del daño, para que nadie se quede atascado por no entenderla. El bot torpe, en Normal, gana entre el 35 y el 50 % de las veces.
+
 ## 4. Mundos, niveles y modos
 
 Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su decorado. Mismo código, ambiente muy distinto.
@@ -237,7 +254,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
-**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día).
+**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (§4.2).
 
 ### 4.1 Fantasmas y retos
 
@@ -259,6 +276,19 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 **Cómo se guarda.** Se graba **lo que se vio**, no lo que se pulsó: cada 2 u de canal, la posición lateral, el número de patos y la formación. Son menos de 1 KB por partida. Repetir las pulsaciones no serviría: `Math.sin` y compañía no dan lo mismo en todos los navegadores, y cualquier retoque del juego estropearía las partidas viejas. Junto a la grabación va una huella del nivel: si el nivel ha cambiado, se compite solo contra el número y se dice.
 
 Se guarda la mejor partida de cada nivel por perfil, y las de los diez últimos recorridos.
+
+### 4.2 La ola del día
+
+Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es una razón para volver un rato, no una obligación.
+
+- **Qué toca.** Sale de la fecha del aparato: uno de los 21 primeros recorridos aprobados del rango del día (así no cambia cuando crezca la lista) y una pareja de tácticas. La semana va de menos a más: lunes, Patito; domingo, el más difícil. La dificultad es siempre Normal.
+- **Tácticas puestas.** Las mismas para todos, se tengan o no: es una forma de probarlas. La tarjeta dice lo que dan y lo que quitan.
+- **Intentos.** Todos los que se quiera. Se guarda la mejor partida del día y se corre contra su fantasma. Cuenta quien llega con más patos.
+- **Premio.** La primera victoria del día da 60 perlas y 40 plumas; las demás, lo normal.
+- **Sin castigos.** No hay racha que se pierda, ni avisos, ni cuentas atrás. Solo un calendario del mes con una pegatina de pato en los días superados.
+- **Retar** funciona igual: el enlace ya lleva el recorrido y las tácticas.
+- Se abre al llegar al nivel 3, cuando se abren las tácticas.
+- Todo ocurre en el aparato: no hay clasificación ni servidor. Cambiar la fecha solo cambia qué recorrido sale, y no rompe nada.
 
 ### Formato de nivel
 

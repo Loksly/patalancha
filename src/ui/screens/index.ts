@@ -2,7 +2,7 @@
 import { h } from '../dom';
 import { challenge } from './challenge';
 import { home, who } from './home';
-import type { Ctx, Dare, ResultData, ScreenName, View } from './kit';
+import type { Ctx, Dare, ResultData, SlideData, ScreenName, View } from './kit';
 import { journey } from './journey';
 import { levels } from './levels';
 import type { Level } from '../../sim/types';
@@ -11,7 +11,9 @@ import { records } from './records';
 import { showcase } from './showcase';
 import { pause, result } from './result';
 import { about, settings } from './settings';
+import { drain, slideResult } from './slide';
 import { wardrobe } from './wardrobe';
+import { wave } from './wave';
 
 export type { AppActions, ResultData, ScreenName } from './kit';
 
@@ -22,6 +24,7 @@ export class Screens {
   private from: ScreenName = 'home';
   private outcome?: ResultData;
   private dare?: Dare;
+  private ridden?: SlideData;
   /** Set when a newer version of the game is waiting to be applied. */
   set update(apply: () => void) { this.ctx.update = apply; }
   private readonly ctx: Ctx;
@@ -44,6 +47,11 @@ export class Screens {
   result(data: ResultData): void {
     this.outcome = data;
     this.show('result');
+  }
+
+  slideResult(data: SlideData): void {
+    this.ridden = data;
+    this.show('slide');
   }
 
   challenge(dare: Dare): void {
@@ -78,8 +86,8 @@ export class Screens {
 
   private mount(name: ScreenName, level?: Level, animate = true): void {
     const c = this.ctx;
-    const view = name === 'result' ? result(c, this.outcome!) : name === 'challenge' ? challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
-      : { who, home, journey, levels, wardrobe, records, showcase, settings, about, pause }[name](c);
+    const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slideResult(c, this.ridden!) : name === 'challenge' ? challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
+      : { drain, wave, who, home, journey, levels, wardrobe, records, showcase, settings, about, pause }[name](c);
     this.current = { name, level, view };
     this.root.append(h('div', { class: `screen ${view.cls}${animate ? '' : ' still'}` }, h('div', { class: 'panel' }, ...view.nodes), ...(view.over ? [view.over] : [])));
   }

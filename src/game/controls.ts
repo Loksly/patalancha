@@ -82,7 +82,7 @@ export class Controls {
   }
 
   /** Called once per frame: gamepads have no events, and held keys move at a steady speed. */
-  poll(game: Game | null, dt: number): void {
+  poll(game: Game | null, dt: number, lane = 0): void {
     let axis = 0;
     if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) axis--;
     if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) axis++;
@@ -114,12 +114,12 @@ export class Controls {
       if (pressed(4)) this.cycle = -1;
       if (pressed(5)) this.cycle = 1;
     }
-    if (!game || !this.enabled) return;
+    if (!(game || lane) || !this.enabled) return;
     this.target += Math.max(-1, Math.min(1, axis)) * 9 * dt;
     // Never let the target run away past the wall, or coming back would feel stuck.
-    const limit = lateralLimit(game);
+    const limit = game ? lateralLimit(game) : lane;
     this.target = Math.max(-limit, Math.min(limit, this.target));
-    if (this.cycle) {
+    if (this.cycle && game) {
       this.formation = (((game.flock.formation + this.cycle + 3) % 3) as Formation);
       this.cycle = 0;
     }

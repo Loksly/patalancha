@@ -108,10 +108,13 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
 .who-row { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 360px; }
 .chip { font-size: clamp(15px, 4vmin, 19px); }
 .balance { display: flex; align-items: center; gap: 6px; font: 400 clamp(20px, 5vmin, 26px) 'Lilita One', system-ui, sans-serif; background: var(--ink); color: var(--white); border: 3px solid var(--white); border-radius: 20px; padding: 3px 14px; }
-.journey-tile { width: min(100%, 360px); }
-.journey-tile span { display: flex; flex-direction: column; line-height: 1.15; }
-.journey-tile b { font: 400 1.1em 'Lilita One', system-ui, sans-serif; }
-.journey-tile small { font-size: .7em; }
+.roads { display: grid; gap: 10px; width: min(100%, 360px); }
+.roads.two { grid-template-columns: 1fr 1fr; }
+.roads .btn { padding-left: 6px; padding-right: 6px; }
+.roads span { display: flex; flex-direction: column; line-height: 1.15; }
+.roads b { font: 400 1.1em 'Lilita One', system-ui, sans-serif; white-space: nowrap; }
+.roads small { font-size: .7em; }
+.roads.two b { font-size: clamp(16px, 4.4vmin, 21px); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 360px); }
 .cards { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .card b { display: block; font: 400 24px 'Lilita One', system-ui, sans-serif; }
@@ -229,3 +232,67 @@ body.calm .panel, body.calm .stars span.got, body.calm .wave.ready { animation: 
 /* The ghost's number: pale, small and outlined, never to be taken for one's own. */
 .ghost-count { position: absolute; left: 0; top: 0; font: 400 clamp(15px, 3.8vmin, 22px)/1 'Lilita One', system-ui, sans-serif; color: #fff; white-space: nowrap; padding: 2px 9px; border: 2px dashed #fff; border-radius: 1em; background: rgba(22, 48, 107, .6); will-change: transform; }
 .ghost-count::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: .25em; vertical-align: -.12em; background: var(--ghost) center / contain no-repeat; }
+
+/* The slide. */
+.hud .score:has(.ring-icon) { flex-direction: row; align-items: center; }
+.ring-icon { display: inline-block; flex: none; width: .62em; height: .62em; margin-right: .25em; border: .15em solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #14104a, inset 0 0 0 2px #14104a; }
+.slide-chain { position: absolute; left: 0; right: 0; top: calc(78px + var(--safe-t)); text-align: center; font: 400 clamp(22px, 6vmin, 36px)/1 'Lilita One', system-ui, sans-serif; color: #ffd60a; -webkit-text-stroke: 5px #14104a; paint-order: stroke fill; pointer-events: none; }
+.slide-chain.jump { animation: slide-chain .3s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes slide-chain { from { transform: scale(1.6); } }
+.slide-times { position: absolute; left: 50%; top: calc(118px + var(--safe-t)); transform: translateX(-50%); padding: 2px 14px; border-radius: 99px; background: #ff3f6c; border: 3px solid #fff; box-shadow: 0 0 0 2px #14104a; color: #fff; font: 400 clamp(18px, 4.5vmin, 28px)/1.2 'Lilita One', system-ui, sans-serif; pointer-events: none; animation: slide-chain .4s cubic-bezier(.2, 1.8, .4, 1); }
+body.calm .slide-times, body.calm .slide-chain { animation: none; }
+/* Lying down there is room between the progress bar and the pause button; lower it would sit on the flock. */
+@media (orientation: landscape) { .slide-chain { top: calc(10px + var(--safe-t)); } .slide-times { top: calc(46px + var(--safe-t)); } }
+
+/* The wave of the day. A duck sticker marks a day beaten: on the menu, in the calendar, on the result. */
+:root { --duck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%231b8fff' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M9 27c3 2 7 1 9-1-3-3-3-8 0-11 4-5 13-3 14 3l7 1c0 3-3 5-6 5 6 11-2 17-11 17-10 0-14-7-13-14z' fill='%23ffd60a' stroke='%2316306b' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='26' cy='18' r='2.4' fill='%2316306b'/%3E%3Cpath d='M32 18l8 1c0 3-3 5-7 4z' fill='%23ff6a13'/%3E%3C/svg%3E"); }
+.sticker { display: block; flex: none; width: 34px; height: 34px; background: var(--duck) center / contain no-repeat; }
+.wave-tile { position: relative; }
+.wave-tile.done::after { content: ''; position: absolute; top: -10px; right: -8px; width: 28px; height: 28px; background: var(--duck) center / contain no-repeat; transform: rotate(10deg); }
+.wave-prize { display: flex; align-items: center; gap: 8px; text-align: left; line-height: 1.15; background: #fff3a6; border: 3px solid #c46a00; border-radius: 18px; padding: 5px 14px 5px 8px; }
+.wave-prize span { display: flex; flex-direction: column; }
+.wave-prize b { font: 400 19px 'Lilita One', system-ui, sans-serif; }
+.wave-prize small { font-weight: 800; }
+.wave-card { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.wave-info { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.wave-kind { font-weight: 800; opacity: .8; margin-top: -6px; }
+.wave-tactics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; list-style: none; }
+.wave-tactics li { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; padding: 5px 6px; border-radius: 16px; background: var(--white); border: 3px solid var(--blue); }
+.wave-tactics b { font: 400 16px 'Lilita One', system-ui, sans-serif; }
+.wave-tactics small { font-weight: 800; font-size: 12.5px; }
+.wave-tactics .pro { color: #0a7a35; }
+.wave-tactics .con { color: #b3203d; }
+.wave-tactics .pro::before { content: '▲ '; }
+.wave-tactics .con::before { content: '▼ '; }
+.wave-best { font: 400 22px/1.1 'Lilita One', system-ui, sans-serif; }
+.wave-pays { font-weight: 800; font-size: 14px; }
+.calendar { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; max-width: 300px; }
+.calendar ol { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; width: 100%; list-style: none; font-weight: 800; font-size: 13px; }
+.calendar li { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; }
+.calendar li.name { aspect-ratio: auto; opacity: .65; }
+.calendar li.day { background: rgba(255, 255, 255, .8); }
+.calendar li.today { box-shadow: 0 0 0 3px #ff7a1a; }
+.calendar li.done { background: var(--duck) center / contain no-repeat; font-size: 0; }
+/* Lying down, what is played and the month sit side by side. */
+@media (min-aspect-ratio: 5/4) and (max-height: 560px) {
+  .wave-card { flex-direction: row; align-items: flex-start; }
+  .wave-info { flex: 1; min-width: 0; gap: 6px; }
+  .calendar { width: 196px; flex: none; gap: 2px; }
+  .calendar ol { gap: 2px; font-size: 12px; }
+}
+/* Short screens: the whole month without scrolling. */
+@media (max-height: 700px) {
+  .daily .scroll { gap: 6px; padding-top: 0; }
+  .daily h3 { font-size: 19px; }
+  .wave-card, .wave-info { gap: 5px; }
+  .wave-kind { margin-top: -5px; font-size: 14px; }
+  .wave-tactics li { padding: 2px 4px; }
+  .wave-tactics b { font-size: 14px; }
+  .wave-tactics small { font-size: 11.5px; }
+  .wave-best { font-size: 18px; }
+  .wave-pays { font-size: 12px; line-height: 1.2; }
+  .calendar { gap: 1px; }
+  .calendar h4 { font-size: 16px; }
+  .calendar ol { gap: 2px; font-size: 12px; }
+}
+@media (max-height: 700px) and (max-aspect-ratio: 5/4) { .calendar { max-width: 200px; } }

@@ -106,6 +106,7 @@ export class Stage {
     }
     for (; n < CHANNELS; n++) this.channels[n]!.group.visible = false;
   }
+  get level(): Quality { return this.quality; }
   setQuality(q: Quality): void {
     this.quality = q;
     this.sun.castShadow = q !== 'low';

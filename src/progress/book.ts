@@ -2,9 +2,11 @@
 import type { Difficulty, Level } from '../sim/types';
 import { LEVEL_SLOTS } from '../store/catalog';
 import type { Profile } from '../store/data';
+import { unpaid, WAVE_PRIZE, withDay } from './daily';
 import { badgeValue, BADGES, bits, tierFor, type Medal, type Tier } from './badges';
 import { BADGE_FEATHERS, FEATHERS, runFeathers } from './feathers';
 import type { RunKind } from './next';
+import { slidesDue } from './slides';
 import type { RunStats } from './tracker';
 
 export interface Outcome {
@@ -28,6 +30,8 @@ export interface Outcome {
   choices?: readonly number[];
   pastHalf?: boolean;
   run?: RunStats;
+  /** The run was the wave of this day. */
+  day?: string;
 }
 
 export interface Gain {
@@ -37,6 +41,8 @@ export interface Gain {
   to: number;
   /** Badges reached by this, best first. */
   medals: Medal[];
+  /** The first win of a wave of the day, paid on top. */
+  prize?: boolean;
 }
 
 const MAX = 1e9;
@@ -62,6 +68,11 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
   const listed = !r.closed && !!level && r.level >= 1 && r.level <= LEVEL_SLOTS;
   const again = listed && !!p.stars[key];
   const record = listed && r.won && r.score > (p.best[key] ?? 0);
+  // Settled before this run's feathers are added: a tile reached by riding is a new reason to ride.
+  if (r.kind === 'slide') {
+    p.slid.push(...slidesDue(p, levels));
+    p.rides = add(p.rides, 1);
+  }
   // Pearls picked up count even when the level is lost.
   p.pearls = add(p.pearls, r.pearls);
   let feathers = runFeathers({ kind: r.kind, rings: r.rings, won: r.won, stars: r.stars, again: again && !r.offered, pastHalf: !!r.pastHalf });
@@ -97,7 +108,13 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
       if (run.formations === 7) s.shifter = add(s.shifter, 1);
     }
   }
+  const prize = !!r.day && r.won && unpaid(p.days, r.day);
+  if (prize) {
+    p.days = withDay(p.days, r.day!);
+    p.pearls = add(p.pearls, WAVE_PRIZE.pearls);
+    feathers += WAVE_PRIZE.feathers;
+  }
   p.feathers = add(p.feathers, feathers);
   const medals = award(p, levels);
-  return { record, from, to: p.feathers, medals };
+  return { record, from, to: p.feathers, medals, ...(prize ? { prize } : {}) };
 }

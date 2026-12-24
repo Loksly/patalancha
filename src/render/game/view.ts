@@ -31,6 +31,8 @@ import { smooth, Track, type Offset } from './track';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
+import { SlideShow } from '../slide/show';
+import type { Slide } from '../../sim/slide';
 import type { TrailId } from '../../store/catalog';
 import { dropColor, wakeColor } from '../trails';
 import { bombPalette, Things, type Shown } from './things';
@@ -291,6 +293,29 @@ export class GameView {
   get splashes(): number { return this.cascade.splashes; }
   get cascading(): boolean { return this.cascade.active; }
   skipCascade(): void { if (this.cascade.time > 0.4) this.cascade.skip(); }
+  /** The slide has a scene of its own; it shares the renderer, the labels and the duck. */
+  private sliding?: SlideShow;
+  private slideSkin?: SkinId;
+  slide(run: Slide): SlideShow {
+    this.labels.clear();
+    if (!this.sliding) {
+      const show = (this.sliding = new SlideShow(this.stage, this.labels, this.rubber));
+      this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
+      for (const [kind, color] of SlideShow.TOYS) this.forge.order(['decor', kind, color], (g) => show.toy(kind, color, g));
+    }
+    const show = this.sliding;
+    if (this.slideSkin !== this.skin) {
+      this.slideSkin = this.skin;
+      this.forge.order(['sledder', this.skin], (g) => show.shape(g));
+      this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
+    }
+    // Asked for when the slide is: they cannot wait for the worker.
+    this.forge.finish();
+    show.load(run, this.reducedMotion, this.stage.level === 'low');
+    return show;
+  }
+  drawSlide(alpha: number, dt: number, render: boolean): void { this.sliding!.draw(alpha, dt, this.width, this.height, render); }
+
   get drawCalls(): number { return this.stage.gl.info.render.calls; }
   get triangles(): number { return this.stage.gl.info.render.triangles; }
 

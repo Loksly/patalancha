@@ -34,7 +34,7 @@ export const SKIN_PALETTE: Record<SkinId, SkinPalette> = {
 
 /** The rubber duck. It looks towards -Z, the way the flock swims, and floats with y = 0 at the bottom. */
 /** `relaxed`: the eyes shut in two happy arcs, for the jacuzzi. */
-export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxed = false): BufferGeometry {
+export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxed = false, cheering = false): BufferGeometry {
   const pal = SKIN_PALETTE[skin];
   const cell = CELL[lod], seg = SEG[lod];
   let body = blend(0.2,
@@ -43,9 +43,12 @@ export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxe
   );
   body = join(body, sphere(0, 0.93, -0.24, 0.335), 0.2);
   body = join(body, mirrorX(ellipsoid(0.43, 0.42, 0.14, 0.12, 0.19, 0.34, -0.35, -0.2)), 0.05);
+  // Wings in the air, for the ride down the slide.
+  if (cheering) body = join(body, mirrorX(capsule([0.36, 0.45, 0.02], [0.74, 1.02, 0.2], 0.14, 0.09)), 0.09);
   body = flatBottom(body, 0.03, 0.12);
+  const wide = cheering ? 0.95 : 0.75;
   const parts: BufferGeometry[] = [
-    sculpt(body, { bounds: [-0.75, -0.1, -0.75, 0.75, 1.42, 0.95], cell, color: pal.body, ao: 0.6 }),
+    sculpt(body, { bounds: [-wide, -0.1, -0.75, wide, 1.42, 0.95], cell, color: pal.body, ao: 0.6 }),
   ];
   const beak = join(
     ellipsoid(0, 0.885, -0.6, 0.19, 0.055, 0.17, 0.22),

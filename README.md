@@ -8,7 +8,7 @@
 
 ![The +1 row against the horde, two bath bombs going off, and the flock pouring into the bathtub](docs/img/game.jpg)
 
-> 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, and after them the road goes on with generated courses at the level of your rank, plus profiles, tactics, skins, sound and offline play. Still to come: the water slide, three more worlds with their bosses and the daily challenge.
+> 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, and after them the road goes on with generated courses at the level of your rank, plus profiles, tactics, skins, sound and offline play. Still to come: three more worlds with their bosses.
 
 Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Every run moves your duck along a winding journey, from egg to rubber, bronze, gold and beyond, with sixteen badges to earn on the way. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. A jacuzzi on one side lets the ducks rest and multiply, as long as you can do without their shooting.
 
@@ -19,6 +19,12 @@ Play a level again and your best run swims beside you as a **ghost**. Or **chall
 ![148 ducks going over the Great Waterfall, with the path not taken on the right](docs/img/waterfall.jpg)
 
 ![Don Tapón (Big Plug in English), the first boss, about to bring his chain down on the striped half of the channel](docs/img/boss.jpg)
+
+![The water slide: rings to chain, a split with a golden mouth, a tube of lights, and the jump into the pool](docs/img/slide.jpg)
+
+Beat the first boss and the plug is out: the whole flock goes down the **water slide**, twenty seconds of rings to chain with nothing to lose, and a big splash at the end.
+
+**The wave of the day** is one course for everybody each day, with two tactics already chosen. A duck sticker on the calendar for every day you beat, and nothing lost on the days you do not play.
 
 ![The four bosses: Don Tapón, Chef Grasa, Pelukraken and El Gran Atasco](docs/img/lookdev-bosses.jpg)
 
@@ -41,7 +47,7 @@ The full design is in [docs/DESIGN.md](docs/DESIGN.md) (Spanish).
 
 ## En español
 
-Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, y después recorridos generados que no se acaban, además de fantasmas, retos por enlace, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
+Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir, el primer jefe, el tobogán de agua y, después, recorridos generados que no se acaban, además de la ola del día, fantasmas, retos por enlace, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
 
 ## License
 

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "balance": "node scripts/balance.mjs",
     "courses": "node scripts/courses.mjs",
+    "waves": "node scripts/waves.mjs",
     "sound": "node scripts/sound.mjs",
     "icons": "node scripts/icons.mjs",
     "field": "vite build --mode field && vite preview --mode field --host --port 5190 --strictPort"

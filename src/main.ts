@@ -24,6 +24,12 @@ if (import.meta.env.DEV) {
   const name = q.get('level');
   const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
   const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : Number(name);
+  // ?slide=rank.n[&bot=expert&t=12] rides a slide.
+  const slide = q.get('slide')?.split('.').map(Number);
+  if (slide) {
+    if (q.has('bot')) app.slideForward(slide[0] ?? 0, slide[1] ?? 0, q.get('bot') as 'expert' | 'clumsy', Number(q.get('t') ?? 0));
+    else app.slide(slide[0] ?? 0, slide[1] ?? 0);
+  }
   if (level) app.fastForward(level, (q.get('bot') as BotKind | null) ?? 'expert', Number(q.get('t') ?? 0), Number(q.get('after') ?? 0), (q.get('difficulty') as Difficulty | null) ?? 'normal');
   if (!q.has('freeze')) app.run();
   Object.assign(window, { __ready: true, __info: () => app.info(), __app: app });

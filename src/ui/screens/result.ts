@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { h } from '../dom';
-import { place } from '../../progress';
+import { place, WAVE_PRIZE } from '../../progress';
 import { duckKey } from '../../render/portraits';
 import { medalRow, purse, rankScene } from './celebrate';
 import { sendCard } from './send';
@@ -21,7 +21,7 @@ export function pause(ctx: Ctx): View {
 function duel(ctx: Ctx, r: ResultData): HTMLElement {
   const rival = r.rival!, mine = { n: r.won ? r.ducks : 0, s: r.score }, theirs = { n: rival.ducks, s: rival.score };
   const verdict = r.won && beats(mine, theirs) ? 'won' : r.won && !beats(theirs, mine) ? 'tie' : 'lost';
-  const name = rival.own ? t('duel.before') : rival.name ?? playerName(ctx, rival.id);
+  const name = rival.name ?? (rival.own ? t('duel.before') : playerName(ctx, rival.id));
   return h('div', { class: `duel ${verdict}`, role: 'status' },
     h('div', { class: 'duel-sides' },
       h('span', { class: 'theirs' }, h('i', { class: 'ghost-icon', 'aria-hidden': 'true' }), h('small', {}, name), h('b', {}, String(theirs.n))),
@@ -38,8 +38,10 @@ export function result(ctx: Ctx, r: ResultData): View {
       return star;
     }));
   const score = h('b', {}, '0');
+  const open = (name: 'journey' | 'wave') => () => { ctx.actions.menu(); ctx.go(name); };
+  // After the wave of the day there is no "next": its card shows the new sticker.
   const forward = r.won
-    ? button(t('next'), 'primary big', ctx.actions.next)
+    ? r.wave ? button(t('wave'), 'primary big', open('wave')) : button(t('next'), 'primary big', ctx.actions.next)
     : button(t('retry'), 'primary big', ctx.actions.retry);
   let frame = 0;
   const started = performance.now();
@@ -91,6 +93,10 @@ export function result(ctx: Ctx, r: ResultData): View {
     h('div', { class: 'result-news' },
       h('h2', { 'aria-live': 'polite' }, t(r.won ? 'won' : 'lost')),
       r.won ? stars : h('p', {}, t('lostHint')),
+      ...(r.wave?.prize
+        ? [h('p', { class: 'wave-prize', role: 'status' }, h('i', { class: 'sticker', 'aria-hidden': 'true' }),
+          h('span', {}, h('b', {}, t('wave.won')), h('small', {}, t('wave.gain', { p: WAVE_PRIZE.pearls, f: WAVE_PRIZE.feathers }))))]
+        : []),
       ...(r.record ? [h('p', { class: 'record' }, t('newRecord'))] : []),
       h('div', { class: 'stats' },
         h('div', {}, h('small', {}, t('score')), score),
@@ -101,7 +107,7 @@ export function result(ctx: Ctx, r: ResultData): View {
       main(forward),
       ...(dare ? [dare] : []),
       ...(r.won ? [button(t('retry'), 'big', ctx.actions.retry)] : []),
-      button(t('journey'), 'big', () => { ctx.actions.menu(); ctx.go('journey'); })));
+      r.wave ? button(t('menu'), 'big', ctx.actions.menu) : button(t('journey'), 'big', open('journey'))));
   // A tap anywhere hurries the bar along.
   body.addEventListener('pointerdown', () => gain?.finish());
   return {

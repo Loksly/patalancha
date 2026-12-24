@@ -5,21 +5,30 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { levelOf, readChallenge, targetOf } from './ghost/challenge';
+import { courseOf } from './levels/courses';
 import { beats, ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
-import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
+import { dayKey, liveMedals, nextRun, RunTracker, waveOf, type RunKind } from './progress';
 import { GameView } from './render/game/view';
 import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
+import { slideFor } from './levels/slide';
+import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
+import type { SlideShow } from './render/slide/show';
+import { SlideHud } from './ui/slideHud';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
+import { EDGE } from './sim/constants';
 import { createBot, createGame, DT, earnedPearls, finalScore, step, type Bot, type BotKind, type Difficulty, type Game, type Level } from './sim';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
 import { move, press } from './ui/nav';
 import { Screens } from './ui/screens';
 import type { Dare } from './ui/screens/kit';
+
+/** How hard the wind blows on the slide, 0 to 1: it picks up from the gate and peaks in the air. */
+const rush = (run: Slide): number => (run.phase === 'air' ? 1 : run.phase !== 'slide' ? 0 : 0.25 + 0.55 * Math.min(1, run.s / 90));
 
 const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
 type Mode = 'menu' | 'play' | 'pause' | 'result';
@@ -30,6 +39,9 @@ const storage = (): Storage | null => { try { return localStorage; } catch { ret
 export class App {
   private mode: Mode = 'menu';
   private game: Game;
+  /** The slide being ridden, if the run in the water is one. */
+  private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number };
+  private slideHud?: SlideHud;
   private bot?: Bot;
   private tracker = new RunTracker();
   private recorder = new Recorder();
@@ -39,6 +51,8 @@ export class App {
   /** The challenge last received, and the one the run in the water answers. */
   private incoming?: Dare;
   private against?: Dare;
+  /** The day whose wave the run in the water is: the one it started on, whatever the clock says later. */
+  private wave?: string;
   private tactics: readonly TacticId[] = [];
   /** Badges already announced in this run, by name and tier. */
   private readonly told = new Set<string>();
@@ -82,8 +96,10 @@ export class App {
         next: () => this.next(),
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
+        ride: () => this.ridden(),
+        surf: () => this.surf(),
         resume: () => this.resume(),
-        retry: () => this.play(this.game.level, this.against),
+        retry: () => this.retry(),
         accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
         menu: () => this.menu(),
         apply: () => this.apply(),
@@ -167,6 +183,9 @@ export class App {
       this.hud = new Hud({ formation: (f) => this.controls.choose(f), avalanche: () => this.controls.fire(), pause: () => this.pause() });
       this.hud.show(shown);
       this.screens.root.before(this.hud.root);
+      this.slideHud?.root.remove();
+      this.slideHud = new SlideHud(() => this.pause());
+      this.screens.root.before(this.slideHud.root);
       this.skip.textContent = t('skip');
     }
     const reduced = s.motion === 'reduced' || (s.motion === 'auto' && this.motion.matches);
@@ -202,12 +221,17 @@ export class App {
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
 
-  private load(level: number | Level, against?: Dare): void {
+  private load(level: number | Level, against?: Dare, wave?: string): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
-    // A challenge is played as it was sent: same difficulty and same tactics, one's own or not.
-    this.tactics = showcase ? [] : against ? tacticsOf(against.run.t ?? 0) : p.tactics.slice(0, tacticSlots(p.unlocked));
+    // A challenge is played as it was sent: same difficulty and same tactics, one's own or not. The wave
+    // of the day imposes its own too.
+    // Anything loaded here takes the slide off.
+    this.ride = undefined;
+    const imposed = against ? { difficulty: against.run.d, tactics: tacticsOf(against.run.t ?? 0) }
+      : wave ? { difficulty: 'normal' as const, tactics: waveOf(wave).tactics } : undefined;
+    this.tactics = showcase ? [] : imposed?.tactics ?? p.tactics.slice(0, tacticSlots(p.unlocked));
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
-      { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
+      { difficulty: showcase ? 'normal' : imposed?.difficulty ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
     this.view.load(this.game);
@@ -218,7 +242,11 @@ export class App {
     this.tracker = new RunTracker();
     this.recorder = new Recorder();
     this.against = against;
-    this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale } : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
+    this.wave = wave;
+    const today = wave && p.wave?.date === wave ? p.wave.run : undefined;
+    this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale }
+      : wave ? today && { id: 'wave', own: true, run: today, stale: today.h !== levelPrint(this.game.level) }
+      : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
     // A changed level leaves only the number to beat: there is no path to follow.
     this.view.rival.race(this.rival && !this.rival.stale ? this.rival.run : null);
     this.told.clear();
@@ -230,7 +258,9 @@ export class App {
   private setMode(mode: Mode): void {
     this.mode = mode;
     this.controls.enabled = mode === 'play';
-    this.hud.show(mode === 'play' || mode === 'pause');
+    const running = mode === 'play' || mode === 'pause';
+    this.hud.show(running && !this.ride);
+    this.slideHud?.show(running && !!this.ride);
     if (mode === 'play') this.screens.hide();
     if (mode !== 'play') this.skip.hidden = true;
     document.body.dataset.mode = mode;
@@ -244,6 +274,12 @@ export class App {
 
   private next(): void {
     const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind === 'slide') {
+      // The first time, a line says why the water is running away.
+      if (!this.store.profile.rides) this.screens.show('drain');
+      else this.slide(run.rank, run.n);
+      return;
+    }
     this.offered = run.level;
     this.kinds.set(run.level, run.kind);
     this.choose(run.level);
@@ -257,15 +293,93 @@ export class App {
     else this.play(level);
   }
 
-  play(level: Level, against?: Dare): void {
+  play(level: Level, against?: Dare, wave?: string): void {
     if (!this.view) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    this.load(level, against);
+    this.load(level, against, wave);
     this.setMode('play');
   }
 
+  /** Ride today's wave. */
+  private surf(): void {
+    const { rank, seed, date } = waveOf(dayKey(new Date()));
+    this.play(courseOf(rank, seed), undefined, date);
+  }
+
+  private retry(): void {
+    if (this.ride) this.slide(this.ride.rank, this.ride.n);
+    else if (!this.wave) this.play(this.game.level, this.against);
+    else if (this.wave === dayKey(new Date())) this.surf();
+    // Midnight has gone by: a new run belongs to the new day, which says first what it brings.
+    else { this.menu(); this.screens.show('wave'); }
+  }
+
+  private ridden(): void {
+    const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind === 'slide') this.slide(run.rank, run.n);
+  }
+
+  /** Down the slide of this rank. */
+  slide(rank: number, n: number): void {
+    if (!this.view) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.quality.calm();
+    this.controls.reset();
+    const run = createSlide(slideFor(rank, n));
+    this.ride = { run, show: this.view.slide(run), rank, n };
+    this.acc = this.tense = 0;
+    this.slideHud!.reset();
+    this.setMode('play');
+    this.sound.play('fall');
+  }
+
+  private slideTick(): void {
+    const { run, show, bot } = this.ride!;
+    stepSlide(run, bot ? bot(run) : this.controls.read().x);
+    show.consume(run);
+    this.slideHud!.hear(run);
+    for (const e of run.events) {
+      if (e.type === 'ring') this.sound.play('pearl', Math.min(14, e.chain - 1), e.gold ? 1.3 : 1);
+      else if (e.type === 'miss') this.sound.play('tick');
+      else if (e.type === 'splash') { this.sound.play('splash', 0, 1.3); this.sound.buzz(120); }
+      else if (e.type === 'jump') this.sound.play('fall');
+    }
+  }
+
+  private slideFrame(dt: number, render: boolean): void {
+    const { run } = this.ride!;
+    let alpha = 1;
+    if (this.mode === 'play' && run.phase !== 'done') {
+      this.acc = Math.min(this.acc + dt, DT * 5);
+      while (this.acc >= DT) { this.slideTick(); this.acc -= DT; }
+      alpha = this.acc / DT;
+    }
+    this.view.drawSlide(alpha, this.mode === 'pause' ? 0 : dt, render);
+    this.slideHud!.update(run);
+    if (this.mode === 'play' && run.phase === 'done') this.finishSlide();
+  }
+
+  private finishSlide(): void {
+    const { run } = this.ride!;
+    const { from, to, medals } = this.store.finish({ kind: 'slide', rings: ringShare(run), level: 0, won: true, stars: 0, score: 0, pearls: run.pearls });
+    this.setMode('result');
+    this.screens.slideResult({ rings: run.caught, of: run.passed, best: run.best, pearls: run.pearls, ducks: run.ducks, from, to, medals });
+  }
+
+  /** Development only: ride slide `n` of `rank` with a bot up to second `seconds`. */
+  slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number): void {
+    this.slide(rank, n);
+    this.ride!.bot = slideBot(kind);
+    const frames = Math.round(seconds * 60);
+    for (let i = 0; i < frames; i++) {
+      if (i < frames - 90 && this.ride) { this.slideTick(); continue; }
+      this.frame(DT, false);
+    }
+    this.frame(DT);
+  }
+
   pause(): void {
-    if (this.mode !== 'play' || this.game.phase !== 'play') return;
+    if (this.mode !== 'play' || (this.ride ? this.ride.run.phase !== 'slide' : this.game.phase !== 'play')) return;
     this.setMode('pause');
     this.screens.show('pause');
   }
@@ -282,19 +396,23 @@ export class App {
     // The stars of a level not yet open are paid when it opens: until then nobody remembers they were won.
     const pearls = earnedPearls(g, closed ? 3 : p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
-    const { record, from, to, medals } = this.store.finish({
+    const { record, from, to, medals, prize } = this.store.finish({
+      day: this.wave,
       kind: g.level.course ? 'course' : this.kinds.get(g.level) ?? 'level', offered: !this.against && g.level === this.offered, difficulty: g.difficulty, closed, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
     if (won && !this.against) this.offered = undefined;
     // Only a run that reached the end is worth racing.
     const run = won ? this.recorder.finish(g.level, g.difficulty, g, score, tacticBits(this.tactics)) : undefined;
-    if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
+    // The wave keeps a ghost of its own: run with other tactics, it is no rival for the course.
+    if (run && this.wave) this.store.keepWave(this.wave, run);
+    else if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
     if (won && first) keepStorage();
     this.setMode('result');
     const r = this.rival;
     // There is nothing to send back until the run received has been matched.
     const answers = !this.against || !beats(this.against.run, { n: g.flock.n, s: score });
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against && (this.against.nick || t('dare.mystery')), ducks: r.run.n, score: r.run.s, stale: r.stale },
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against ? this.against.nick || t('dare.mystery') : this.wave && t('wave.mine'), ducks: r.run.n, score: r.run.s, stale: r.stale },
+      wave: this.wave ? { prize: !!prize } : undefined,
       send: run && answers && (g.level.course || LEVELS.includes(g.level)) ? { target: targetOf(g.level), run, back: !!this.against } : undefined });
   }
 
@@ -324,6 +442,8 @@ export class App {
   /** What the band should be playing, and the splashes of the closing bath. */
   private score(dt: number): void {
     const g = this.game, playing = this.mode === 'play' || this.mode === 'pause';
+    this.sound.wind(this.mode === 'play' && this.ride ? rush(this.ride.run) : 0);
+    if (this.ride) { this.sound.scene(2, playing ? 2 : 1, this.mode === 'pause'); return; }
     if (this.mode === 'play' && g.phase === 'play') {
       let near = 0;
       const e = g.enemies;
@@ -343,6 +463,11 @@ export class App {
 
   /** One frame. `render: false` advances the show without paying for pixels (fast-forward). */
   frame(dt: number, render = true): void {
+    if (this.ride && this.mode !== 'menu') {
+      // Under the result the pool keeps bobbing.
+      this.slideFrame(dt, render);
+      return;
+    }
     if (this.mode === 'menu') {
       // The flock keeps swimming behind the menu, weaving a little.
       this.acc = Math.min(this.acc + dt, DT * 5);
@@ -388,7 +513,7 @@ export class App {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
-      this.controls.poll(this.mode === 'play' ? this.game : null, dt);
+      this.controls.poll(this.mode === 'play' && !this.ride ? this.game : null, dt, this.mode === 'play' && this.ride ? EDGE : 0);
       // Nothing is drawn or simulated behind the menu until its shaders are built.
       rest = this.covered() && !rest;
       owed += dt;
@@ -397,7 +522,7 @@ export class App {
         owed = 0;
       }
       this.score(dt);
-      if (this.mode === 'play') this.quality.sample(dt, this.quiet(), this.view.gpuMs);
+      if (this.mode === 'play') this.quality.sample(dt, !this.ride && this.quiet(), this.view.gpuMs);
       else if (this.mode === 'result') this.quality.calm();
       requestAnimationFrame(loop);
     };

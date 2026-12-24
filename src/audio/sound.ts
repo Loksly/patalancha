@@ -20,6 +20,7 @@ export class Sound {
   private intensity: Intensity = 0;
   private paused = false;
   private buzzAt = 0;
+  private gust?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode };
 
   /** `context` is replaceable for tests. */
   constructor(private readonly context: () => AudioContext = () => new AudioContext()) {}
@@ -47,7 +48,7 @@ export class Sound {
   close(): void {
     clearInterval(this.timer);
     void (this.rig?.ctx as AudioContext | undefined)?.close();
-    this.rig = this.music = undefined;
+    this.rig = this.music = this.gust = undefined;
   }
 
   settings(levels: { music: number; sound: number; vibration: boolean }): void {
@@ -94,6 +95,31 @@ export class Sound {
   private beat(): void {
     const ctx = this.rig?.ctx as AudioContext | undefined;
     if (ctx?.state === 'running' && this.levels.music > 0) this.music!.schedule(ctx.currentTime + AHEAD);
+  }
+
+  /** Air rushing past, 0 to 1: the one sound that lasts. Silence lets go of it. */
+  wind(level: number): void {
+    const rig = this.rig;
+    if (!rig || (!level && !this.gust)) return;
+    const ctx = rig.ctx, now = ctx.currentTime;
+    if (!this.gust) {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = rig.noise;
+      source.loop = true;
+      filter.type = 'bandpass';
+      filter.Q.value = 0.8;
+      gain.gain.value = 0;
+      source.connect(filter).connect(gain).connect(rig.sfx);
+      source.start();
+      this.gust = { source, filter, gain };
+    }
+    const { source, filter, gain } = this.gust;
+    gain.gain.setTargetAtTime(0.32 * level, now, 0.2);
+    filter.frequency.setTargetAtTime(250 + 1500 * level * level, now, 0.3);
+    if (!level) {
+      source.stop(now + 1);
+      this.gust = undefined;
+    }
   }
 
   /** A short buzz where the device can, never more than a few a second. */
