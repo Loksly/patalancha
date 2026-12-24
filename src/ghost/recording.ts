@@ -29,7 +29,7 @@ export interface Recording {
 
 export interface Sample { x: number; n: number; formation: Formation }
 
-const DIFFICULTIES: readonly Difficulty[] = ['splash', 'normal', 'storm'];
+export const DIFFICULTIES: readonly Difficulty[] = ['splash', 'normal', 'storm'];
 
 /** FNV-1a of the level as it is written: a recording of any other version of it is told apart. */
 export function levelPrint(level: Level): string {
@@ -41,7 +41,7 @@ export function levelPrint(level: Level): string {
 
 const X_STEP = 0.05, X_ZERO = 100;
 
-function encode(samples: readonly Sample[]): string {
+export function encode(samples: readonly Sample[]): string {
   let bytes = '';
   for (const { x, n, formation } of samples) {
     const column = Math.max(0, Math.min(2 * X_ZERO, Math.round(x / X_STEP) + X_ZERO));
