@@ -1,6 +1,6 @@
-// Usage: npm run courses [-- --fresh | -- --grow] — tries seeds with the bots and writes the good ones.
-// Without flags it fills the list up to its first size; --grow appends one more round; --fresh starts over,
-// which is only right while no link or ghost can be pointing at the old entries.
+// Usage: npm run courses [-- --grow] — tries seeds with the bots and writes the good ones.
+// Without flags it fills the list up to its first size; --grow appends one more round. --fresh starts over,
+// which is refused once there is a list: it is published, and links and ghosts point at its entries.
 import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, setPriority } from 'node:os';
@@ -79,8 +79,16 @@ async function main() {
   const began = Date.now(), flags = process.argv.slice(2);
   const { server, module } = await load();
   const { openingOf } = await module('levels/courses/build.ts');
-  const old = flags.includes('--fresh') ? [] : (await module('levels/courses/approved.ts')).APPROVED;
+  const published = (await module('levels/courses/approved.ts')).APPROVED;
   await server.close();
+  if (flags.includes('--fresh') && published.some((list) => list.length)) {
+    console.error(`--fresh refused: the approved courses are published and frozen.
+Links and ghosts point at these seeds, so the list only grows (npm run courses -- --grow).
+A change of content goes into a new version of the generator, next to this one.`);
+    process.exitCode = 1;
+    return;
+  }
+  const old = published;
   const lists = Array.from({ length: 8 }, (_, r) => [...(old[r] ?? [])]);
   const size = 7 * ROUNDS.length;
   const jobs = [], slots = lists.map((list, rank) => {
