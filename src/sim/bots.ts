@@ -1,11 +1,12 @@
 /** Automatic players for balancing and demos. They only see what a player sees. */
 import { GUNK_PER_DUCK, SPEED } from './constants';
 import { enemyRadius } from './combat';
-import { K_BRUTE, K_GUNK, KIND_HP } from './pools';
+import { K_BRUTE, K_CRUST, K_GUNK, KIND_HP } from './pools';
 import { Rng } from './rng';
 import { avalancheNeed, type Game } from './state';
 import { LINE, FILE, WEDGE, type Formation, type Input } from './types';
 import { gateResult } from './world';
+import { WEAPON_SECONDS, type WeaponId } from './weapons/state';
 
 export type BotKind = 'expert' | 'clumsy' | 'idle';
 export type Bot = (g: Game) => Input;
@@ -71,7 +72,7 @@ function rate(g: Game, x: number): number {
     const c = gate.item.charge;
     const value = c ? Math.min(c.max, gate.value + (ahead > 4 ? (Math.min(n, 60) * 1.2 * Math.min(2, (ahead - 2) / SPEED)) / c.per : 0)) : gate.value;
     const op = gate.item.op;
-    let gain = op.k === 'upgrade' || op.k === 'role' ? Math.max(8, n * 0.25) : gateResult(op, value, n) - n;
+    let gain = op.k === 'weapon' ? weaponWorth(g, op.weapon, gate.s) : op.k === 'upgrade' || op.k === 'role' ? Math.max(8, n * 0.25) : gateResult(op, value, n) - n;
     // Feeding a charge gate pays off even while it is still red.
     if (c && ahead > 8) gain = Math.max(gain, Math.min(value, c.max) * 0.5);
     const weight = 1 - ahead / 60;
@@ -120,6 +121,30 @@ function rate(g: Game, x: number): number {
     if (!p.taken && ahead > 0 && ahead < 12 && Math.abs(p.x - x) < half) score += 0.25;
   }
   return score;
+}
+
+/** What a toy is worth picking up, by what waits in the twelve seconds after its gate. */
+function weaponWorth(g: Game, weapon: WeaponId, at: number): number {
+  const n = Math.max(1, g.flock.n), e = g.enemies, far = at + SPEED * WEAPON_SECONDS;
+  let brutes = g.boss && g.boss.stop < far + 10 ? 2 : 0, crusts = 0, small = 0;
+  for (let i = 0; i < e.high; i++) {
+    if (!e.alive[i] || e.s[i]! < at || e.s[i]! > far) continue;
+    if (e.kind[i] === K_BRUTE) brutes++;
+    else if (e.kind[i] === K_CRUST) crusts++;
+    else small++;
+  }
+  for (let k = g.cursor; k < g.pending.length; k++) {
+    const item = g.pending[k]!;
+    if (item.s < at || item.s > far) continue;
+    if (item.t === 'brute') brutes++;
+    else if (item.t === 'horde') item.kind === 'crust' ? (crusts += item.n) : (small += item.n);
+  }
+  const fit: Record<WeaponId, number> = {
+    hose: brutes ? 1 : 0.4, torpedo: brutes ? 1 : 0.4, balloons: small > 300 && !brutes ? 0.9 : 0.6,
+    soap: small > 300 && !brutes ? 1 : 0.5, bubbles: crusts > 30 ? 1 : 0.5, dryer: 0.4,
+  };
+  // The one already carried comes back stronger.
+  return (8 + n * 0.3) * (fit[weapon] + (g.weapon.id === weapon ? 0.3 : 0));
 }
 
 function pickFormation(g: Game): Formation {
