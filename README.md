@@ -8,9 +8,11 @@
 
 ![The +1 row against the horde, two bath bombs going off, and the flock pouring into the bathtub](docs/img/game.jpg)
 
-> 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, plus profiles, tactics, skins, sound and offline play. Still to come: three more worlds with their bosses, the endless river and the daily challenge.
+> 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, and after them the road goes on with generated courses at the level of your rank, plus profiles, tactics, skins, sound and offline play. Still to come: the water slide, three more worlds with their bosses and the daily challenge.
 
-Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Every run moves your duck along a winding journey, from egg to rubber, bronze, gold and beyond, with sixteen badges to earn on the way. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
+Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Every run moves your duck along a winding journey, from egg to rubber, bronze, gold and beyond, with sixteen badges to earn on the way. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. A jacuzzi on one side lets the ducks rest and multiply, as long as you can do without their shooting.
+
+Play a level again and your best run swims beside you as a **ghost**. Or **challenge** somebody: the whole run travels inside a link, with no server behind it, and whoever opens it plays the same course under the same conditions.
 
 **Controls:** drag anywhere (or use the arrow keys) to move, `1` `2` `3` to change formation, `Space` for the avalanche.
 
@@ -31,7 +33,7 @@ npm install
 npm run dev
 ```
 
-`npm test` checks the rules and lets bots play every level to prove it can be won. `npm run field` serves a build to the phones on your network and shows how fast it runs there; that measuring code is not in the public build.
+`npm test` checks the rules and lets bots play every level to prove it can be won. `npm run courses` looks for new generated courses and keeps the ones the bots find fair. `npm run field` serves a build to the phones on your network and shows how fast it runs there; that measuring code is not in the public build.
 
 Open the address it prints. The visual target lives at `/lookdev.html?shot=battle` (also `skins`, `family` and `bosses`).
 
@@ -39,7 +41,7 @@ The full design is in [docs/DESIGN.md](docs/DESIGN.md) (Spanish).
 
 ## En español
 
-Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, además de perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
+Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, y después recorridos generados que no se acaban, además de fantasmas, retos por enlace, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
 
 ## License
 
