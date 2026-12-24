@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
 import { fieldServer } from './scripts/field-server';
 import { pwa } from './scripts/pwa';
@@ -11,10 +11,14 @@ export default defineConfig(({ mode }) => {
   return {
     // Relative paths, so the build works from any folder (project pages included).
     base: './',
-    define: { __FIELD__: JSON.stringify(field), __VERSION__: JSON.stringify(version) },
+    define: { __FIELD__: JSON.stringify(field), __VERSION__: JSON.stringify(version), __BUILT__: JSON.stringify(field ? new Date().toLocaleString('sv').slice(5, 16) : '') },
     // The field build is for the home network over plain HTTP: no service worker there.
     plugins: field ? [fieldServer()] : [pwa()],
     // lookdev.html is a development page: only index.html is built.
+    // A phone that reopens an old tab must not bring back an old build with it.
+    preview: field ? { headers: { 'Cache-Control': 'no-store' } } : {},
+    // Whole levels are played in the tests: a busy computer needs longer than the usual five seconds.
+    test: { testTimeout: 30_000 },
     build: { rollupOptions: { input: 'index.html' }, chunkSizeWarningLimit: 900, outDir: field ? 'dist-field' : 'dist' },
   };
 });

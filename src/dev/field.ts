@@ -45,13 +45,14 @@ export function startField(app: App, canvas: HTMLCanvasElement, menuMs: number):
   const gl = canvas.getContext('webgl2'), dbg = gl?.getExtension('WEBGL_debug_renderer_info');
   const nav = navigator as Navigator & { deviceMemory?: number };
   log('device', {
+    built: __BUILT__,
     ua: nav.userAgent, gpu: gl ? gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'none', cores: nav.hardwareConcurrency, memory: nav.deviceMemory,
     screen: `${screen.width}x${screen.height}`, view: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, touch: nav.maxTouchPoints, menuMs, readyMs: Math.round(performance.now()),
   });
 
   const chip = document.createElement('button');
   chip.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 84px);z-index:99;font:800 12px system-ui;padding:4px 10px;border:0;border-radius:12px;background:#10204acc;color:#fff';
-  chip.textContent = '⏺ …'; document.body.append(chip);
+  chip.textContent = `⏺ ${__BUILT__}`; document.body.append(chip);
   let shoot = false;
   chip.addEventListener('pointerdown', (e) => { e.stopPropagation(); shoot = true; });
 
