@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
-import { place, RANKS } from '../../progress';
+import { dayKey, place, RANKS, waveOf, WAVE_OPENS } from '../../progress';
+import { themeOf } from '../../levels/courses';
 import { duckKey } from '../../render/portraits';
 import { h, icon, ICONS } from '../dom';
 import { badgeName, medal } from '../medals';
@@ -31,11 +32,21 @@ export function home(ctx: Ctx): View {
           : []),
         pearls(p.pearls))));
 
+  // The wave of the day shares its row with the journey: the menu has no height to spare.
+  const today = waveOf(dayKey(new Date()));
+  const best = p.wave?.date === today.date ? p.wave.run.n : undefined;
+  const wave = p.unlocked >= WAVE_OPENS
+    ? button(h('span', {}, h('b', {}, t('wave')), h('small', {}, `${t(`theme.${themeOf(today.seed)}`)}${best === undefined ? '' : ` · ${best}`}`)),
+      `tile wave-tile${p.days.includes(today.date) ? ' done' : ''}`, () => ctx.go('wave'), { 'data-key': 'wave' })
+    : null;
+
   const panel = h('div', { class: 'home-main' },
     card,
     h('h1', {}, t('title')), h('p', { class: 'tagline' }, t('subtitle')),
     main(button(`▶  ${t('play')}`, 'primary big', ctx.actions.next, { 'data-key': 'play' })),
-    button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${rank} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
+    h('div', { class: `roads${wave ? ' two' : ''}` },
+      button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${rank} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
+      ...(wave ? [wave] : [])),
     h('div', { class: 'tiles' },
       button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
       button(t('levels'), 'tile', () => ctx.go('levels')),

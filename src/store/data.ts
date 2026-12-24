@@ -7,7 +7,8 @@ import { CHEST_IDS, type ChestId } from '../progress/chests';
 import { FEATHERS } from '../progress/feathers';
 import { award } from '../progress/book';
 import { LEVELS } from '../levels';
-import { cleanGhosts, type Recording } from '../ghost/recording';
+import { cleanGhosts, cleanRecording, type Recording } from '../ghost/recording';
+import { isDay, MAX_DAYS } from '../progress/daily';
 
 export const VERSION = 3;
 export const MAX_PROFILES = 6;
@@ -61,6 +62,10 @@ export interface Profile {
   /** The reasons for a slide already ridden out (see progress/slides), and how many rides. */
   slid: string[];
   rides: number;
+  /** The best run of the last wave of the day that was won, to race against on that day. */
+  wave: { date: string; run: Recording } | null;
+  /** Days whose wave was beaten, oldest first. */
+  days: string[];
 }
 
 /** Running totals and best feats, for the badges. */
@@ -87,7 +92,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
-  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0,
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0, wave: null, days: [],
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -144,6 +149,12 @@ function medals(v: unknown): Profile['badges'] {
   return out;
 }
 
+function waveBest(v: unknown): Profile['wave'] {
+  if (!isObject(v) || !isDay(v.date)) return null;
+  const run = cleanRecording(v.run);
+  return run ? { date: v.date, run } : null;
+}
+
 /** Rebuilds a profile field by field: unknown keys vanish and bad values fall back. */
 function profile(v: unknown): Profile | null {
   if (!isObject(v) || typeof v.id !== 'string' || !/^[\w-]{1,40}$/.test(v.id)) return null;
@@ -178,6 +189,8 @@ function profile(v: unknown): Profile | null {
     ghosts: cleanGhosts(v.ghosts, LEVEL_SLOTS),
     slid: Array.isArray(v.slid) ? [...new Set(v.slid.filter((x): x is string => typeof x === 'string' && /^(boss\d{1,3}|rank\d)$/.test(x)))] : [],
     rides: int(v.rides, 0, MAX_NUMBER, 0),
+    wave: waveBest(v.wave),
+    days: Array.isArray(v.days) ? [...new Set(v.days.filter(isDay))].sort().slice(-MAX_DAYS) : [],
   };
 }
 

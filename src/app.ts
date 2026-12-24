@@ -5,10 +5,11 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { levelOf, readChallenge, targetOf } from './ghost/challenge';
+import { courseOf } from './levels/courses';
 import { beats, ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
-import { liveMedals, nextRun, RunTracker, type RunKind } from './progress';
+import { dayKey, liveMedals, nextRun, RunTracker, waveOf, type RunKind } from './progress';
 import { GameView } from './render/game/view';
 import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
@@ -50,6 +51,8 @@ export class App {
   /** The challenge last received, and the one the run in the water answers. */
   private incoming?: Dare;
   private against?: Dare;
+  /** The day whose wave the run in the water is: the one it started on, whatever the clock says later. */
+  private wave?: string;
   private tactics: readonly TacticId[] = [];
   /** Badges already announced in this run, by name and tier. */
   private readonly told = new Set<string>();
@@ -94,8 +97,9 @@ export class App {
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
         ride: () => this.ridden(),
+        surf: () => this.surf(),
         resume: () => this.resume(),
-        retry: () => (this.ride ? this.slide(this.ride.rank, this.ride.n) : this.play(this.game.level, this.against)),
+        retry: () => this.retry(),
         accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
         menu: () => this.menu(),
         apply: () => this.apply(),
@@ -217,14 +221,17 @@ export class App {
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
 
-  private load(level: number | Level, against?: Dare): void {
+  private load(level: number | Level, against?: Dare, wave?: string): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
-    // A challenge is played as it was sent: same difficulty and same tactics, one's own or not.
+    // A challenge is played as it was sent: same difficulty and same tactics, one's own or not. The wave
+    // of the day imposes its own too.
     // Anything loaded here takes the slide off.
     this.ride = undefined;
-    this.tactics = showcase ? [] : against ? tacticsOf(against.run.t ?? 0) : p.tactics.slice(0, tacticSlots(p.unlocked));
+    const imposed = against ? { difficulty: against.run.d, tactics: tacticsOf(against.run.t ?? 0) }
+      : wave ? { difficulty: 'normal' as const, tactics: waveOf(wave).tactics } : undefined;
+    this.tactics = showcase ? [] : imposed?.tactics ?? p.tactics.slice(0, tacticSlots(p.unlocked));
     this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
-      { difficulty: showcase ? 'normal' : against?.run.d ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
+      { difficulty: showcase ? 'normal' : imposed?.difficulty ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
     this.view.load(this.game);
@@ -235,7 +242,11 @@ export class App {
     this.tracker = new RunTracker();
     this.recorder = new Recorder();
     this.against = against;
-    this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale } : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
+    this.wave = wave;
+    const today = wave && p.wave?.date === wave ? p.wave.run : undefined;
+    this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale }
+      : wave ? today && { id: 'wave', own: true, run: today, stale: today.h !== levelPrint(this.game.level) }
+      : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
     // A changed level leaves only the number to beat: there is no path to follow.
     this.view.rival.race(this.rival && !this.rival.stale ? this.rival.run : null);
     this.told.clear();
@@ -282,11 +293,25 @@ export class App {
     else this.play(level);
   }
 
-  play(level: Level, against?: Dare): void {
+  play(level: Level, against?: Dare, wave?: string): void {
     if (!this.view) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    this.load(level, against);
+    this.load(level, against, wave);
     this.setMode('play');
+  }
+
+  /** Ride today's wave. */
+  private surf(): void {
+    const { rank, seed, date } = waveOf(dayKey(new Date()));
+    this.play(courseOf(rank, seed), undefined, date);
+  }
+
+  private retry(): void {
+    if (this.ride) this.slide(this.ride.rank, this.ride.n);
+    else if (!this.wave) this.play(this.game.level, this.against);
+    else if (this.wave === dayKey(new Date())) this.surf();
+    // Midnight has gone by: a new run belongs to the new day, which says first what it brings.
+    else { this.menu(); this.screens.show('wave'); }
   }
 
   private ridden(): void {
@@ -371,19 +396,23 @@ export class App {
     // The stars of a level not yet open are paid when it opens: until then nobody remembers they were won.
     const pearls = earnedPearls(g, closed ? 3 : p.stars[String(id)] ?? 0), score = finalScore(g);
     const paths = g.choices.reduce((mask, path) => mask | (1 << path), 0);
-    const { record, from, to, medals } = this.store.finish({
+    const { record, from, to, medals, prize } = this.store.finish({
+      day: this.wave,
       kind: g.level.course ? 'course' : this.kinds.get(g.level) ?? 'level', offered: !this.against && g.level === this.offered, difficulty: g.difficulty, closed, splash: g.difficulty === 'splash', level: id, won, stars: g.stars, score, pearls, paths, choices: g.choices, pastHalf: g.flock.s > g.level.length / 2, run: this.tracker.run,
     });
     if (won && !this.against) this.offered = undefined;
     // Only a run that reached the end is worth racing.
     const run = won ? this.recorder.finish(g.level, g.difficulty, g, score, tacticBits(this.tactics)) : undefined;
-    if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
+    // The wave keeps a ghost of its own: run with other tactics, it is no rival for the course.
+    if (run && this.wave) this.store.keepWave(this.wave, run);
+    else if (run) this.store.keepGhost(ghostKey(g.level, LEVELS.includes(g.level)), run);
     if (won && first) keepStorage();
     this.setMode('result');
     const r = this.rival;
     // There is nothing to send back until the run received has been matched.
     const answers = !this.against || !beats(this.against.run, { n: g.flock.n, s: score });
-    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against && (this.against.nick || t('dare.mystery')), ducks: r.run.n, score: r.run.s, stale: r.stale },
+    this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against ? this.against.nick || t('dare.mystery') : this.wave && t('wave.mine'), ducks: r.run.n, score: r.run.s, stale: r.stale },
+      wave: this.wave ? { prize: !!prize } : undefined,
       send: run && answers && (g.level.course || LEVELS.includes(g.level)) ? { target: targetOf(g.level), run, back: !!this.against } : undefined });
   }
 
