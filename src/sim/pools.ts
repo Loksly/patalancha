@@ -54,14 +54,16 @@ export class Bullets {
   readonly damage = new Float32Array(BULLET_CAP);
   readonly pierce = new Int8Array(BULLET_CAP);
   readonly last = new Int16Array(BULLET_CAP);
+  /** Hits left in a ball of water, each of `damage`; 0 for a plain droplet. */
+  readonly hits = new Uint16Array(BULLET_CAP);
   private head = 0;
-  spawn(x: number, s: number, range: number, damage: number, pierce: number): void {
+  spawn(x: number, s: number, range: number, damage: number, pierce: number, hits = 0): void {
     for (let n = 0; n < BULLET_CAP; n++) {
       const i = this.head;
       this.head = (i + 1) % BULLET_CAP;
       if (this.alive[i]) continue;
       this.alive[i] = 1; this.x[i] = x; this.s[i] = this.ps[i] = s; this.left[i] = range;
-      this.damage[i] = damage; this.pierce[i] = pierce; this.last[i] = -1;
+      this.damage[i] = damage; this.pierce[i] = pierce; this.last[i] = -1; this.hits[i] = hits;
       return;
     }
   }
@@ -84,18 +86,20 @@ export class Bodies {
   readonly guard = new Float32Array(BODY_CAP);
   /** Gunk touches soaked up since the last duck lost: it takes several to knock one over. */
   readonly grime = new Uint8Array(BODY_CAP);
+  /** Droplets gathered towards the next ball of water. */
+  readonly bank = new Uint8Array(BODY_CAP);
   count = 0;
   private nextId = 1;
   add(tier: number, hp: number, role: number, ox: number, os: number, x: number, s: number, time: number): number {
     if (this.count >= BODY_CAP) return -1;
     const i = this.count++;
     this.tier[i] = tier; this.hp[i] = hp; this.role[i] = role; this.id[i] = this.nextId++; this.born[i] = time;
-    this.ox[i] = ox; this.os[i] = os; this.x[i] = this.px[i] = x; this.s[i] = this.ps[i] = s; this.guard[i] = 0; this.grime[i] = 0;
+    this.ox[i] = ox; this.os[i] = os; this.x[i] = this.px[i] = x; this.s[i] = this.ps[i] = s; this.guard[i] = 0; this.grime[i] = 0; this.bank[i] = 0;
     return i;
   }
   remove(i: number): void {
     const j = --this.count;
     if (i === j) return;
-    for (const a of [this.tier, this.role, this.hp, this.id, this.born, this.x, this.s, this.px, this.ps, this.ox, this.os, this.guard, this.grime]) a[i] = a[j]!;
+    for (const a of [this.tier, this.role, this.hp, this.id, this.born, this.x, this.s, this.px, this.ps, this.ox, this.os, this.guard, this.grime, this.bank]) a[i] = a[j]!;
   }
 }

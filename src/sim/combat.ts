@@ -1,7 +1,7 @@
 /** Everything that hurts: droplets, blasts, the foam wave and the touch of the Grime. */
 import {
-  AVALANCHE_DAMAGE, AVALANCHE_REACH, AVALANCHE_SPEED, BODY_RADIUS, BOMB_DAMAGE, BOMB_RADIUS, BULLET_RANGE, BULLET_SPEED,
-  DAMAGE, DT, EDGE, FIRE_RATE, GUNK_PER_DUCK,
+  AVALANCHE_DAMAGE, AVALANCHE_REACH, AVALANCHE_SPEED, BODY_RADIUS, BOMB_DAMAGE, BOMB_RADIUS, BULLET_SPEED,
+  DT, EDGE, GUNK_PER_DUCK,
 } from './constants';
 import { Cause, Ev } from './events';
 import { bossInWay, hitBoss } from './boss/hit';
@@ -114,25 +114,6 @@ export function popKamikazes(g: Game): void {
   g.pops.length = 0;
 }
 
-/** Sublinear firepower: a huge flock shoots more, but never so much that hordes stop mattering. */
-export const fireRate = (n: number): number => (n <= 30 ? n : 30 * Math.pow(n / 30, 0.55)) * FIRE_RATE;
-
-export function shoot(g: Game): void {
-  const f = g.flock, b = g.bodies;
-  if (!b.count) return;
-  const wanted = fireRate(f.n) * f.rate * g.mods.fireRate;
-  // Beyond what reads well on screen, droplets grow instead of multiplying.
-  const rate = Math.min(wanted, 200), heavy = wanted / rate;
-  f.fireAcc += rate * DT;
-  const range = BULLET_RANGE * f.range * g.mods.range;
-  while (f.fireAcc >= 1) {
-    f.fireAcc--;
-    f.shooter = (f.shooter + 0.6180339887) % 1;
-    const i = Math.floor(f.shooter * b.count);
-    g.bullets.spawn(b.x[i]!, b.s[i]! + BODY_RADIUS[b.tier[i]!]!, range, (DAMAGE + f.damage) * heavy, f.pierce + (f.formation === 2 ? 1 : 0));
-  }
-}
-
 export function moveBullets(g: Game): void {
   const u = g.bullets, e = g.enemies, step = BULLET_SPEED * DT;
   for (let i = 0; i < u.alive.length; i++) {
@@ -140,6 +121,7 @@ export function moveBullets(g: Game): void {
     const x = u.x[i]!, from = u.s[i]!, to = from + step;
     u.ps[i] = from; u.s[i] = to;
     if ((u.left[i]! -= step) <= 0) { u.alive[i] = 0; continue; }
+    if (u.hits[i]) { rollBall(g, i, x, from, to); continue; }
     if (hitScenery(g, x, from, to, u.damage[i]!)) { u.alive[i] = 0; continue; }
     const n = g.grid.query(x, to - 0.2, 0.75, 0.75, g.scratch);
     for (let k = 0; k < n; k++) {
@@ -167,6 +149,42 @@ export function moveBullets(g: Game): void {
       u.alive[i] = 0;
       break;
     }
+  }
+}
+
+/**
+ * A ball of water is several droplets in one: each enemy takes as many of its hits as it needs to die and
+ * the rest carry on, so it does what its droplets would have done. Big things take all that is left.
+ */
+function rollBall(g: Game, i: number, x: number, from: number, to: number): void {
+  const u = g.bullets, e = g.enemies, unit = u.damage[i]!;
+  // Pierce only ever meant more small enemies per droplet.
+  const whole = () => (u.hits[i]! / (u.pierce[i]! + 1)) * unit;
+  const spend = () => { u.alive[i] = 0; };
+  if (hitScenery(g, x, from, to, whole())) return spend();
+  const n = g.grid.query(x, to - 0.2, 0.75, 0.75, g.scratch);
+  for (let k = 0; k < n && u.hits[i]; k++) {
+    const j = g.scratch[k]!;
+    if (!e.alive[j] || e.kind[j] === K_BRUTE) continue;
+    const r = KIND_RADIUS[e.kind[j]!]! + 0.2, dx = e.x[j]! - x, ds = e.s[j]! - to;
+    if (dx * dx + ds * ds > r * r) continue;
+    const per = e.kind[j] === K_CRUST ? Math.max(0.5, unit * 0.5) : unit;
+    const hits = Math.min(u.hits[i]!, Math.ceil(e.hp[j]! / per));
+    u.hits[i]! -= hits;
+    hitEnemy(g, j, hits * unit, Cause.Shot);
+  }
+  if (!u.hits[i]) return spend();
+  if (g.boss && bossInWay(g.boss, x, to)) {
+    hitBoss(g, whole(), Cause.Shot, x);
+    return spend();
+  }
+  for (const j of g.brutes) {
+    const r = enemyRadius(g, j), dx = e.x[j]! - x, ds = e.s[j]! - to;
+    if (dx * dx + ds * ds > r * r) continue;
+    const damage = whole();
+    g.events.push(Ev.Hit, x, to, damage, Cause.Shot, 0);
+    hitEnemy(g, j, damage, Cause.Shot);
+    return spend();
   }
 }
 
