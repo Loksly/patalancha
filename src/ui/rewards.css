@@ -111,7 +111,7 @@
   .result-body, .result-news, .result-rewards, .result-actions { gap: 6px; }
   .result-actions.three { flex-direction: row; flex-wrap: wrap; justify-content: center; }
   .result-actions.three > :first-child { width: 100%; }
-  .result-actions.three .btn.big:not(:first-child) { flex: 1; min-width: 0; padding: 6px 10px; }
+  .result-actions.three .btn.big:not(:first-child) { flex: 1 1 auto; min-width: 0; padding: 6px 7px; font-size: 15px; }
   .medals .medal { width: 34px; height: 34px; }
 }
 /* A phone on its side: news on the left, the way on at the right. */
