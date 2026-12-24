@@ -31,6 +31,7 @@ export const drain = (s: number, x: number): Item => ({ t: 'drain', s, x });
 export const brush = (s: number, x: number): Item => ({ t: 'brush', s, x });
 export const pearls = (s: number, x: number, n: number, path: PearlItem['path'] = 'line'): PearlItem => ({ t: 'pearls', s, x, n, path });
 export const waterfall = (s: number, extra: Partial<LeapItem> = {}): LeapItem => ({ t: 'leap', s, kind: 'waterfall', pearls: 10, dy: -7, ...extra });
+export const catapult = (s: number, extra: Partial<LeapItem> = {}): LeapItem => ({ t: 'leap', s, kind: 'catapult', pearls: 10, dy: -2, ...extra });
 /** A pool in the half of the channel on the side of `x`. */
 export const jacuzzi = (s: number, x: number, length = 12, w = 4.6): JacuzziItem => ({ t: 'jacuzzi', s, x, w, length });
 export const sign = (tone: Sign['tone'], ...icons: Sign['icons']): Sign => ({ tone, icons });

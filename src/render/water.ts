@@ -140,13 +140,16 @@ export class WaterField {
 export interface WaterLook { shallow: number; deep: number; glow: number; flow: number; scale: number; halfWidth: number; }
 
 /** `channel` cuts and bends the surface; the sea is left alone. */
-export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterField, channel: ChannelUniforms = channelUniforms()): MeshStandardMaterial & { sync?: () => void } {
-  const m: MeshStandardMaterial & { sync?: () => void } = new MeshStandardMaterial({ roughness: 0.16, metalness: 0, envMapIntensity: 0.6 });
+export type WaterMaterial = MeshStandardMaterial & { sync?: () => void; repaint?: (look: WaterLook) => void };
+
+export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterField, channel: ChannelUniforms = channelUniforms()): WaterMaterial {
+  const m: WaterMaterial = new MeshStandardMaterial({ roughness: 0.16, metalness: 0, envMapIntensity: 0.6 });
   const u = {
     uTime: clock, uCells: { value: cells }, uField: { value: field?.texture ?? null }, uWin: { value: field?.window ?? new Vector4() },
     uShallow: { value: new Color(look.shallow) }, uDeep: { value: new Color(look.deep) }, uGlow: { value: new Color(look.glow) },
     uFlow: { value: look.flow }, uScale: { value: look.scale }, uHalf: { value: look.halfWidth },
   };
+  m.repaint = (l) => { u.uShallow.value.set(l.shallow); u.uDeep.value.set(l.deep); u.uGlow.value.set(l.glow); };
   if (field) m.sync = () => { u.uField.value = field.texture; };
   const bends = look.halfWidth > 0;
   m.defines = { ...m.defines, ...(field ? { FIELD: '' } : {}), ...(bends ? { CHANNEL: '' } : {}) };

@@ -5,6 +5,7 @@
 import type { BufferGeometry } from 'three';
 import { bossGeometry, plugPiece, type BossId, type PlugPiece } from './bosses';
 import { decorGeometry, type DecorKind } from './decor';
+import { kitchenGeometry, type KitchenKind } from './kitchenDecor';
 import { journeyGeometry, type JourneyModel } from './journeyModels';
 import { toyBoxGeometry } from './props';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, patosaurioGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
@@ -17,6 +18,7 @@ export type Recipe =
   | ['patosaurio', SkinId]
   | ['role', RoleModel]
   | ['decor', DecorKind, number]
+  | ['kitchen', KitchenKind, number]
   | ['tubGlass']
   | ['tubRim']
   | ['plug', PlugPiece]
@@ -35,6 +37,7 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'patosaurio': return patosaurioGeometry(recipe[1]);
     case 'role': return roleGeometry(recipe[1]);
     case 'decor': return decorGeometry(recipe[1], recipe[2]);
+    case 'kitchen': return kitchenGeometry(recipe[1], recipe[2]);
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();
     case 'plug': return plugPiece(recipe[1]);

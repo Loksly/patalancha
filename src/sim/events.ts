@@ -4,6 +4,8 @@ export const enum Ev {
   DoorOpen, Break, Upgrade, Role, Shield, ChargeFlip, Bite, Win, Lose, Wake, Fork, Leap, Land,
   BossEnter, BossTell, BossStrike, BossOpen, BossHit, BossRage, BossDie, BossGone,
   Weapon, WeaponEnd, Burst, Throw, Soak,
+  /** A loaded leap lets go. */
+  Fling,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

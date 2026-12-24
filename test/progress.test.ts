@@ -134,6 +134,10 @@ describe('what comes next', () => {
     for (let id = 1; id <= 5; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
     expect(nextRun(p, LEVELS).level.id).toBe(6);
     book(p, won(6, 3), LEVELS);
+    for (const { id } of LEVELS.slice(6)) {
+      expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id } });
+      book(p, won(id, 3), LEVELS);
+    }
     const first = nextRun(p, LEVELS);
     expect(first.kind).toBe('course');
     expect(first.level.course?.rank).toBe(place(p.feathers).rank);
@@ -141,6 +145,19 @@ describe('what comes next', () => {
     book(p, { ...won(first.level.id, 2), kind: first.kind }, LEVELS);
     expect(nextRun(p, LEVELS).level.tips).not.toEqual(first.level.tips);
     expect(p.stars[String(first.level.id)]).toBeUndefined();
+  });
+});
+
+describe('a list that grows', () => {
+  it('offers the new levels to somebody who had already gone on to courses', () => {
+    const before = LEVELS.slice(0, 6), p = fresh();
+    for (let id = 1; id <= 6; id++) book(p, won(id, 2), before);
+    for (let k = 0; k < 4; k++) {
+      const run = nextRun(p, before);
+      expect(run.kind).toBe('course');
+      book(p, { ...won(run.level.id, 2), kind: run.kind }, before);
+    }
+    expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id: 7 } });
   });
 });
 

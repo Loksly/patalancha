@@ -2,6 +2,7 @@
 import { DT, SPEED } from './constants';
 import { hitEnemy } from './combat';
 import { Cause, Ev } from './events';
+import { LEAP_LOAD } from './spans';
 import { materialise, pathSeeds, type Game } from './state';
 import { K_BRUTE } from './pools';
 import type { ForkItem } from './types';
@@ -44,6 +45,7 @@ export function updateLeaps(g: Game): void {
   const leap = g.leaps[g.landed];
   if (!leap || g.air || g.flock.s < leap.from) return;
   g.air = leap;
+  g.load = LEAP_LOAD[leap.item.kind];
   const e = g.enemies;
   for (let i = 0; i < e.high; i++) {
     if (!e.alive[i] || e.s[i]! >= leap.to) continue;
@@ -55,7 +57,7 @@ export function updateLeaps(g: Game): void {
   g.toys.alive.fill(0);
   g.wave = 0;
   g.flock.blocked = false;
-  g.events.push(Ev.Leap, g.flock.x, leap.from, leap.to - leap.from, 0, g.landed);
+  g.events.push(Ev.Leap, g.flock.x, leap.from, leap.to - leap.from, g.load > 0 ? 1 : 0, g.landed);
 }
 
 export function land(g: Game): void {

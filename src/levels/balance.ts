@@ -68,6 +68,8 @@ export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Mod
 /** How many of five random players must win each of the forgiving levels. */
 const FORGIVES: Record<number, number> = { 1: 5, 2: 4, 3: 3 };
 
+/** From the kitchen on, somebody playing at random loses or keeps less than this share of the expert's flock. */
+export const CLUMSY_FROM = 7, CLUMSY_SHARE = 0.6;
 /** The routes worth telling apart: one per side of the forks. */
 export const routes = (level: Level): number[] => (level.items.some((i) => i.t === 'fork') ? [0, 1] : [0]);
 /** How far apart the two sides of a fork may leave the expert. */
@@ -116,6 +118,9 @@ export function report(level: Level, play = playLevel): { line: string; failures
   if (gap >= MAX_ROUTE_GAP) failures.push(`${who}: the paths end ${(gap * 100).toFixed(0)} % apart`);
   if (level.id >= 3 && idle.won) failures.push(`${who}: standing still wins`);
   if (wins < (FORGIVES[level.id] ?? 0)) failures.push(`${who}: only ${wins} of 5 random players win`);
+  const best = Math.max(...experts.map((r) => r.ducks));
+  const random = clumsy.reduce((n, r) => n + (r.won ? r.ducks : 0), 0) / clumsy.length;
+  if (level.id >= CLUMSY_FROM && random >= best * CLUMSY_SHARE) failures.push(`${who}: playing at random keeps ${random.toFixed(0)} ducks on average, ${((random / best) * 100).toFixed(0)} % of the expert's`);
   const hordes = level.items.flatMap((i) => (i.t === 'horde' ? [i] : []));
   const last = hordes.reduce((a, b) => (b.s > a.s ? b : a));
   if (!level.boss && (last.n < 350 || last.n > 700)) failures.push(`${who}: final horde of ${last.n}`);

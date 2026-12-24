@@ -39,7 +39,8 @@ export class Falls {
     const puff = this.mist > 0.045;
     if (puff) this.mist = 0;
     for (const lip of this.lips) {
-      if (n >= POOL || lip.s - s > 80 || s - lip.s > lip.span + 25) continue;
+      // A spoon has no water going over it.
+      if (lip.kind === 'catapult' || n >= POOL || lip.s - s > 80 || s - lip.s > lip.span + 25) continue;
       const g = this.sets[n++]!;
       g.visible = true;
       g.position.set(lip.x, lip.y + 0.02, -lip.s);

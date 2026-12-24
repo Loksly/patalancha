@@ -12,6 +12,7 @@ export const LIMITS: Record<EffectName, Limit> = {
   tap: { voices: 2, gap: 0.05, length: 0.08 },
   gateUp: { voices: 2, gap: 0.2, length: 0.5 }, gateDown: { voices: 2, gap: 0.2, length: 0.55 },
   fall: { voices: 1, gap: 1, length: 1.6 }, splash: { voices: 1, gap: 0.5, length: 1 },
+  creak: { voices: 1, gap: 1, length: 1.2 }, boing: { voices: 1, gap: 0.5, length: 0.6 },
   plin: { voices: 3, gap: 0.07, length: 0.17 },
   hose: { voices: 2, gap: 0.25, length: 0.45 }, blow: { voices: 2, gap: 0.25, length: 0.45 },
   toss: { voices: 2, gap: 0.18, length: 0.15 }, soak: { voices: 2, gap: 0.16, length: 0.25 },
@@ -90,7 +91,8 @@ export class Director {
         // e.b: 0 a balloon, 3 a bubble, 4 a torpedo.
         case Ev.Burst: this.cue(out, e.b === 0 ? 'soak' : 'pop', now, 0, e.b === 3 ? 0.5 : 1); break;
         case Ev.Fork: this.cue(out, 'flourish', now); break;
-        case Ev.Leap: this.cue(out, 'fall', now); break;
+        case Ev.Leap: this.cue(out, e.b ? 'creak' : 'fall', now); break;
+        case Ev.Fling: this.cue(out, 'boing', now); this.cue(out, 'fall', now + 0.15); break;
         case Ev.Land: this.cue(out, 'splash', now); this.cue(out, 'quack', now, 3, 0.9); break;
         case Ev.Merge: this.cue(out, 'merge', now); this.cue(out, 'bigquack', now + 0); break;
         case Ev.Split: case Ev.Upgrade: case Ev.Role: this.cue(out, 'merge', now); break;

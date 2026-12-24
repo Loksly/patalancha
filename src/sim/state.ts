@@ -54,6 +54,8 @@ export interface Game {
   choices: number[];
   /** The leap being flown, and how many are behind. */
   air: Leap | null; landed: number;
+  /** Seconds left before the leap under way actually takes the flock off. */
+  load: number;
   /** Items of a fork path carry their own seed, so the view can show them exactly before they exist. */
   seeds: Map<Item, number>;
   brutes: number[];
@@ -79,7 +81,7 @@ export function createGame(level: Level, o: Options = {}): Game {
     },
     weapon: noArm(), toys: new Toys(), bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
     gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [], boss: null,
-    forks: [], leaps: [], baths: [], choices: [], air: null, landed: 0, seeds: new Map(),
+    forks: [], leaps: [], baths: [], choices: [], air: null, landed: 0, load: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
     kills: 0, pearlCount: 0, stars: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),
