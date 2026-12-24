@@ -6,7 +6,7 @@ import type { Level } from '../sim/types';
 import { L, R, add, arm, bomb, brush, brute, catapult, chargeGate, fork, gate, horde, mul, pearls, sign } from './helpers';
 
 export const KITCHEN_BOSS: Level = {
-  id: 12, world: 2, start: 40, length: 366, seed: 1212, stars: [90, 220], boss: 'grease', bossHp: 10000,
+  id: 12, world: 2, start: 40, length: 366, seed: 1212, stars: [171, 382], boss: 'grease', bossHp: 10400,
   tips: [{ s: 4, key: 'tip.chef' }, { s: 316, key: 'tip.lid' }],
   items: [
     gate(26, L, add(30), { pair: 1201 }), gate(26, R, add(20), { pair: 1201 }),
@@ -25,7 +25,7 @@ export const KITCHEN_BOSS: Level = {
         gate(214, 0, add(30), { w: 5 }),
         pearls(220, -1, 8),
         horde(232, 0, 4.6, 80),
-        gate(244, 0, add(15), { w: 5 }),
+        gate(244, 0, add(20), { w: 5 }),
       ]],
       [sign('brave', 'brush', 'big'), [
         brush(212, -3.2), brush(216, 3.2),
@@ -34,7 +34,7 @@ export const KITCHEN_BOSS: Level = {
         gate(248, 0, mul(2), { w: 9 }),
       ]]),
     gate(272, L, mul(2), { pair: 1203 }), gate(272, R, add(40), { pair: 1203 }),
-    horde(296, 0, 8.4, 200),
+    horde(296, 0, 8.4, 280),
     bomb(292, -2.3, 12), bomb(294, 2.3, 12),
     brute(312, 0, 180),
     pearls(318, 0, 8),

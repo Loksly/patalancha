@@ -19,7 +19,7 @@ export const PUDDLE_HALF_W = 1.1, PUDDLE_HALF_L = 4.5;
  * Blows the lid takes before it flies off his hand, and for how long. Counted by the blow and not by the
  * damage, so whoever keeps hammering at it gets the gong however small the flock.
  */
-const LID_TOUGH = 110;
+const LID_TOUGH = 150;
 export const BARE_SECONDS = 2;
 /** A flock smaller than this gets bigger gifts: the fight must not drag on for whoever is losing it. Not in storm. */
 const SMALL_FLOCK = 150, GIFT_HELP = 40;
