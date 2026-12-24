@@ -4,10 +4,11 @@ import { LEVELS } from '../src/levels';
 import { judge } from '../src/levels/courses/accept';
 import { APPROVED } from '../src/levels/courses/approved';
 import { openingOf } from '../src/levels/courses/build';
-import { buildCourse, courseFor, courseOf, isApproved, RANK_COUNT, themeOf } from '../src/levels/courses';
+import { buildCourse, courseFor, courseOf, isApproved, RANK_COUNT, themeOf, type Theme } from '../src/levels/courses';
 import { createGame } from '../src/sim';
+import { BOMB_RADIUS } from '../src/sim/constants';
 import { LEAP_SPAN } from '../src/sim/spans';
-import type { Level } from '../src/sim/types';
+import type { BlockItem, BruteItem, GateItem, HazardItem, HordeItem, Item, JacuzziItem, Level } from '../src/sim/types';
 
 const ranks = Array.from({ length: RANK_COUNT }, (_, r) => r);
 
@@ -89,5 +90,78 @@ describe('any seed', () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(ghostKey(courseFor(3, 5), false)).toBe(keys[3 * 21 + 5]);
     for (const key of keys) expect(key).toMatch(/^c:[0-9a-f]{8}$/);
+  });
+});
+
+describe('endings', () => {
+  /** What lies on the track after the last waterfall, paths of the forks left out. */
+  const tail = (l: Level) => {
+    const lip = Math.max(...l.items.map((i) => (i.t === 'leap' ? i.s : 0)));
+    return l.items.filter((i) => i.s > lip && i.t !== 'fork');
+  };
+  const each = (theme: Theme, check: (l: Level, end: Item[], name: string) => void) => {
+    for (const rank of ranks) for (const [seed] of APPROVED[rank]!) {
+      if (themeOf(seed) === theme) check(courseOf(rank, seed), tail(courseOf(rank, seed)), `rank ${rank}, seed ${seed}`);
+    }
+  };
+  const last = <T extends Item>(items: Item[], t: T['t']) => items.filter((i) => i.t === t) as T[];
+
+  it('tide: nothing but a horde behind a door', () => {
+    each('tide', (_, end, name) => {
+      const final = end.reduce((a, b) => (b.s > a.s ? b : a));
+      expect(final.t === 'horde' && !!final.door, name).toBe(true);
+    });
+  });
+
+  it('bombs: a chain of them inside the last horde', () => {
+    each('bombs', (_, end, name) => {
+      const final = last<HordeItem>(end, 'horde').at(-1)!;
+      const inside = last<BlockItem>(end, 'bomb').filter((b) => b.s > final.s);
+      expect(inside.length, name).toBeGreaterThanOrEqual(5);
+      // Each one within reach of the blast of the one before.
+      inside.slice(1).forEach((b, i) => expect(Math.hypot(b.x - inside[i]!.x, b.s - inside[i]!.s), name).toBeLessThan(BOMB_RADIUS + 0.8));
+    });
+  });
+
+  it('brutes: three abreast, the biggest in the middle', () => {
+    each('brutes', (_, end, name) => {
+      const [left, mid, right] = last<BruteItem>(end, 'brute').slice(-3);
+      expect([left!.x < -2, mid!.x, right!.x > 2], name).toEqual([true, 0, true]);
+      expect(mid!.hp, name).toBeGreaterThan(Math.max(left!.hp, right!.hp) * 1.4);
+    });
+  });
+
+  it('narrow: the horde in pieces from side to side, brushes between', () => {
+    each('narrow', (_, end, name) => {
+      const pieces = last<HordeItem>(end, 'horde').slice(-4);
+      pieces.slice(1).forEach((h, i) => expect(Math.sign(h.x), name).toBe(-Math.sign(pieces[i]!.x)));
+      expect(last<HazardItem>(end, 'brush').filter((b) => b.s > pieces[0]!.s).length, name).toBe(3);
+    });
+  });
+
+  it('armory: two choices of toy in a row, then a brute and bombs in the tide', () => {
+    each('armory', (_, end, name) => {
+      const toys = last<GateItem>(end, 'gate').filter((g) => g.op.k === 'weapon').slice(-4);
+      expect(toys.length, name).toBe(4);
+      expect(toys[2]!.s - toys[0]!.s, name).toBeLessThan(20);
+      expect(last<BruteItem>(end, 'brute').length, name).toBeGreaterThanOrEqual(1);
+      expect(last<BlockItem>(end, 'bomb').length, name).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  it('spa: a long pool on one side and the tide on the other', () => {
+    each('spa', (_, end, name) => {
+      const pool = last<JacuzziItem>(end, 'jacuzzi').at(-1)!;
+      expect(pool.length, name).toBeGreaterThanOrEqual(30);
+      expect(last<HordeItem>(end, 'horde').some((h) => Math.sign(h.x) === -Math.sign(pool.x)), name).toBe(true);
+    });
+  });
+
+  it('falls: the last leap lands at the feet of the last horde', () => {
+    each('falls', (l, end, name) => {
+      const lip = Math.max(...l.items.map((i) => (i.t === 'leap' ? i.s : 0)));
+      expect(end.every((i) => i.t === 'horde' || i.t === 'pearls'), name).toBe(true);
+      expect(last<HordeItem>(end, 'horde')[0]!.s - (lip + LEAP_SPAN.waterfall), name).toBeLessThan(14);
+    });
   });
 });
