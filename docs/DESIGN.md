@@ -209,6 +209,23 @@ Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de
 | 3 Piscina | **Pelukraken** | *Tentáculo*: aplasta un carril de 3. *Enredo*: pelo que frena la bandada 2 s | los tentáculos clavados (15 % de su vida cada uno) | dos tentáculos seguidos |
 | 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
 
+#### Chef Grasa (nivel 12)
+
+Una gota de aceite de freír, enorme, dorada y brillante, con gorro de cocinero y bigote de espuma, plantada en una **sartén que flota**. En una mano, la **tapa** de una olla; en la otra, un **tenedor** de dos metros. Es presumido y se ofende con facilidad: la gracia está en lo teatral, nunca en su tamaño.
+
+**La idea del combate: donde se le puede dar es donde cae el golpe.** Don Tapón enseña a esquivar; este enseña a elegir lado.
+
+- **La tapa** cubre siempre medio canal. Las gotas y bombas que llegan por ese lado rebotan con un *clonc* y no hacen nada. Se la cambia de mano a ratos, avisando 0,9 s antes: la tapa tiembla y su sombra cruza el agua.
+- **El tenedor** cae en una columna de 2,6 de ancho, **siempre en el lado sin tapa** y donde esté la bandada en ese momento. Fuera de la columna no toca a nadie: basta con apartarse, o ir en Fila y hacerlo por poco. Se queda **clavado 2 s**, y mientras tira de él baja la tapa: se le puede dar por los dos lados y a daño ×2.
+- **El aceitazo** deja dos manchas que duran 5 s. No quitan patos: sobre ellas la bandada patina y tarda en obedecer. Nunca tapan las dos salidas a la vez.
+- **Refugio.** El lado de la tapa es seguro, pero allí no se le hace nada: sirve para esperar un golpe, no para ganar.
+
+**Fase 2 (al 50 %).** Se parte en **dos mitades**, cada una con medio bigote, que comparten la barra de vida. Se turnan: una asoma y pelea, la otra se agacha bajo la tapa. Se cambian cada 3–4 s, y antes burbujea la que va a salir. El tenedor lo tiene siempre la que asoma.
+
+**Final.** Las dos mitades se juntan de un tirón, el gorro sale volando, la sartén da la vuelta y revienta en una lluvia de perlas y palomitas.
+
+**Dificultad.** Media de 45–60 s de combate con un jugador atento. En Chapoteo la tapa deja pasar la mitad del daño, para que nadie se quede atascado por no entenderla. El bot torpe, en Normal, gana entre el 35 y el 50 % de las veces.
+
 ## 4. Mundos, niveles y modos
 
 Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su decorado. Mismo código, ambiente muy distinto.
