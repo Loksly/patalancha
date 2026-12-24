@@ -1,6 +1,6 @@
 /** The bath toys on screen: what the flock carries, what it throws, the hose's jet and the dryer's gust. */
 import {
-  BoxGeometry, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh,
+  BoxGeometry, BufferGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh,
   Object3D, ShaderMaterial, SphereGeometry, TorusGeometry, type MeshStandardMaterial,
 } from 'three';
 import { TOY_CAP, WEAPONS, type WeaponId } from '../../sim/weapons/state';
@@ -85,19 +85,27 @@ const CARRIED: Record<WeaponId, () => BufferGeometry> = {
 };
 
 const vertex = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-/** Water or wind running along a tube: `uv.y` goes from the nozzle outwards. */
-const flow = (body: number, streak: number, alpha: number, speed: number, fade: number) => new ShaderMaterial({
-  uniforms: { uTime: clock, a: { value: new Color(body) }, b: { value: new Color(streak) } },
-  vertexShader: vertex,
-  fragmentShader: `uniform float uTime; uniform vec3 a, b; varying vec2 vUv;
-    void main(){ float run = vUv.y * 14. - uTime * ${speed.toFixed(1)}; float wave = sin(run + sin(vUv.x * 18.85) * 2.) * .5 + .5;
-      float streak = smoothstep(.55, 1., wave);
-      float lane = smoothstep(.2, .9, sin(vUv.x * 50.) * .5 + .5);
-      gl_FragColor = vec4(mix(a, b, streak), ${alpha.toFixed(2)} * (.35 + streak * .45 + lane * .2) * (1. - ${fade.toFixed(2)} * vUv.y));
+/** A jet with body: a white core, blue flanks, and foam that opens towards the far end. */
+const jet = () => new ShaderMaterial({
+  uniforms: { uTime: clock },
+  vertexShader: `varying vec2 vUv; varying vec3 vN, vView; void main(){ vUv = uv; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vView = -p.xyz; gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vN, vView;
+    void main(){ float face = abs(dot(normalize(vN), normalize(vView))), out_ = vUv.y;
+      float run = out_ * 26. - uTime * 30.;
+      float ring = smoothstep(.35, 1., sin(run + sin(vUv.x * 12.57) * 1.4) * .5 + .5);
+      float lace = smoothstep(.3, .9, sin(run * 1.7 + vUv.x * 37.7) * .5 + .5);
+      // Dark flanks and a white heart: pale blue alone would drown in the channel.
+      float heart = smoothstep(.42, .78, face), foam = smoothstep(.35, .95, out_);
+      vec3 c = mix(vec3(.0, .13, .62), vec3(.93, .99, 1.), heart * (.62 + ring * .38));
+      c = mix(c, vec3(.1, .58, 1.), (1. - ring) * heart * .55 * (1. - foam));
+      // The far end tears into threads instead of stopping at a line.
+      float torn = 1. - smoothstep(.0, .3, out_ - .62 - .3 * lace);
+      float a = mix(1., .35 + lace * .6, foam) * torn * smoothstep(.0, .12, face);
+      gl_FragColor = vec4(c, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
-  transparent: true, depthWrite: false, side: DoubleSide,
+  transparent: true, depthWrite: false,
 });
 
 /** Wind as dashes racing along a flat fan: see-through, so what it pushes stays in plain sight. */
@@ -169,7 +177,7 @@ export class Weapons {
       transparent: true, depthWrite: false,
     }), TOY_CAP);
     // Below the gates in the drawing order, so no number is ever washed out by them.
-    this.jets = pool(tube(0.75), flow(0x1668e8, 0xe8fbff, 0.95, 26, 0.3), 4);
+    this.jets = pool(tube(1.5), jet(), 4);
     this.gusts = pool(fan(), wind(), 2);
     for (const m of [this.jets, this.gusts, this.bubbles]) m.renderOrder = 1;
   }
@@ -238,7 +246,7 @@ export class Weapons {
       const o = at(m.s), y = o.y + (m.big ? 2.4 : 0.75);
       if (id === 'hose') {
         for (const off of hoseSpread(m)) {
-          const x = m.x + off, end = hoseEnd(game, x, m.s), far = at(end), width = HOSE_WIDTH * m.size * 0.85 * (1 + Math.sin(time * 34 + off) * 0.1);
+          const x = m.x + off, end = hoseEnd(game, x, m.s), far = at(end), width = HOSE_WIDTH * m.size * 0.95 * (1 + Math.sin(time * 34 + off) * 0.1);
           const dx = far.x - o.x, dy = far.y + 0.6 - y, len = end - m.s;
           this.put(this.jets, x + o.x, y, -m.s, width, width, Math.hypot(len, dy), Math.atan2(-dx, len), Math.atan2(dy, len));
         }

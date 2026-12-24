@@ -71,6 +71,8 @@ export function iconTexture(icon: GateIcon, text: string, stroke: string): Canva
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.minFilter = LinearFilter; t.generateMipmaps = false;
   const g = c.getContext('2d')!;
   g.font = '128px "Lilita One", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  // Long names shrink instead of touching the ones on the gate next door.
+  g.font = `${Math.floor(128 * Math.min(1, 390 / g.measureText(text).width))}px "Lilita One", system-ui, sans-serif`;
   g.lineWidth = 34; g.strokeStyle = stroke; g.strokeText(text, 256, 188, 480); g.fillStyle = '#fff'; g.fillText(text, 256, 188, 480);
   g.translate(256, 64); g.scale(0.9, 0.9); g.lineCap = 'round';
   const shape = (draw: () => void) => { g.beginPath(); draw(); g.strokeStyle = stroke; g.lineWidth = 28; g.stroke(); g.fillStyle = '#fff'; g.fill(); };

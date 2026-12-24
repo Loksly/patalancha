@@ -430,7 +430,7 @@ export class GameView {
         break;
       case Ev.Weapon:
         this.hop = 0.55;
-        this.labels.pop(t(`weapon_${WEAPONS[e.a]!}`) + (e.b === 2 ? ' ×2' : ''), 'prize', x, y + 3, z - 10, 1.4);
+        this.labels.change(t(`weapon_${WEAPONS[e.a]!}`) + (e.b === 2 ? ' ×2' : ''), 'toy');
         for (let k = 0; k < 10; k++) fx.sparkle(x + (Math.random() - 0.5) * 3, 1.4, z + (Math.random() - 0.5) * 3, e.b === 2 ? GOLD : VIOLET);
         break;
       case Ev.WeaponEnd:

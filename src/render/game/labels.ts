@@ -114,12 +114,12 @@ export class Labels {
     return false;
   }
 
-  /** "+12" or "−3" rising out of the counter, never over it. */
-  change(text: string, cls: 'gain' | 'loss'): void {
+  /** "+12", "−3" or the name of a new toy, rising out of the counter and never over it. */
+  change(text: string, cls: 'gain' | 'loss' | 'toy'): void {
     if (this.rising.length > 5) this.rising.shift()!.el.remove();
     // A newer number of the same kind takes the place of the older one.
-    this.rising = this.rising.filter((r) => { const same = r.el.classList.contains(cls) && r.age < 0.25; if (same) r.el.remove(); return !same; });
-    this.rising.push({ el: this.make(`delta ${cls}`, text), age: 0, side: cls === 'gain' ? 0.6 : -0.6 });
+    this.rising = this.rising.filter((r) => { const same = r.el.classList.contains(cls) && (r.age < 0.25 || cls === 'toy'); if (same) r.el.remove(); return !same; });
+    this.rising.push({ el: this.make(`delta ${cls}`, text), age: 0, side: cls === 'gain' ? 0.6 : cls === 'loss' ? -0.6 : 0 });
   }
 
   end(dt: number, camera: PerspectiveCamera): void {
