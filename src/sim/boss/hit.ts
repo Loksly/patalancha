@@ -1,6 +1,7 @@
 /** Hurting a boss. */
 import { Cause, Ev } from '../events';
-import { fireRate, gainCharge } from '../combat';
+import { gainCharge } from '../combat';
+import { fireRate } from '../shooting';
 import type { Game } from '../state';
 import { BOSS_RADIUS, vulnerable, type Boss } from './state';
 

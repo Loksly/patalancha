@@ -12,8 +12,14 @@ export const BULLET_SPEED = 27, BULLET_RANGE = 20, FIRE_RATE = 2, DAMAGE = 1;
 export const BOMB_RADIUS = 4, BOMB_DAMAGE = 40;
 export const AVALANCHE_BASE = 100, AVALANCHE_STEP = 15, AVALANCHE_REACH = 30, AVALANCHE_DAMAGE = 30, AVALANCHE_SPEED = 34;
 export const FORMATION_COOLDOWN = 0.6;
-/** Visual and physical radius of a duck body per tier (1, 10 and 100 ducks). */
-export const BODY_RADIUS = [0.28, 0.5, 0.85] as const;
-export const TIER_HP = [1, 10, 100] as const;
+/** Visual and physical radius of a body per tier: the duckling and the patosaurio, our own boss. */
+export const BODY_RADIUS = [0.28, 1.25] as const;
+export const TIER_HP = [1, 100] as const;
+/** At this many ducklings, a hundred of them melt into a patosaurio: there are always 50 to 149 left. */
+export const MERGE_AT = 150;
+/** While they spiral together nobody can be hurt. */
+export const MERGE_SECONDS = 0.8;
+/** Droplets a patosaurio gathers into each ball of water. */
+export const BALL_DROPS = 6;
 /** The flock stops this far short of the end of a boss level, and the boss waits this far beyond it. */
 export const BOSS_RUNOUT = 18, BOSS_AHEAD = 12;

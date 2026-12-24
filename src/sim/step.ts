@@ -1,7 +1,8 @@
 /** One fixed step of the game. Pure: the same state and input always give the same result. */
 import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
 import { updateBoss } from './boss';
-import { contact, moveBullets, moveWave, popKamikazes, shoot, startAvalanche } from './combat';
+import { contact, moveBullets, moveWave, popKamikazes, startAvalanche } from './combat';
+import { shoot } from './shooting';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';

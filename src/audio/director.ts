@@ -4,7 +4,7 @@ import type { EffectName } from './sfx';
 
 export interface Limit { voices: number; gap: number; length: number }
 export const LIMITS: Record<EffectName, Limit> = {
-  quack: { voices: 6, gap: 0.09, length: 0.2 }, plop: { voices: 5, gap: 0.06, length: 0.11 },
+  quack: { voices: 6, gap: 0.09, length: 0.2 }, bigquack: { voices: 1, gap: 0.6, length: 0.55 }, plop: { voices: 5, gap: 0.06, length: 0.11 },
   bomb: { voices: 3, gap: 0.13, length: 0.6 }, pop: { voices: 3, gap: 0.08, length: 0.15 },
   merge: { voices: 2, gap: 0.2, length: 0.3 }, pearl: { voices: 4, gap: 0.07, length: 0.2 },
   avalanche: { voices: 1, gap: 1, length: 2 }, crack: { voices: 3, gap: 0.08, length: 0.15 },
@@ -79,7 +79,8 @@ export class Director {
         case Ev.Fork: this.cue(out, 'flourish', now); break;
         case Ev.Leap: this.cue(out, 'fall', now); break;
         case Ev.Land: this.cue(out, 'splash', now); this.cue(out, 'quack', now, 3, 0.9); break;
-        case Ev.Merge: case Ev.Split: case Ev.Upgrade: case Ev.Role: this.cue(out, 'merge', now); break;
+        case Ev.Merge: this.cue(out, 'merge', now); this.cue(out, 'bigquack', now + 0); break;
+        case Ev.Split: case Ev.Upgrade: case Ev.Role: this.cue(out, 'merge', now); break;
         case Ev.Pearl:
           // A string of pearls climbs; after a pause it starts again.
           this.pearlStep = now - this.lastPearl < 0.6 ? Math.min(9, this.pearlStep + 1) : 0;

@@ -41,7 +41,7 @@ export type PortraitKey = DuckPortrait | StatuePortrait | ThingPortrait;
 /** The player's duck as each rank makes it: out of its shell, rubber, metal, glass, crowned. */
 function duck(rank: RankId, skin: SkinId): Shot {
   const finish = rank === 'egg' || rank === 'duckling' ? 'natural' : RANK_FINISH[rank];
-  const parts: Part[] = [{ recipe: ['duck', skin], finish, ...(rank === 'egg' ? { at: [0, 0.14, 0] as [number, number, number] } : {}) }];
+  const parts: Part[] = [{ recipe: ['duck', skin, 'hero'], finish, ...(rank === 'egg' ? { at: [0, 0.14, 0] as [number, number, number] } : {}) }];
   if (rank === 'egg') parts.push({ recipe: ['journey', 'shell'], finish: 'natural' });
   if (rank === 'legend') parts.push({ recipe: ['crown'], finish: 'natural', at: [0, 0.03, 0] });
   return { parts, yaw: duckShot(0.55), pitch: 0.24, size: 320, tight: 0.86 };
@@ -53,7 +53,7 @@ function statue(rank: RankId, model: string): Shot {
   // The plinth is 2.2 across and its top is at 0.16; a boss is about six across.
   const figure: Part = boss
     ? { recipe: ['boss', boss], finish, at: [0, 0.16, 0], scale: 0.34 }
-    : { recipe: ['duck', model.slice(5) as SkinId], finish, at: [0, 0.14, 0], scale: 1.45 };
+    : { recipe: ['duck', model.slice(5) as SkinId, 'hero'], finish, at: [0, 0.14, 0], scale: 1.45 };
   return {
     parts: [figure, { recipe: ['journey', 'plinth'], finish }],
     yaw: boss ? 0.35 : duckShot(model === 'duck-pirate' || model === 'duck-viking' ? 0.6 : -0.6), pitch: 0.2, size: 360, tight: 0.84,
@@ -70,7 +70,7 @@ const THINGS: Record<string, { recipe: Recipe; yaw?: number; pitch?: number; tig
   magenta: { recipe: ['decor', 'ring', 0xff2fc4], pitch: 0.75, tight: 0.78 },
   foam: { recipe: ['decor', 'foam', 0xffffff], pitch: 0.55, tight: 0.72 },
   bomb: { recipe: ['bathbomb'], tight: 0.82 },
-  duckling: { recipe: ['duck', 'classic'], yaw: duckShot(0.7), tight: 0.82 },
+  duckling: { recipe: ['duck', 'classic', 'hero'], yaw: duckShot(0.7), tight: 0.82 },
   toybox: { recipe: ['toybox'], pitch: 0.4, tight: 0.85 },
   lemon: { recipe: ['journey', 'lemon'], tight: 0.85 }, mug: { recipe: ['journey', 'mug'], yaw: -0.3 }, pot: { recipe: ['journey', 'pot'], pitch: 0.45, tight: 0.85 },
   plates: { recipe: ['journey', 'plates'], pitch: 0.4, tight: 0.85 }, candle: { recipe: ['journey', 'candle'] }, flamingo: { recipe: ['journey', 'flamingo'], yaw: 0.9, pitch: 0.4, tight: 0.85 },

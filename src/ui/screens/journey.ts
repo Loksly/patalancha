@@ -216,6 +216,9 @@ export function journey(ctx: Ctx): View {
     if (bend(heightOf(here.index)) > 0) bubble.classList.add('left');
     bubble.addEventListener('click', () => bubble.remove());
     me.append(bubble);
+    // Where the dock stands at the side, the bubble may need the other one.
+    const panel = dock.getBoundingClientRect(), end = me.getBoundingClientRect().left + bubble.offsetLeft + bubble.offsetWidth;
+    if (panel.top < scroll.clientHeight / 2 && end > panel.left) bubble.classList.add('left');
     later2(7000, () => bubble.remove());
   };
 

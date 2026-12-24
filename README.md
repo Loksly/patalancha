@@ -4,11 +4,13 @@
 
 ### ▶ [Play it now](https://loksly.github.io/patalancha/)
 
+![A patosaurio and its ducklings going over the Great Waterfall](docs/img/patosaurio.jpg)
+
 ![The +1 row against the horde, two bath bombs going off, and the flock pouring into the bathtub](docs/img/game.jpg)
 
 > 🚧 **In development.** The whole first world is playable: six levels with waterfalls to jump, paths to choose and the first boss, plus profiles, tactics, skins, sound and offline play. Still to come: three more worlds with their bosses, the endless river and the daily challenge.
 
-Grow your flock through soap-film gates, switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
+Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. Four worlds, four bosses, 24 levels, an endless river and a daily challenge are planned.
 
 **Controls:** drag anywhere (or use the arrow keys) to move, `1` `2` `3` to change formation, `Space` for the avalanche.
 
@@ -37,7 +39,7 @@ The full design is in [docs/DESIGN.md](docs/DESIGN.md) (Spanish).
 
 ## En español
 
-Una avalancha de patitos de goma contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, además de perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
+Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir y el primer jefe, además de perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
 
 ## License
 

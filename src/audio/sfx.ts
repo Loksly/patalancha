@@ -77,6 +77,20 @@ const pop: Effect = (rig, out, p) => {
   noise(rig, out, { at: p.at, filter: 'lowpass', from: 2200, to: 500, peak: 0.18 * p.level, attack: 0.003, decay: 0.1 });
 };
 
+/** The patosaurio: one huge, slow quack from deep in the chest, with a thump under it. */
+const bigquack: Effect = (rig, out, p) => {
+  for (const [from, to, gain] of [[520, 330, 1], [1150, 800, 0.3]] as const) {
+    const band = rig.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 4;
+    band.frequency.setValueAtTime(from, p.at);
+    band.frequency.exponentialRampToValueAtTime(to, p.at + 0.45);
+    band.connect(out);
+    tone(rig, band, { type: 'sawtooth', at: p.at, from: 165, to: 105, peak: 1.5 * gain * p.level, attack: 0.03, decay: 0.5 });
+  }
+  tone(rig, out, { at: p.at, from: 90, to: 40, peak: 0.35 * p.level, attack: 0.004, decay: 0.3 });
+};
+
 const merge: Effect = (rig, out, p) => {
   tone(rig, out, { at: p.at, from: midi(60), to: midi(72), glide: 0.14, peak: 0.2 * p.level, attack: 0.02, decay: 0.24 });
   tone(rig, out, { at: p.at + 0.05, from: midi(67), to: midi(79), glide: 0.14, peak: 0.13 * p.level, attack: 0.02, decay: 0.24 });
@@ -126,7 +140,7 @@ const warn: Effect = (rig, out, p) => {
 };
 
 export const EFFECTS = {
-  quack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
+  quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),
   flourish: arpeggio([76, 79, 84, 88], 0.045, 0.1),
