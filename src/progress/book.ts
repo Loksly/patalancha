@@ -1,5 +1,5 @@
 /** Writes a finished run into a profile and says what it was worth. */
-import type { Level } from '../sim/types';
+import type { Difficulty, Level } from '../sim/types';
 import { LEVEL_SLOTS } from '../store/catalog';
 import type { Profile } from '../store/data';
 import { badgeValue, BADGES, bits, tierFor, type Medal, type Tier } from './badges';
@@ -15,6 +15,10 @@ export interface Outcome {
   offered?: boolean;
   /** On the easy setting one duck always survives, so ending with few is no feat. */
   splash?: boolean;
+  /** The setting it was played on, when it is not the profile's own: a challenge brings its own. */
+  difficulty?: Difficulty;
+  /** A level not yet open, reached by a challenge: it pays as a run but opens and marks nothing. */
+  closed?: boolean;
   won: boolean;
   stars: number;
   score: number;
@@ -55,7 +59,7 @@ export function award(p: Profile, levels: readonly Level[]): Medal[] {
 export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
   const from = p.feathers, key = String(r.level), level = levels.find((l) => l.id === r.level);
   // Only the levels of the list are remembered one by one; a generated course has nowhere to be replayed from.
-  const listed = !!level && r.level >= 1 && r.level <= LEVEL_SLOTS;
+  const listed = !r.closed && !!level && r.level >= 1 && r.level <= LEVEL_SLOTS;
   const again = listed && !!p.stars[key];
   const record = listed && r.won && r.score > (p.best[key] ?? 0);
   // Pearls picked up count even when the level is lost.
@@ -67,12 +71,12 @@ export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
     p.paths[key] = before | r.paths;
     feathers += FEATHERS.path * bits(r.paths & ~before);
   }
-  if (r.won && listed) {
+  if (r.won && listed && level) {
     if (level.boss && !again) feathers += FEATHERS.boss;
     p.unlocked = Math.max(p.unlocked, Math.min(LEVEL_SLOTS, r.level + 1));
     p.stars[key] = Math.max(p.stars[key] ?? 0, r.stars);
     if (record) p.best[key] = r.score;
-    if (p.difficulty === 'storm') p.storm[key] = 1;
+    if ((r.difficulty ?? p.difficulty) === 'storm') p.storm[key] = 1;
     const forks = level.items.filter((i) => i.t === 'fork');
     r.choices?.forEach((path, i) => {
       if (forks[i]?.signs[path]?.tone === 'brave') p.brave[key] = (p.brave[key] ?? 0) | (1 << path);

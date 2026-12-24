@@ -1,6 +1,7 @@
-/** The eight tactics of the design: each one bends the modifiers, for better and for worse. */
+/** The tactics of the design: each one bends the modifiers, for better and for worse. */
 import { noModifiers, type Modifiers } from './modifiers';
 
+/** Links and recordings name a tactic by its place here: new ones go at the end. */
 export const TACTICS = ['early', 'aim', 'fizz', 'interest', 'kamikaze', 'grip', 'lazy', 'magnet'] as const;
 export type TacticId = (typeof TACTICS)[number];
 
@@ -22,5 +23,15 @@ export function tacticModifiers(chosen: readonly TacticId[]): Modifiers {
   return m;
 }
 
+/** The most anybody can carry at once. */
+export const MAX_TACTICS = 2;
+
+/** A choice of tactics as one number, a bit each. */
+export const tacticBits = (chosen: readonly TacticId[]): number => chosen.reduce((bits, id) => bits | (1 << TACTICS.indexOf(id)), 0);
+export const tacticsOf = (bits: number): TacticId[] => TACTICS.filter((_, i) => bits & (1 << i));
+/** Whether a number from outside is a choice the game allows. */
+export const isTacticBits = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1 << TACTICS.length && tacticsOf(v).length <= MAX_TACTICS;
+
 /** Open slots once the player has reached a given level. */
-export const tacticSlots = (unlocked: number): number => (unlocked >= 9 ? 2 : unlocked >= 3 ? 1 : 0);
+export const tacticSlots = (unlocked: number): number => (unlocked >= 9 ? MAX_TACTICS : unlocked >= 3 ? 1 : 0);

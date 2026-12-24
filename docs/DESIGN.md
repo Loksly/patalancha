@@ -249,7 +249,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 - No estorba: pálido, por debajo de la Mugre y de los carteles, sin tapar el número propio y sin tocar nada.
 - Es barato de dibujar: un máximo de 40 patitos del modelo más sencillo, sin sombra y en una sola llamada. El patosaurio, una silueta.
 
-**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad, contra el fantasma. Puede jugar sin perfil, y al terminar devolver el reto.
+**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad y las mismas tácticas (aunque aún no las tenga), contra el fantasma. Puede jugar sin perfil y, si lo iguala o lo supera, devolver el reto.
 
 - **Sin servidor.** Los datos van detrás de la `#`, que el navegador no manda a ningún sitio. Máximo 2.000 caracteres.
 - **Sin datos personales.** Nunca se usa el nombre del perfil: al mandarlo se puede escribir un apodo de hasta 16 letras y, si se deja vacío, es «Un pato misterioso».
@@ -322,7 +322,7 @@ El viaje es **tu evolución**: juegas, ganas plumas y tu pato avanza por un cami
 
 Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen falta unas cuantas. Nunca se baja.
 
-**Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Mientras el generador no exista, Jugar propone el nivel con menos estrellas.
+**Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Hay siete temas (la gran marea, jardín de bombas, pesos pesados, pasos estrechos, elige tu juguete, noche de baño y cataratas) y 21 recorridos aprobados por rango, sin repetir tema dos veces seguidas. El que se pierde vuelve a salir hasta superarlo. Un recorrido aprobado no cambia nunca: los enlaces y los fantasmas apuntan a él; lo nuevo va en una versión aparte del generador.
 
 **Niveles.** Lista por mundos con número, nombre, estrellas y caminos hechos, para repetir el que se quiera. Cada mundo tiene dos cofres: con 9 estrellas, perlas; con 15, además un aspecto o una estela. Lo que aún no existe aparece una sola vez: «Próximamente» y la silueta del mundo.
 

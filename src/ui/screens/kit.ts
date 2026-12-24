@@ -1,4 +1,6 @@
 /** What every screen is built from. */
+import type { Target } from '../../ghost/challenge';
+import type { Recording } from '../../ghost/recording';
 import type { Medal } from '../../progress';
 import type { Portraits } from '../../render/portraits';
 import type { Level } from '../../sim/types';
@@ -6,9 +8,12 @@ import type { SkinId, Store, TrailId } from '../../store';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge';
 
-export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; ducks: number; score: number; stale: boolean } }
+export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; /** Whoever is not a profile of this device. */ name?: string; ducks: number; score: number; stale: boolean }; /** A won run that can be sent as a challenge; `back` when it answers one. */ send?: { target: Target; run: Recording; back: boolean } }
+
+/** A challenge received, as its card shows it. */
+export interface Dare { level: Level; run: Recording; nick: string; stale: boolean }
 
 export interface AppActions {
   /** Play whatever run comes next on the journey. */
@@ -18,6 +23,8 @@ export interface AppActions {
   play: (level: Level) => void;
   resume: () => void;
   retry: () => void;
+  /** Play the challenge received. */
+  accept: () => void;
   menu: () => void;
   /** A setting or the active profile changed. */
   apply: () => void;

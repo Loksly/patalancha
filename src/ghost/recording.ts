@@ -6,6 +6,7 @@
  * Pure, and the only code that trusts nothing about a stored recording.
  */
 import { EDGE, MAX_DUCKS } from '../sim/constants';
+import { isTacticBits } from '../sim/tactics';
 import type { Difficulty, Formation, Level } from '../sim/types';
 
 export const SPACING = 2;
@@ -18,6 +19,8 @@ export interface Recording {
   /** Print of the level it was made on. */
   h: string;
   d: Difficulty;
+  /** The tactics it was made with, as `tacticBits` packs them. Missing when there were none. */
+  t?: number;
   /** Ducks and score at the finish. */
   n: number;
   s: number;
@@ -29,7 +32,7 @@ export interface Recording {
 
 export interface Sample { x: number; n: number; formation: Formation }
 
-const DIFFICULTIES: readonly Difficulty[] = ['splash', 'normal', 'storm'];
+export const DIFFICULTIES: readonly Difficulty[] = ['splash', 'normal', 'storm'];
 
 /** FNV-1a of the level as it is written: a recording of any other version of it is told apart. */
 export function levelPrint(level: Level): string {
@@ -41,7 +44,7 @@ export function levelPrint(level: Level): string {
 
 const X_STEP = 0.05, X_ZERO = 100;
 
-function encode(samples: readonly Sample[]): string {
+export function encode(samples: readonly Sample[]): string {
   let bytes = '';
   for (const { x, n, formation } of samples) {
     const column = Math.max(0, Math.min(2 * X_ZERO, Math.round(x / X_STEP) + X_ZERO));
@@ -88,9 +91,9 @@ export class Recorder {
     while (this.samples.length < due) this.samples.push({ x: flock.x, n: flock.n, formation: flock.formation as Formation });
   }
 
-  finish(level: Level, difficulty: Difficulty, game: Recorded, score: number): Recording {
+  finish(level: Level, difficulty: Difficulty, game: Recorded, score: number, tactics = 0): Recording {
     return {
-      h: levelPrint(level), d: difficulty, n: Math.min(MAX_DUCKS, game.flock.n), s: Math.max(0, Math.round(score)),
+      h: levelPrint(level), d: difficulty, ...(tactics ? { t: tactics } : {}), n: Math.min(MAX_DUCKS, game.flock.n), s: Math.max(0, Math.round(score)),
       c: Array.from(game.choices, (path) => path ?? 0).join(''), k: encode(this.samples),
     };
   }
@@ -120,13 +123,14 @@ const count = (v: unknown, max: number): v is number => typeof v === 'number' &&
 /** A clean copy of a recording, or null. Nothing is repaired: a damaged ghost is no ghost. */
 export function cleanRecording(v: unknown): Recording | null {
   if (!isObject(v)) return null;
-  const { h, d, n, s, c, k } = v;
+  const { h, d, t = 0, n, s, c, k } = v;
   if (typeof h !== 'string' || !/^[0-9a-f]{8}$/.test(h)) return null;
   if (!DIFFICULTIES.includes(d as Difficulty)) return null;
+  if (!isTacticBits(t)) return null;
   if (!count(n, MAX_DUCKS) || !count(s, 1e9)) return null;
   if (typeof c !== 'string' || !/^[0-2]{0,8}$/.test(c)) return null;
   if (typeof k !== 'string' || !k.length || k.length > MAX_SAMPLES * 4 || k.length % 4 || !/^[A-Za-z0-9+/]+$/.test(k)) return null;
-  return { h, d: d as Difficulty, n, s, c, k };
+  return { h, d: d as Difficulty, ...(t ? { t } : {}), n, s, c, k };
 }
 
 /** The recordings of a save, keeping only real levels and the last courses. */
