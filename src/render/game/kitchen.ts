@@ -13,7 +13,7 @@ const BIG: readonly (readonly [KitchenKind, number, number])[] = [
   ['pot', 0xd97a3c, 1.1], ['ladle', 0xd5dde6, 0.9], ['cup', 0x3f7fd0, 0.95], ['scourer', 0xffffff, 1],
 ];
 const SMALL: readonly (readonly [KitchenKind, number, number])[] = [['slice', 0xffffff, 0.8], ['cube', 0xffffff, 1], ['lemon', 0xffffff, 0.55]];
-const STEP = 6.5, CRUMB = 4;
+const STEP = 7, CRUMB = 5.5;
 /** How far ahead of the flock the table ends and the wall stands. */
 const FAR = 72;
 
@@ -53,10 +53,10 @@ function wall(haze: number): Mesh {
         vec2 g = abs(fract(cell) - .5); float grout = smoothstep(.44, .49, max(g.x, g.y));
         vec3 c = mix(uTile, uGrout, grout * .7);
         // Two panes each way, low enough for the sun to show over the table's edge.
-        vec2 q = p - vec2(5., 9.);
+        vec2 q = p - vec2(17., 9.);
         float outer = box(q, vec2(15., 11.)), glass = box(vec2(abs(q.x) - 6.6, abs(q.y) - 4.9), vec2(5.9, 4.4));
         vec3 sky = mix(uLow, uHigh, smoothstep(-2., 17., p.y));
-        float d = length(p - vec2(-1.5, 2.5));
+        float d = length(p - vec2(12.5, 3.));
         sky = mix(sky, uSun, smoothstep(3.6, 3.2, d));
         sky += uSun * .45 * exp(-d * .16);
         c = mix(c, uFrame, step(outer, 0.));
@@ -78,26 +78,30 @@ export class Kitchen {
   readonly group = new Group();
   private readonly table: Mesh;
   private readonly wall = wall(KITCHEN.fog);
+  /** The wall at our back, for when the camera turns round to watch the arrival. */
+  private readonly behind = wall(KITCHEN.fog).rotateY(Math.PI);
   private readonly big: Herd[];
   private readonly small: Herd[];
 
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
     const later = ([kind, color]: readonly [KitchenKind, number, number], capacity: number) => forge.later(new Herd(new BufferGeometry(), rubber, capacity, false), ['kitchen', kind, color]);
-    this.table = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2).translate(0, 0, 210), cloth());
+    this.table = new Mesh(new PlaneGeometry(520, FAR * 2).rotateX(-Math.PI / 2), cloth());
     this.table.receiveShadow = true;
     this.big = BIG.map((b) => later(b, 8));
     this.small = SMALL.map((b) => later(b, 24));
-    this.group.add(this.wall, this.table, ...[...this.big, ...this.small].map((h) => h.mesh));
+    this.group.add(this.wall, this.behind, this.table, ...[...this.big, ...this.small].map((h) => h.mesh));
     this.group.visible = false;
   }
 
   /** As Scenery.update: `near` is the flock distance, nothing stands past `until`. */
-  update(near: number, until: number, seaY: number, centre: (s: number) => number): void {
+  update(near: number, until: number, seaY: number, centre: (s: number) => number, arriving: boolean): void {
     if (!this.group.visible) return;
-    this.table.position.set(centre(near), seaY, -near - FAR);
-    this.wall.position.copy(this.table.position);
+    this.table.position.set(centre(near), seaY, -near);
+    this.wall.position.set(centre(near), seaY, -near - FAR);
+    this.behind.position.set(centre(near), seaY, -near + FAR);
+    this.behind.visible = arriving;
     for (const h of [...this.big, ...this.small]) h.begin();
-    for (let k = Math.floor((near - 30) / STEP); k < (near + FAR) / STEP; k++) {
+    for (let k = Math.floor((near - 18) / STEP); k < (near + FAR) / STEP; k++) {
       for (const side of [-1, 1]) {
         const s = k * STEP + hash(k, side) * 3 + (side > 0 ? STEP / 2 : 0);
         if (s > until || s > near + FAR - 5) continue;
@@ -108,7 +112,7 @@ export class Kitchen {
         this.big[type]!.put(x, seaY, -s, (hash(k, side + 5) - 0.5) * 1.4 + (side > 0 ? 0 : Math.PI), 0, 0, size);
       }
     }
-    for (let k = Math.floor((near - 25) / CRUMB); k < (near + FAR) / CRUMB; k++) {
+    for (let k = Math.floor((near - 14) / CRUMB); k < (near + FAR) / CRUMB; k++) {
       for (const side of [-1, 1]) {
         const s = k * CRUMB + hash(k + 2, side) * 3;
         if (s > until || s > near + FAR - 2) continue;

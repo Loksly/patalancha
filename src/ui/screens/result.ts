@@ -46,7 +46,8 @@ export function result(ctx: Ctx, r: ResultData): View {
   let frame = 0;
   const started = performance.now();
   const count = (now: number) => {
-    const u = Math.min(1, (now - started) / 1100);
+    // The first frame may carry a time from before the start.
+    const u = Math.max(0, Math.min(1, (now - started) / 1100));
     score.textContent = String(Math.round(r.score * (1 - (1 - u) ** 3)));
     if (u < 1) frame = requestAnimationFrame(count);
   };
@@ -57,6 +58,8 @@ export function result(ctx: Ctx, r: ResultData): View {
   const body = h('div', { class: 'result-body' });
   let scene: HTMLButtonElement | null = null;
   let sending = false;
+  /** Asked to send the run while the bar still had a new rank to show: it opens by itself afterwards. */
+  let owed = false;
   const closeScene = () => {
     if (!scene && !sending) return;
     scene = null;
@@ -64,19 +67,19 @@ export function result(ctx: Ctx, r: ResultData): View {
     layer.hidden = true;
     layer.replaceChildren();
     body.inert = false;
+    if (owed && dare) { owed = false; dare.click(); return; }
     forward.focus({ preventScroll: true });
   };
   const celebrate = () => {
-    scene = rankScene(ctx, r.from, r.to, closeScene);
+    // A tap already on its way when the scene comes up is not for it.
+    const shown = performance.now();
+    scene = rankScene(ctx, r.from, r.to, () => { if (performance.now() - shown > 500) closeScene(); });
     layer.replaceChildren(scene);
     layer.hidden = false;
     body.inert = true;
     scene.focus({ preventScroll: true });
   };
   const dare = r.send && button(t(r.send.back ? 'dare.reply' : 'dare'), 'big send-button', () => {
-    // The bar ends first: a new rank has its scene before anything else.
-    gain?.finish();
-    if (scene) return;
     sending = true;
     const card = sendCard(r.send!, r.ducks, closeScene);
     layer.replaceChildren(card);
@@ -109,7 +112,15 @@ export function result(ctx: Ctx, r: ResultData): View {
       ...(r.won ? [button(t('retry'), 'big', ctx.actions.retry)] : []),
       r.wave ? button(t('menu'), 'big', ctx.actions.menu) : button(t('journey'), 'big', open('journey'))));
   // A tap anywhere hurries the bar along.
-  body.addEventListener('pointerdown', () => gain?.finish());
+  // On the click and not on the press: a finger lifted over the scene that has just come up would close it unseen.
+  body.addEventListener('click', (e) => {
+    if (scene || !gain) return;
+    gain.finish();
+    if (!scene) return;
+    // A new rank has its scene before anything else, and a duel asked for waits behind it.
+    e.stopPropagation();
+    owed = !!dare && dare.contains(e.target as Node);
+  }, true);
   return {
     cls: `result ${r.won ? 'won' : 'lost'}`, back: () => (scene || sending ? closeScene() : ctx.actions.menu()),
     nodes: [body],

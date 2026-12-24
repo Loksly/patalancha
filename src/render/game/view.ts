@@ -313,6 +313,8 @@ export class GameView {
       this.forge.order(['sledder', this.skin], (g) => show.shape(g));
       this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
     }
+    // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
+    this.stage.setWorld(BATHROOM);
     // Asked for when the slide is: they cannot wait for the worker.
     this.forge.finish();
     show.load(run, this.reducedMotion, this.stage.level === 'low');
@@ -638,7 +640,7 @@ export class GameView {
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.cascade.active);
     this.catapults.update(s, game.load, time, this.seaY);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
