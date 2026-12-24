@@ -3,9 +3,11 @@
  * name: a recipe can be sent to a worker, a function cannot.
  */
 import type { BufferGeometry } from 'three';
-import { plugPiece, type PlugPiece } from './bosses';
+import { bossGeometry, plugPiece, type BossId, type PlugPiece } from './bosses';
 import { decorGeometry, type DecorKind } from './decor';
-import { grimeGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel } from './models';
+import { journeyGeometry, type JourneyModel } from './journeyModels';
+import { toyBoxGeometry } from './props';
+import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
 import { tubGlassGeometry, tubRimGeometry } from './tub';
 
 export type Recipe =
@@ -14,7 +16,14 @@ export type Recipe =
   | ['decor', DecorKind, number]
   | ['tubGlass']
   | ['tubRim']
-  | ['plug', PlugPiece];
+  | ['plug', PlugPiece]
+  // Portraits of the journey.
+  | ['duck', SkinId]
+  | ['boss', BossId]
+  | ['crown']
+  | ['toybox']
+  | ['bathbomb']
+  | ['journey', JourneyModel];
 
 export function build(recipe: Recipe): BufferGeometry {
   switch (recipe[0]) {
@@ -24,5 +33,11 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();
     case 'plug': return plugPiece(recipe[1]);
+    case 'duck': return duckGeometry(recipe[1], 'hero');
+    case 'boss': return bossGeometry(recipe[1]);
+    case 'crown': return crownGeometry();
+    case 'toybox': return toyBoxGeometry();
+    case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');
+    case 'journey': return journeyGeometry(recipe[1]);
   }
 }
