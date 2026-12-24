@@ -309,6 +309,8 @@ export class GameView {
       this.forge.order(['sledder', this.skin], (g) => show.shape(g));
       this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
     }
+    // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
+    this.stage.setWorld(BATHROOM);
     // Asked for when the slide is: they cannot wait for the worker.
     this.forge.finish();
     show.load(run, this.reducedMotion, this.stage.level === 'low');
