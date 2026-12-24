@@ -1,6 +1,6 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
+  CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
   type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
@@ -83,7 +83,7 @@ function board(sign: Sign): CanvasTexture {
 }
 
 /** A round-backed islet of sand and grass, its point facing whoever arrives, with a palm and a float. */
-function islet(rubber: MeshStandardMaterial): Mesh {
+function islet(rubber: MeshStandardMaterial, kitchen: boolean): Mesh {
   const drop = (w: number, from: number, to: number) => {
     const shape = new Shape(), mid = from + (to - from) * 0.62;
     shape.moveTo(0, from);
@@ -96,6 +96,7 @@ function islet(rubber: MeshStandardMaterial): Mesh {
   // Drawn in (x, forward) and laid flat: forward becomes -z.
   const slab = (w: number, from: number, to: number, depth: number, bevel: number) =>
     new ExtrudeGeometry(drop(w, from, to), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
+  if (kitchen) return cuttingBoard(rubber, slab);
   const parts = [
     tinted(slab(1.55, 0, 10.5, 0.3, 0.3), 0xffd98a, place(0, -0.15, 0)),
     tinted(slab(1, 2.6, 9.8, 0.4, 0.35), 0x5fd15a, place(0, 0.25, 0)),
@@ -112,6 +113,35 @@ function islet(rubber: MeshStandardMaterial): Mesh {
   return mesh;
 }
 
+/** The same islet in La Cocina: a chopping board, half a lemon on it and mint standing where the palm was. */
+function cuttingBoard(rubber: MeshStandardMaterial, slab: (w: number, from: number, to: number, depth: number, bevel: number) => ExtrudeGeometry): Mesh {
+  const parts = [
+    tinted(slab(1.55, 0, 10.5, 0.35, 0.18), 0xb8763a, place(0, -0.1, 0)),
+    tinted(slab(1.2, 1.2, 9.9, 0.1, 0.06), 0xe0a860, place(0, 0.38, 0)),
+    tinted(new TorusGeometry(0.34, 0.11, 8, 20), 0x6e3d18, place(0, 0.55, -9.3, Math.PI / 2)),
+  ];
+  // Half a lemon, cut face up and tipped towards whoever arrives.
+  const lemon = place(0, 1, -3.4, 0.35);
+  const piece = (g: Parameters<typeof tinted>[0], color: number, y = 0) => parts.push(tinted(g, color, lemon.clone().multiply(place(0, y, 0))));
+  piece(new SphereGeometry(1.15, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xffd21a);
+  piece(new CylinderGeometry(1.15, 1.15, 0.1, 32), 0xffd21a);
+  piece(new CylinderGeometry(0.99, 0.99, 0.12, 32), 0xfffbe8, 0.02);
+  for (let i = 0; i < 8; i++) piece(new CylinderGeometry(0.87, 0.87, 0.14, 6, 1, false, i * (Math.PI / 4) + 0.07, Math.PI / 4 - 0.14), 0xffe866, 0.04);
+  parts.push(tinted(new CylinderGeometry(0.09, 0.15, 3.6, 8), 0x3c9a4e, place(0, 2.2, -6.6, 0, 0, -0.08)));
+  // Pairs of leaves, each pair turned across the one below and smaller, and a bud of three on top.
+  const leaf = (x: number, y: number, turn: number, lift: number, size: number, color: number) => {
+    const out = place(x, y, -6.6, 0, turn).multiply(place(0, 0, 0, 0, 0, lift)).multiply(place(size * 0.75, 0, 0));
+    parts.push(tinted(new SphereGeometry(1, 14, 10), color, out.multiply(new Matrix4().makeScale(size * 0.8, size * 0.14, size * 0.5))));
+  };
+  [[1.4, 1.25], [2.4, 1.05], [3.3, 0.85]].forEach(([y, size], i) => {
+    for (const side of [0, Math.PI]) leaf(y! * 0.04 - 0.1, y!, side + 0.5 + i * 1.57, 0.35, size!, i % 2 ? 0x4cc56a : 0x37ab58);
+  });
+  for (let i = 0; i < 3; i++) leaf(0.15, 3.95, i * 2.1, 0.9, 0.55, 0x6fdc84);
+  const mesh = new Mesh(fuse(...parts), rubber);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 interface Built { fork: ForkItem; boards: Group[]; chosen: number; since: number }
 
 export class Forks {
@@ -121,12 +151,12 @@ export class Forks {
 
   constructor(private readonly rubber: MeshStandardMaterial) {}
 
-  load(forks: readonly ForkItem[]): void {
+  load(forks: readonly ForkItem[], kitchen = false): void {
     this.group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== this.rubber) (o.material as MeshBasicMaterial).dispose(); } });
     for (const t of this.textures.splice(0)) t.dispose();
     this.group.clear();
     this.built = forks.map((fork) => {
-      const isle = islet(this.rubber);
+      const isle = islet(this.rubber, kitchen);
       isle.position.set(0, 0, -fork.s);
       this.group.add(isle);
       const boards = fork.signs.map((sign, side) => {

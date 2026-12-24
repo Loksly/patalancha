@@ -1,6 +1,6 @@
 import {
   Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial,
-  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -12,12 +12,20 @@ import { GpuTimer } from './timer';
 import { bakeCells, waterMaterial, WaterField, type WaterLook } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; }
+export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** A table lies below instead of the open water. */ table?: boolean; }
 export const BATHROOM: WorldLook = {
   sky: [0x2f8fe0, 0xbdf1ff], fog: 0x9fe3fb, sun: 0xfff0d2, sunPower: 2.5, ambient: [0xd8f1ff, 0x4a7fd0, 0.85],
   channel: { shallow: 0x2fd0ea, deep: 0x0784d6, glow: 0x9ff4ff, flow: 2.2, scale: 1, halfWidth: 4.7 },
   sea: { shallow: 0x1268c4, deep: 0x083f97, glow: 0x4fb4f5, flow: 0.35, scale: 0.34, halfWidth: 0 },
   rim: [0xffffff, 0xff5d7e],
+};
+
+/** Copper evening over soapy mint-green washing-up water, with a lemon and white rim. */
+export const KITCHEN: WorldLook = {
+  sky: [0xb8502f, 0xffd7a0], fog: 0xd98a55, sun: 0xffdcae, sunPower: 2.5, ambient: [0xfff0de, 0x7c4030, 0.8],
+  channel: { shallow: 0x86efc6, deep: 0x17a583, glow: 0xdcfff0, flow: 2.2, scale: 1, halfWidth: 4.7 },
+  sea: BATHROOM.sea,
+  rim: [0xffffff, 0xffe60a], table: true,
 };
 
 /** A little photo studio of soft boxes, so rubber and water have something pretty to reflect. */
@@ -49,6 +57,8 @@ export class Stage {
   private readonly sea: Mesh;
   /** Where the water field is centred. */
   private centre = 0;
+  private readonly fill: HemisphereLight;
+  private readonly environments = new Map<WorldLook, Texture>();
   readonly sun: DirectionalLight; readonly timer: GpuTimer; private composer?: EffectComposer; private readonly look = new Vector3(); private readonly swing = new Vector3();
   constructor(canvas: HTMLCanvasElement, world: WorldLook, private quality: Quality = 'high') {
     this.gl = new WebGLRenderer({ canvas, antialias: quality !== 'high', powerPreference: 'high-performance' });
@@ -57,15 +67,32 @@ export class Stage {
     this.gl.toneMapping = NeutralToneMapping; this.gl.toneMappingExposure = 1.0; this.gl.outputColorSpace = SRGBColorSpace;
     this.gl.shadowMap.enabled = quality !== 'low'; this.gl.shadowMap.type = PCFShadowMap;
     this.scene.fog = new Fog(world.fog, 52, 125); this.scene.background = new Color(world.fog);
-    this.scene.environment = studio(this.gl, world); this.scene.environmentIntensity = 0.42;
+    this.environments.set(world, studio(this.gl, world)); this.scene.environment = this.environments.get(world)!; this.scene.environmentIntensity = 0.42;
     this.sun = new DirectionalLight(world.sun, world.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 26, bottom: -26, near: 1, far: 80 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3;
-    this.scene.add(this.sun, this.sun.target, new HemisphereLight(...world.ambient), new AmbientLight(0xffffff, 0.12));
+    this.fill = new HemisphereLight(...world.ambient);
+    this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
     const cells = bakeCells(), shapes = channelShapes(world.channel.halfWidth);
     this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim }, shapes, cells, this.field));
     this.sea = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
     this.scene.add(this.sea, ...this.channels.map((c) => c.group));
   }
+  /** Repaint everything for another world. No shader changes, so nothing is compiled again. */
+  setWorld(w: WorldLook): void {
+    let environment = this.environments.get(w);
+    if (!environment) this.environments.set(w, environment = studio(this.gl, w));
+    this.scene.environment = environment;
+    (this.scene.fog as Fog).color.set(w.fog);
+    (this.scene.background as Color).set(w.fog);
+    this.sun.color.set(w.sun);
+    this.sun.intensity = w.sunPower;
+    this.fill.color.set(w.ambient[0]);
+    this.fill.groundColor.set(w.ambient[1]);
+    this.fill.intensity = w.ambient[2];
+    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim });
+    this.sea.visible = !w.table;
+  }
+
   /** The stretches of channel of this level, as things stand. */
   setPieces(pieces: readonly Piece[]): void { this.pieces = pieces; this.place(0); }
   private place(s: number): void {

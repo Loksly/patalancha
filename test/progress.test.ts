@@ -140,9 +140,13 @@ describe('what comes next', () => {
     for (let id = 1; id <= 5; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
     expect(upNext(p).level.id).toBe(6);
     book(p, won(6, 3), LEVELS);
-    // The plug is out: down the drain before anything else.
+    // The plug is out: down the drain before anything else, and La Cocina is where it comes out.
     expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'slide', n: 0 });
     book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    for (const { id } of LEVELS.slice(6)) {
+      expect(upNext(p)).toMatchObject({ kind: 'level', level: { id } });
+      book(p, won(id, 3), LEVELS);
+    }
     const first = upNext(p);
     expect(first.kind).toBe('course');
     expect(first.level.course?.rank).toBe(place(p.feathers).rank);
@@ -190,6 +194,25 @@ describe('when the slide comes out', () => {
     again.finish({ kind: 'slide', rings: 1, level: 0, won: true, stars: 0, score: 0, pearls: 3 });
     const after = new Store(store).profile;
     expect([after.slid, after.rides, after.pearls, slidesDue(after, LEVELS)]).toEqual([['boss6'], 1, 3, []]);
+  });
+});
+
+describe('a list that grows', () => {
+  it('offers the new levels to somebody who had already gone on to courses', () => {
+    const before = LEVELS.slice(0, 6), p = fresh();
+    const afterSlides = (levels: typeof LEVELS) => {
+      for (let run = nextRun(p, levels); ; run = nextRun(p, levels)) {
+        if (run.kind !== 'slide') return run;
+        book(p, won(0, 0, { kind: 'slide', rings: 1 }), levels);
+      }
+    };
+    for (let id = 1; id <= 6; id++) book(p, won(id, 2), before);
+    for (let k = 0; k < 4; k++) {
+      const run = afterSlides(before);
+      expect(run.kind).toBe('course');
+      book(p, { ...won(run.level.id, 2), kind: run.kind }, before);
+    }
+    expect(afterSlides(LEVELS)).toMatchObject({ kind: 'level', level: { id: 7 } });
   });
 });
 

@@ -1,6 +1,7 @@
 /**
- * Builds the course of a (rank, seed). Deterministic and frozen: approved seeds point at what this file
- * lays out, so a change of content needs a new version next to it, not an edit (a test pins every entry).
+ * Builds the course of a (rank, seed). Deterministic, published and therefore frozen, together with the
+ * other files of this folder: approved seeds point at what they lay out, so a change of content needs a
+ * new version next to them, not an edit (a test pins every entry).
  */
 import { Rng } from '../../sim/rng';
 import type { Level } from '../../sim/types';

@@ -53,6 +53,8 @@ export class Things {
     this.gates.clear();
     this.collapsed.clear();
     this.hit.clear();
+    this.charged.clear();
+    this.kitchen = game.level.world === 2;
     // Built now, so nothing is sculpted in the middle of play.
     for (const stock of [game, ...ghosts]) {
       for (const b of stock.blocks) this.shapeOf(b);
@@ -60,6 +62,23 @@ export class Things {
     }
     this.finish = finishGroup(this.rubber, t('finish'));
     this.props.add(this.finish);
+  }
+
+  private kitchen = false;
+  /** Last value seen on each charge gate, and how long ago it went up. */
+  private readonly charged = new Map<Gate, { value: number; since: number }>();
+
+  /** A charge gate kicks every time its number goes up. */
+  private kick(gate: Gate, dt: number): number {
+    let c = this.charged.get(gate);
+    if (!c) this.charged.set(gate, (c = { value: gate.value, since: 1 }));
+    if (gate.value !== c.value) {
+      // Not restarted while the last kick is still swelling, or a stream of droplets would freeze it at the top.
+      if (c.since > 0.16) c.since = 0;
+      c.value = gate.value;
+    }
+    c.since += dt;
+    return c.since < 0.16 ? Math.sin((c.since / 0.16) * Math.PI) * 0.16 : 0;
   }
 
   hideFinish(): void { if (this.finish) this.finish.visible = false; }
@@ -166,6 +185,7 @@ export class Things {
         grow = Math.max(0, 1 - since * 4);
       }
       const o = at(gate.s);
+      if (game && gate.item.charge && !gate.used) grow += this.kick(gate, dt);
       if (grow > 0) this.gates.put(this.gateDraw(gate, grow, o));
       if (game && gate.item.charge && !gate.used && ahead < 40) labels.tag(`charge${gate.item.s}:${gate.item.x}`, '▲', 'charge', gate.x + o.x, o.y + 2.75 + Math.sin(time * 6) * 0.12, -gate.s, camera);
     }
@@ -203,7 +223,7 @@ export class Things {
     for (const bath of stock.baths) {
       const { w, length } = bath.item, mid = bath.s + length / 2;
       if (mid - s < -length - 6 || bath.s - s > 70) continue;
-      const node = this.node(bath, () => poolGroup(w, length, this.rubber)), o = at(mid);
+      const node = this.node(bath, () => poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
       node.position.set(bath.x + o.x, o.y, -mid);
     }
 

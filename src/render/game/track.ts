@@ -3,7 +3,7 @@
  * the world: an offset (x, y) for every distance `s`, plus the pieces of channel to draw.
  */
 import { LEAP_SPAN } from '../../sim/spans';
-import type { ForkItem, LeapItem, Level } from '../../sim/types';
+import type { ForkItem, LeapItem, LeapKind, Level } from '../../sim/types';
 
 /** How far each branch of a fork ends from the trunk, and over what distance it gets there. */
 export const BRANCH = 6.6, BEND = 18;
@@ -21,12 +21,14 @@ export interface Piece {
   /** Bend of the other branch, so neither draws its rim across the other's water. 0 for none. */
   sibling: number;
 }
-export interface Lip { s: number; x: number; y: number; span: number }
+export interface Lip { s: number; x: number; y: number; span: number; kind: LeapKind }
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 export const smooth = (v: number): number => { const u = clamp(v); return u * u * (3 - 2 * u); };
 /** Height during a leap, from 0 to `dy`: a little hop off the lip, then gravity. */
-export const arc = (u: number, dy: number): number => dy * u * u + 2.6 * Math.sin(Math.PI * u) * (1 - u);
+export const arc = (u: number, dy: number, hop = 2.6): number => dy * u * u + hop * Math.sin(Math.PI * u) * (1 - u);
+/** A spoon throws far higher than an edge does. */
+const HOP: Partial<Record<LeapKind, number>> = { catapult: 9 };
 export const bendAt = (s: number, bend: number, s0: number, s1: number): number => bend * smooth((s - s0) / BEND) * (1 - smooth((s - (s1 - BEND)) / BEND));
 
 const byS = <T extends { s: number }>(a: T, b: T): number => a.s - b.s;
@@ -62,7 +64,7 @@ export class Track {
       if (!leap) continue;
       const u = clamp((s - leap.s) / LEAP_SPAN[leap.kind]);
       x += (leap.dx ?? 0) * smooth(u);
-      y += arc(u, leap.dy ?? 0);
+      y += arc(u, leap.dy ?? 0, HOP[leap.kind]);
     }
     out.x = x;
     out.y = y;
@@ -95,7 +97,7 @@ export class Track {
           add({ from: fork.s, to, bend: side(path), s0: fork.s, s1, sibling: side(1 - path) });
           if (!leap) return;
           const span = LEAP_SPAN[leap.kind];
-          lips.push({ s: leap.s, x: x + side(path), y, span });
+          lips.push({ s: leap.s, x: x + side(path), y, span, kind: leap.kind });
           // The way not taken keeps a stretch of its own landing, drifting off behind its waterfall.
           if (taken !== path) pieces.push({ x: x + side(path) + (leap.dx ?? 0), y: y + (leap.dy ?? 0), from: leap.s + span * RESUME, to: leap.s + span + 45, bend: 0, s0: 0, s1: NEVER, sibling: 0 });
         });
@@ -107,7 +109,7 @@ export class Track {
         } else from = end;
       } else {
         const leap = stop.leap!;
-        lips.push({ s: leap.s, x, y, span: LEAP_SPAN[leap.kind] });
+        lips.push({ s: leap.s, x, y, span: LEAP_SPAN[leap.kind], kind: leap.kind });
         x += leap.dx ?? 0;
         y += leap.dy ?? 0;
         from = leap.s + LEAP_SPAN[leap.kind] * RESUME;

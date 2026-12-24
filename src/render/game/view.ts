@@ -5,6 +5,9 @@ import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { K_BRUTE, KINDS } from '../../sim/pools';
+import { LEAP_LOAD } from '../../sim/spans';
+import { Catapults } from './catapults';
+import { Kitchen } from './kitchen';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
@@ -12,7 +15,7 @@ import { clock, Herd, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
-import { BATHROOM, Stage, type LeapShot, type Quality } from '../stage';
+import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { BossShow } from './boss';
 import { Cascade } from './cascade';
@@ -80,6 +83,8 @@ export class GameView {
   private shown: { skin: SkinId; trail: TrailId } | null = null;
   private readonly wave = waveMesh(9.6);
   private readonly scenery: Scenery;
+  private readonly kitchen: Kitchen;
+  private readonly catapults: Catapults;
   private readonly things: Things;
   private readonly cascade: Cascade;
   private readonly weapons: Weapons;
@@ -157,6 +162,8 @@ export class GameView {
     });
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
+    this.kitchen = new Kitchen(this.rubber, this.forge);
+    this.catapults = new Catapults(this.rubber, this.forge);
     this.things = new Things(this.rubber);
     this.weapons = new Weapons(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
@@ -166,7 +173,7 @@ export class GameView {
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.kitchen.group, this.catapults.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -233,9 +240,13 @@ export class GameView {
     this.hush = 0;
     this.game = game;
     this.track = new Track(game.level);
+    const kitchen = game.level.world === 2;
+    this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
+    this.scenery.group.visible = !kitchen;
+    this.kitchen.group.visible = kitchen;
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
-    this.forks.load(this.track.forks);
+    this.forks.load(this.track.forks, kitchen);
     this.cascade.load(game);
     this.boss.load();
     this.rival.restart();
@@ -265,6 +276,7 @@ export class GameView {
     const { pieces, lips } = this.track!.layout(game.choices);
     this.stage.setPieces(pieces);
     this.falls.set(lips);
+    this.catapults.set(lips);
     for (const g of this.ghosts) {
       g.route = [...game.choices];
       g.route[g.fork] = g.path;
@@ -499,7 +511,15 @@ export class GameView {
         this.relay(game);
         break;
       case Ev.Leap:
-        if (!this.reducedMotion) this.slow = SLOW_SECONDS;
+        // A loaded leap saves the slow motion for the moment it lets go.
+        if (!e.b && !this.reducedMotion) this.slow = SLOW_SECONDS;
+        break;
+      case Ev.Fling:
+        if (!this.reducedMotion) {
+          this.slow = SLOW_SECONDS;
+          fx.trauma = Math.min(1, fx.trauma + 0.5);
+        }
+        for (let k = 0; k < 18; k++) fx.spray(x + (Math.random() - 0.5) * 8, 0.3, z + Math.random() * 4, 7);
         break;
       case Ev.Land: {
         this.crown.start(x, y, z - 0.5);
@@ -590,7 +610,9 @@ export class GameView {
 
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
-    this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.catapults.update(s, game.load, time, this.seaY);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
@@ -613,6 +635,9 @@ export class GameView {
     if (air) {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
+      // While the spoon bends the camera is already on its way round, to watch it happen.
+      const loaded = LEAP_LOAD[air.item.kind];
+      if (loaded && u < 0.5) amount = Math.max(amount, 0.55 * smooth(1 - game.load / loaded) * smooth((0.5 - u) / 0.3));
       const lip = this.at(air.from);
       shot.lipY = lip.y;
       shot.lipZ = -air.from;

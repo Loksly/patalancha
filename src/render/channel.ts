@@ -2,7 +2,7 @@
 import { Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, type Piece } from './game/track';
-import { waterMaterial, type WaterField, type WaterLook } from './water';
+import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
 
 export interface ChannelUniforms {
   /** World z where this stretch starts and stops. */
@@ -33,11 +33,14 @@ export interface ChannelLook { water: WaterLook; rim: [number, number] }
 export class Channel {
   readonly group = new Group();
   readonly uniforms = channelUniforms();
-  readonly water: MeshStandardMaterial & { sync?: () => void };
+  readonly water: WaterMaterial;
+  private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() } };
   private readonly rims: Mesh;
 
   constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
     this.water = waterMaterial(cells, look.water, field, this.uniforms);
+    this.stripes.cA.value.set(look.rim[0]);
+    this.stripes.cB.value.set(look.rim[1]);
     const surface = new Mesh(shapes.surface, this.water);
     surface.receiveShadow = true;
     surface.frustumCulled = false;
@@ -46,6 +49,12 @@ export class Channel {
     this.rims.frustumCulled = false;
     this.group.add(surface, this.rims);
     this.group.visible = false;
+  }
+
+  repaint(look: ChannelLook): void {
+    this.water.repaint!(look.water);
+    this.stripes.cA.value.set(look.rim[0]);
+    this.stripes.cB.value.set(look.rim[1]);
   }
 
   set(p: Piece, s: number): void {
@@ -66,8 +75,7 @@ export class Channel {
     const m = new MeshStandardMaterial({ roughness: 0.22 }), half = look.water.halfWidth.toFixed(2);
     m.onBeforeCompile = (p) => {
       Object.assign(p.uniforms, this.uniforms);
-      p.uniforms.cA = { value: new Color(look.rim[0]) };
-      p.uniforms.cB = { value: new Color(look.rim[1]) };
+      Object.assign(p.uniforms, this.stripes);
       p.vertexShader = p.vertexShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
         .replace('#include <begin_vertex>', CHANNEL_VERTEX);

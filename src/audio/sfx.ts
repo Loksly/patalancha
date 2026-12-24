@@ -38,6 +38,21 @@ const fall: Effect = (rig, out, p) => {
   noise(rig, out, { at: p.at, filter: 'bandpass', from: 500, to: 1600, q: 0.7, peak: 0.2 * p.level, attack: 0.7, decay: 0.9 });
 };
 
+/** A wooden spoon taking the strain: short dry groans, each tighter than the last. */
+const creak: Effect = (rig, out, p) => {
+  for (let i = 0; i < 6; i++) {
+    const at = p.at + i * 0.19 - i * i * 0.006, k = 1 + i * 0.17;
+    tone(rig, out, { type: 'sawtooth', at, from: 95 * k, to: 150 * k, peak: 0.16 * p.level, attack: 0.02, decay: 0.09 });
+    noise(rig, out, { at, filter: 'bandpass', from: 700 * k, to: 1100 * k, q: 6, peak: 0.12 * p.level, attack: 0.01, decay: 0.08 });
+  }
+};
+
+/** And letting go. */
+const boing: Effect = (rig, out, p) => {
+  for (let i = 0; i < 5; i++) tone(rig, out, { type: 'triangle', at: p.at + i * 0.075, from: 160 + i * 55, to: 420 + i * 40, glide: 0.07, peak: 0.34 * p.level * (1 - i * 0.16), attack: 0.004, decay: 0.09 });
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 400, to: 2600, q: 0.8, peak: 0.25 * p.level, attack: 0.02, decay: 0.45 });
+};
+
 /** A whole flock landing at once. */
 const splash: Effect = (rig, out, p) => {
   tone(rig, out, { at: p.at, from: 110, to: 38, peak: 0.6 * p.level, attack: 0.004, decay: 0.4 });
@@ -183,6 +198,6 @@ export const EFFECTS = {
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),
   flourish: arpeggio([76, 79, 84, 88], 0.045, 0.1),
   win: arpeggio([67, 72, 76, 79, 76, 79, 84], 0.12, 0.2),
-  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18), fall, splash, roar, warn,
+  lose: arpeggio([64, 63, 62, 55], 0.22, 0.18), fall, splash, roar, warn, creak, boing,
 } satisfies Record<string, Effect>;
 export type EffectName = keyof typeof EFFECTS;
