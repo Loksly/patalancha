@@ -14,6 +14,7 @@ export function hashState(g: Game): string {
   for (const v of [g.weapon.id ? WEAPONS.indexOf(g.weapon.id) + 1 : 0, g.weapon.level, g.weapon.time, ...g.weapon.cool]) add(v);
   const t = g.toys;
   for (let i = 0; i < t.alive.length; i++) if (t.alive[i]) { add(i); add(t.x[i]!); add(t.s[i]!); add(t.budget[i]!); add(t.hits[i]!); }
+  for (const lob of g.lobs) { add(lob.x); add(lob.s); add(lob.t); }
   for (const bath of g.baths) { add(bath.gained); add(bath.acc); }
   for (const gate of g.gates) add(gate.value);
   for (const block of g.blocks) add(block.hp);

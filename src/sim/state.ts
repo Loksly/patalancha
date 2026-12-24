@@ -22,6 +22,9 @@ export interface Leap { item: LeapItem; from: number; to: number }
 /** What a list of items turns into. The game holds one; the view builds others to show paths not taken. */
 export interface Stock { gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; pending: Item[]; leaps: Leap[]; forks: ForkItem[]; baths: Bath[] }
 
+/** A fireduck's bath bomb on its way: thrown at `x0, s0`, lands at `x, s` once `t` reaches the flight. */
+export interface Lob { x0: number; s0: number; x: number; s: number; t: number }
+
 export interface Flock {
   x: number; s: number; px: number; ps: number; vx: number;
   formation: Formation; formationCd: number; halfW: number; halfD: number;
@@ -44,7 +47,7 @@ export interface Game {
   level: Level; difficulty: Difficulty; mods: Modifiers; rng: Rng;
   time: number; ticks: number; phase: 'play' | 'won' | 'lost';
   boss: Boss | null;
-  weapon: Arm; toys: Toys;
+  weapon: Arm; toys: Toys; lobs: Lob[];
   flock: Flock; bodies: Bodies; enemies: Enemies; bullets: Bullets; grid: Grid; events: EventQueue;
   gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; hordes: Horde[];
   /** Items not yet materialised (hordes and brutes), sorted by s. */
@@ -79,7 +82,7 @@ export function createGame(level: Level, o: Options = {}): Game {
       n: 0, lost: 0, soak: 0, invuln: 0, blocked: false, fireAcc: 0, shooter: 0, biteAcc: 0,
       rate: 1, range: 1, damage: 0, pierce: 0, shields: [], shieldWait: 0, firemen: [],
     },
-    weapon: noArm(), toys: new Toys(), bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
+    weapon: noArm(), toys: new Toys(), lobs: [], bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
     gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [], boss: null,
     forks: [], leaps: [], baths: [], choices: [], air: null, landed: 0, load: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,

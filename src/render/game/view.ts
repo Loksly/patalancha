@@ -4,7 +4,7 @@ import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
-import { K_BRUTE, KINDS } from '../../sim/pools';
+import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
 import { LEAP_LOAD } from '../../sim/spans';
 import type { BossStage, WorldPart, WorldScenery } from './worlds';
 import type { World } from '../../parts';
@@ -38,8 +38,10 @@ import { bombPalette, Things, type Shown } from './things';
 import { Weapons } from './weapons';
 import { WEAPONS } from '../../sim/weapons/state';
 
-const GRIME_COLOR = [new Color(0xc24bff), new Color(0xaab3c2), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
+const GRIME_COLOR = [new Color(0xc24bff), new Color(0xe9e4fa), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff), VIOLET = new Color(0xc98aff);
+/** How long a fireduck's throwing gesture lasts. */
+const THROW_SECONDS = 0.45;
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
 const DUCK_SCALE = [0.6, 2.9];
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
@@ -102,6 +104,8 @@ export class GameView {
   /** 0..1 as the camera leans in towards a boss. */
   private facing = 0;
   private hitWait = 0;
+  /** When each fireduck last threw, by body. */
+  private readonly threw = new Map<number, number>();
   private track?: Track;
   private game?: Game;
   private ghosts: Ghost[] = [];
@@ -252,6 +256,7 @@ export class GameView {
     this.debris.list.length = 0;
     this.flashes.clear();
     this.bruteShown.clear();
+    this.threw.clear();
     this.plopped.clear();
     this.told = false;
     this.hush = 0;
@@ -434,6 +439,10 @@ export class GameView {
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 2, 1.4, z + (Math.random() - 0.5) * 2, GOLD);
         break;
       }
+      case Ev.Lob:
+        this.threw.set(e.id, game.time);
+        fx.sparkle(x, 2.2, z, GOLD);
+        break;
       case Ev.Shield:
         fx.sparkle(x, 1.4, z, BLUE);
         if (this.clonkWait <= 0) { this.clonkWait = 0.8; this.labels.pop(t('shield'), 'quack', x + 1.3, y + 0.8, z, 0.6); }
@@ -638,7 +647,7 @@ export class GameView {
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.scenes?.update(game, time, this.seaY, (at) => this.at(at).x, this.cascade.active);
+    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
@@ -698,7 +707,7 @@ export class GameView {
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
-    const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
+    const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 2.4 : 0.9);
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
@@ -776,6 +785,14 @@ export class GameView {
         jump = jump * (air ? 0.25 : 0.5) + (born?.lift ?? 0);
         if (born && !born.size) continue;
       }
+      // A throw: head back, then the whole duck whips forward and hops.
+      const since = role === 1 ? game.time - (this.threw.get(id) ?? -9) : 9;
+      if (since < THROW_SECONDS) {
+        const u = since / THROW_SECONDS, swing = Math.sin(u * Math.PI);
+        pitch -= Math.sin(u * Math.PI * 2) * 0.7;
+        jump += swing * 0.6;
+        size *= 1 + swing * 0.3;
+      }
       // In the jacuzzi: eyes shut, head back, bobbing up and down with the bubbles.
       const soaking = b.bath[i] === 1;
       let float = 0;
@@ -841,7 +858,10 @@ export class GameView {
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
       // A heavy crowd goes low poly a little sooner.
       const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
-      herd.put(x, y + hop * (moving ? 0.22 : 0.06), z, yaw, 0, Math.sin(beat) * 0.12, size, size * (0.9 + hop * 0.2), e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
+      // Fluff is a ball that bounces: it flies high and lands flat.
+      const ball = kind === K_FLUFF && moving && !this.reducedMotion;
+      const high = ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
+      herd.put(x, y + high, z, yaw, 0, Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
     }
   }

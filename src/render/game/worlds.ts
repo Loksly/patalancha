@@ -24,7 +24,7 @@ export interface WorldScenery {
   readonly groups: Group[];
   show(on: boolean): void;
   lips(lips: readonly Lip[]): void;
-  update(game: Game, time: number, seaY: number, centre: (s: number) => number, arriving: boolean): void;
+  update(game: Game, time: number, seaY: number, at: (s: number) => Offset, arriving: boolean, fx: Fx): void;
 }
 
 export interface WorldPart {

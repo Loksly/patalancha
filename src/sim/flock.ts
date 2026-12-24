@@ -1,5 +1,5 @@
 /** The crowd: how ducks are counted, merged, split, hurt and arranged. */
-import { BODY_RADIUS, DT, EDGE, MAX_DUCKS, MERGE_AT, MERGE_SECONDS, TIER_HP } from './constants';
+import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, MAX_DUCKS, MERGE_AT, MERGE_SECONDS, TIER_HP } from './constants';
 import { Cause, Ev } from './events';
 import type { Game } from './state';
 import type { RoleId } from './types';
@@ -39,12 +39,16 @@ export function addDucks(g: Game, amount: number): number {
   return total;
 }
 
+/** How many of a kind a flock can carry: two fireducks already light up the channel. */
+const MOST: Record<RoleId, number> = { fireman: 2, umbrella: 3, whistle: 3 };
+
 export function addRole(g: Game, role: RoleId, count: number): void {
   const idx = roleIndex(role);
-  for (let i = 0; i < count && roleCount(g, idx) < 3 && g.flock.n < MAX_DUCKS; i++) {
+  for (let i = 0; i < count && roleCount(g, idx) < MOST[role] && g.flock.n < MAX_DUCKS; i++) {
     spawnBody(g, 0, 1, idx);
     if (role === 'umbrella') g.flock.shields.push(15);
-    if (role === 'fireman') g.flock.firemen.push(1.5);
+    // A second one throws between the throws of the first.
+    if (role === 'fireman') g.flock.firemen.push(g.flock.firemen.length ? g.flock.firemen[0]! + FIRE_PERIOD / 2 : FIRE_PERIOD / 2);
   }
 }
 

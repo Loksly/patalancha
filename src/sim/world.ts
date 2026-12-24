@@ -1,5 +1,5 @@
 /** The things in the channel: spawning, gates, solid blocks, hazards, pearls and specialists. */
-import { BODY_RADIUS, DT, EDGE, HOMING_AT, SPAWN_AHEAD, WAKE_AT } from './constants';
+import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT } from './constants';
 import { detonate, enemyRadius, explode } from './combat';
 import { Cause, Ev } from './events';
 import { addDucks, addRole, damageBody, removeDucks, roleCount } from './flock';
@@ -273,13 +273,34 @@ export function specialists(g: Game): void {
     let best = -1, bestScore = 0, seen = 0;
     for (let i = 0; i < e.high; i++) {
       const ahead = e.s[i]! - f.s;
-      if (!e.alive[i] || e.door[i]! >= 0 || ahead < 2 || ahead > 18) continue;
+      if (!e.alive[i] || e.door[i]! >= 0 || ahead < 2 || ahead > FIRE_REACH) continue;
       if (e.kind[i] !== K_BRUTE && seen++ % 4) continue;
       const n = g.grid.query(e.x[i]!, e.s[i]!, 1.5, 1.5, g.scratch) + (e.kind[i] === K_BRUTE ? 12 : 0);
       if (n > bestScore) { bestScore = n; best = i; }
     }
     if (best < 0) { f.firemen[k] = 0.3; continue; }
-    f.firemen[k] = 3;
-    explode(g, e.x[best]!, e.s[best]!, 2, 8, 0);
+    f.firemen[k] = FIRE_PERIOD;
+    throwLob(g, k, best);
+  }
+}
+
+/** From the head of the `k`th fireduck to where the clump will be when it lands. */
+function throwLob(g: Game, k: number, target: number): void {
+  const b = g.bodies, e = g.enemies;
+  let from = -1;
+  for (let i = 0, seen = 0; i < b.count && from < 0; i++) if (b.role[i] === 1 && seen++ === k) from = i;
+  if (from < 0) return;
+  const kind = e.kind[target]!;
+  const lead = e.awake[target] ? (kind === K_BRUTE ? 1.2 : KIND_SPEED[kind]!) * LOB_FLIGHT : 0;
+  g.lobs.push({ x0: b.x[from]!, s0: b.s[from]!, x: e.x[target]!, s: e.s[target]! - lead, t: 0 });
+  g.events.push(Ev.Lob, b.x[from]!, b.s[from]!, 0, 0, b.id[from]!);
+}
+
+export function updateLobs(g: Game): void {
+  for (let i = g.lobs.length - 1; i >= 0; i--) {
+    const lob = g.lobs[i]!;
+    if ((lob.t += DT) < LOB_FLIGHT) continue;
+    g.lobs.splice(i, 1);
+    explode(g, lob.x, lob.s, LOB_RADIUS, LOB_DAMAGE, 0);
   }
 }
