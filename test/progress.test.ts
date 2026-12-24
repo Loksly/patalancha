@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import {
-  award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, nextRun, place, RunTracker, thresholds, tierFor,
+  award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, RunTracker, thresholds, tierFor,
   type Outcome,
 } from '../src/progress';
 import { pathCounts } from '../src/progress/badges';
@@ -211,5 +211,18 @@ describe('save format 3', () => {
     const b = new Store(memory());
     expect(b.import(a.export())).toBe(true);
     expect(b.data).toEqual(a.data);
+  });
+});
+
+describe('badges reached during a run', () => {
+  it('says only what the run can no longer lose, and writes nothing', () => {
+    const p = fresh();
+    p.stats.kills = 900;
+    const run = { ...emptyRun(), ducks: 160, chain: 2, kills: 120, left: 1, lost: 0 };
+    const medals = liveMedals(p, run, LEVELS);
+    expect(medals).toEqual([{ id: 'patosaur', tier: 1 }, { id: 'broom', tier: 1 }]);
+    expect(p).toEqual({ ...fresh(), stats: { ...fresh().stats, kills: 900 } });
+    p.badges.patosaur = 1;
+    expect(liveMedals(p, run, LEVELS).map((m) => m.id)).toEqual(['broom']);
   });
 });
