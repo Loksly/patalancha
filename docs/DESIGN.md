@@ -237,7 +237,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
-**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día).
+**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (§4.2).
 
 ### 4.1 Fantasmas y retos
 
@@ -259,6 +259,19 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 **Cómo se guarda.** Se graba **lo que se vio**, no lo que se pulsó: cada 2 u de canal, la posición lateral, el número de patos y la formación. Son menos de 1 KB por partida. Repetir las pulsaciones no serviría: `Math.sin` y compañía no dan lo mismo en todos los navegadores, y cualquier retoque del juego estropearía las partidas viejas. Junto a la grabación va una huella del nivel: si el nivel ha cambiado, se compite solo contra el número y se dice.
 
 Se guarda la mejor partida de cada nivel por perfil, y las de los diez últimos recorridos.
+
+### 4.2 La ola del día
+
+Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es una razón para volver un rato, no una obligación.
+
+- **Qué toca.** Sale de la fecha del aparato: uno de los 21 primeros recorridos aprobados del rango del día (así no cambia cuando crezca la lista) y una pareja de tácticas. La semana va de menos a más: lunes, Patito; domingo, el más difícil. La dificultad es siempre Normal.
+- **Tácticas puestas.** Las mismas para todos, se tengan o no: es una forma de probarlas. La tarjeta dice lo que dan y lo que quitan.
+- **Intentos.** Todos los que se quiera. Se guarda la mejor partida del día y se corre contra su fantasma. Cuenta quien llega con más patos.
+- **Premio.** La primera victoria del día da 60 perlas y 40 plumas; las demás, lo normal.
+- **Sin castigos.** No hay racha que se pierda, ni avisos, ni cuentas atrás. Solo un calendario del mes con una pegatina de pato en los días superados.
+- **Retar** funciona igual: el enlace ya lleva el recorrido y las tácticas.
+- Se abre al llegar al nivel 3, cuando se abren las tácticas.
+- Todo ocurre en el aparato: no hay clasificación ni servidor. Cambiar la fecha solo cambia qué recorrido sale, y no rompe nada.
 
 ### Formato de nivel
 
