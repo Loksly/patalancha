@@ -1,6 +1,9 @@
 /** Profiles on this device: loading, saving and every change the game makes to them. */
 import { SKIN_PRICE, TRAIL_PRICE, type SkinId, type TrailId } from './catalog';
-import { cleanName, LEVEL_SLOTS, MAX_PROFILES, migrate, newProfile, validate, VERSION, type Profile, type SaveData } from './data';
+import { LEVELS } from '../levels';
+import { award, book, type Gain, type Outcome } from '../progress/book';
+import { chestPrize, chestState, type ChestId, type Prize } from '../progress/chests';
+import { cleanName, MAX_PROFILES, migrate, newProfile, validate, VERSION, type Profile, type SaveData } from './data';
 
 export const KEY = 'patalancha';
 export const CORRUPT_KEY = `${KEY}.corrupt`;
@@ -8,8 +11,6 @@ export const CORRUPT_KEY = `${KEY}.corrupt`;
 const MAX_IMPORT = 200_000;
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
-
-export interface LevelResult { level: number; won: boolean; stars: number; score: number; pearls: number; paths?: number }
 
 export class Store {
   data: SaveData;
@@ -88,21 +89,25 @@ export class Store {
     this.save();
   }
 
-  /** Books a finished level. Returns whether the score is a new record. */
-  finish(r: LevelResult): boolean {
-    const p = this.profile, key = String(r.level);
-    const record = r.won && r.score > (p.best[key] ?? 0);
-    // Pearls picked up count even when the level is lost.
-    p.pearls += r.pearls;
-    // A path travelled counts too, however the level ended.
-    if (r.paths) p.paths[key] = (p.paths[key] ?? 0) | r.paths;
-    if (r.won) {
-      p.unlocked = Math.max(p.unlocked, Math.min(LEVEL_SLOTS, r.level + 1));
-      p.stars[key] = Math.max(p.stars[key] ?? 0, r.stars);
-      if (record) p.best[key] = r.score;
-    }
+  /** Books a finished run: stars, records, feathers and badges. */
+  finish(r: Outcome): Gain {
+    const gain = book(this.profile, r, LEVELS);
     this.save();
-    return record;
+    return gain;
+  }
+
+  /** Opens a chest once its stars are there. Null when they are not, or it was already open. */
+  openChest(id: ChestId): Prize | null {
+    const p = this.profile;
+    if (chestState(p, id) !== 'ready') return null;
+    const prize = chestPrize(p, id);
+    p.chests.push(id);
+    p.pearls += prize.pearls;
+    if (prize.skin) p.skins.push(prize.skin);
+    if (prize.trail) p.trails.push(prize.trail);
+    award(p, LEVELS);
+    this.save();
+    return prize;
   }
 
   /** Buys the skin if needed and puts it on. False when the pearls are not enough. */
@@ -112,6 +117,7 @@ export class Store {
       if (p.pearls < SKIN_PRICE[id]) return false;
       p.pearls -= SKIN_PRICE[id];
       p.skins.push(id);
+      award(p, LEVELS);
     }
     p.skin = id;
     this.save();

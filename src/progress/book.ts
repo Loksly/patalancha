@@ -1,0 +1,95 @@
+/** Writes a finished run into a profile and says what it was worth. */
+import type { Level } from '../sim/types';
+import { LEVEL_SLOTS } from '../store/catalog';
+import type { Profile } from '../store/data';
+import { badgeValue, BADGES, bits, tierFor, type Medal, type Tier } from './badges';
+import { BADGE_FEATHERS, FEATHERS, runFeathers } from './feathers';
+import type { RunKind } from './next';
+import type { RunStats } from './tracker';
+
+export interface Outcome {
+  kind?: RunKind;
+  rings?: number;
+  level: number;
+  won: boolean;
+  stars: number;
+  score: number;
+  pearls: number;
+  /** Mask of the paths travelled, and the choice at each fork in order. */
+  paths?: number;
+  choices?: readonly number[];
+  pastHalf?: boolean;
+  run?: RunStats;
+}
+
+export interface Gain {
+  record: boolean;
+  /** Feathers before and after; rank and tile follow from them. */
+  from: number;
+  to: number;
+  /** Badges reached by this, best first. */
+  medals: Medal[];
+}
+
+const MAX = 1e9;
+const add = (a: number, b: number): number => Math.min(MAX, a + b);
+
+/** Awards whatever the profile now deserves, feathers included. A badge once earned is never taken back. */
+export function award(p: Profile, levels: readonly Level[]): Medal[] {
+  const medals: Medal[] = [];
+  for (const id of BADGES) {
+    const had: Tier = p.badges[id] ?? 0, now = tierFor(id, badgeValue(id, p, levels), levels);
+    if (now <= had) continue;
+    // Jumping straight to gold still pays for the bronze and the silver on the way.
+    for (let t: number = had; t < now; t++) p.feathers = add(p.feathers, BADGE_FEATHERS[t]!);
+    p.badges[id] = now as 1 | 2 | 3;
+    medals.push({ id, tier: now as 1 | 2 | 3 });
+  }
+  return medals.sort((a, b) => b.tier - a.tier);
+}
+
+export function book(p: Profile, r: Outcome, levels: readonly Level[]): Gain {
+  const from = p.feathers, key = String(r.level), level = levels.find((l) => l.id === r.level);
+  // Only the levels of the list are remembered one by one; a generated course has nowhere to be replayed from.
+  const listed = !!level && r.level >= 1 && r.level <= LEVEL_SLOTS;
+  const again = listed && !!p.stars[key];
+  const record = listed && r.won && r.score > (p.best[key] ?? 0);
+  // Pearls picked up count even when the level is lost.
+  p.pearls = add(p.pearls, r.pearls);
+  let feathers = runFeathers({ kind: r.kind, rings: r.rings, won: r.won, stars: r.stars, again, pastHalf: !!r.pastHalf });
+  // A path travelled counts too, however the level ended.
+  if (listed && r.paths) {
+    const before = p.paths[key] ?? 0;
+    p.paths[key] = before | r.paths;
+    feathers += FEATHERS.path * bits(r.paths & ~before);
+  }
+  if (r.won && listed) {
+    if (level.boss && !again) feathers += FEATHERS.boss;
+    p.unlocked = Math.max(p.unlocked, Math.min(LEVEL_SLOTS, r.level + 1));
+    p.stars[key] = Math.max(p.stars[key] ?? 0, r.stars);
+    if (record) p.best[key] = r.score;
+    if (p.difficulty === 'storm') p.storm[key] = 1;
+    const forks = level.items.filter((i) => i.t === 'fork');
+    r.choices?.forEach((path, i) => {
+      if (forks[i]?.signs[path]?.tone === 'brave') p.brave[key] = (p.brave[key] ?? 0) | (1 << path);
+    });
+  }
+  const s = p.stats, run = r.run;
+  if (r.won) s.wins = add(s.wins, 1);
+  if (run) {
+    s.ducks = Math.max(s.ducks, run.ducks);
+    s.chain = Math.max(s.chain, run.chain);
+    s.surf = Math.max(s.surf, run.surf);
+    s.unbeatable = Math.max(s.unbeatable, Math.floor(run.unbeatable));
+    s.kills = add(s.kills, run.kills);
+    s.pearls = add(s.pearls, run.pearls);
+    if (r.won) {
+      s.dry = s.dry < 0 ? run.lost : Math.min(s.dry, run.lost);
+      s.close = s.close < 0 ? run.left : Math.min(s.close, run.left);
+      if (run.formations === 7) s.shifter = add(s.shifter, 1);
+    }
+  }
+  p.feathers = add(p.feathers, feathers);
+  const medals = award(p, levels);
+  return { record, from, to: p.feathers, medals };
+}

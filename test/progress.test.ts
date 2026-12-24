@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS } from '../src/levels';
+import {
+  award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, nextRun, place, RunTracker, thresholds, tierFor,
+  type Outcome,
+} from '../src/progress';
+import { createBot, createGame, step } from '../src/sim';
+import { KEY, newProfile, Store, validate, type Profile, type StorageLike } from '../src/store';
+
+const memory = (seed: Record<string, string> = {}): StorageLike => {
+  const map = new Map(Object.entries(seed));
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
+};
+const fresh = (): Profile => newProfile('a');
+const won = (level: number, stars = 1, more: Partial<Outcome> = {}): Outcome => ({ level, won: true, stars, score: 100, pearls: 0, ...more });
+
+describe('ranks', () => {
+  it('walks ten tiles a rank and never ends in the last', () => {
+    expect(place(0)).toMatchObject({ index: 0, rank: 0, tile: 1, into: 0, need: 30 });
+    expect(place(299)).toMatchObject({ rank: 0, tile: 10, into: 29 });
+    expect(place(300)).toMatchObject({ rank: 1, tile: 1, into: 0, need: 50 });
+    const toLegend = Object.values(FEATHERS_PER_TILE).slice(0, 7).reduce((a, per) => a + per * 10, 0);
+    expect(place(toLegend)).toMatchObject({ index: LEGEND_START, rank: 7, tile: 1 });
+    expect(place(toLegend + 250 * 99)).toMatchObject({ rank: 7, tile: 100 });
+    for (const junk of [-5, NaN, Infinity]) expect(place(junk).index).toBe(0);
+  });
+
+  it('never goes back as feathers come in', () => {
+    let last = 0;
+    for (let f = 0; f < 20_000; f += 13) {
+      expect(place(f).index).toBeGreaterThanOrEqual(last);
+      last = place(f).index;
+    }
+  });
+});
+
+describe('booking a run', () => {
+  it('pays wins, half for a level again, and a little for a near miss', () => {
+    const p = fresh();
+    // 20 + 2 stars, plus the bronze of traveller.
+    expect(book(p, won(1, 2), LEVELS).to).toBe(40 + 40);
+    const again = book(p, won(1, 2), LEVELS);
+    expect(again.to - again.from).toBe(20);
+    const lost = book(p, { ...won(2), won: false, stars: 0, pastHalf: true }, LEVELS);
+    expect(lost.to - lost.from).toBe(5);
+    const early = book(p, { ...won(2), won: false, stars: 0 }, LEVELS);
+    expect(early.to).toBe(early.from);
+  });
+
+  it('pays each new path once, and a boss once', () => {
+    const p = fresh();
+    const first = book(p, { ...won(2), won: false, paths: 1 }, LEVELS);
+    expect(first.to - first.from).toBe(25);
+    const same = book(p, { ...won(2), won: false, paths: 1 }, LEVELS);
+    expect(same.to).toBe(same.from);
+    const boss = book(p, won(6, 1), LEVELS);
+    expect(boss.medals.map((m) => m.id)).toContain('bosses');
+    expect(boss.to - boss.from).toBe(30 + 100 + 40 + 40);
+    const after = book(p, won(6, 1), LEVELS);
+    expect(after.to - after.from).toBe(15);
+  });
+
+  it('pays a slide by its rings', () => {
+    for (const [rings, feathers] of [[0, 10], [0.5, 20], [1, 30]] as const) {
+      const p = fresh();
+      // The 40 on top are the bronze of the traveller badge.
+      expect(book(p, won(500, 0, { kind: 'slide', rings }), LEVELS).to).toBe(feathers + 40);
+    }
+  });
+
+  it('counts a generated course without remembering it as a level', () => {
+    const p = fresh();
+    const gain = book(p, won(500, 3, { run: { ...emptyRun(), kills: 10, left: 4, formations: 7 } }), LEVELS);
+    expect(gain.to).toBeGreaterThanOrEqual(50);
+    expect([p.stars, p.best, p.unlocked, p.stats.wins, p.stats.shifter, p.stats.close]).toEqual([{}, {}, 1, 1, 1, 4]);
+  });
+
+  it('remembers brave paths only when they were won', () => {
+    const p = fresh();
+    book(p, { ...won(2), won: false, paths: 2, choices: [1] }, LEVELS);
+    expect(p.brave).toEqual({});
+    book(p, won(2, 1, { paths: 2, choices: [1] }), LEVELS);
+    expect(p.brave).toEqual({ 2: 2 });
+  });
+
+  it('pays every tier on the way and never takes a badge back', () => {
+    const p = fresh();
+    p.stats.ducks = 700;
+    const medals = award(p, LEVELS);
+    expect(medals).toEqual([{ id: 'patosaur', tier: 3 }]);
+    expect(p.feathers).toBe(40 + 80 + 150);
+    p.stats.ducks = 0;
+    expect(award(p, LEVELS)).toEqual([]);
+    expect(p.badges.patosaur).toBe(3);
+  });
+
+  it('keeps every badge reachable in order', () => {
+    for (const id of BADGES) {
+      const at = thresholds(id, LEVELS);
+      const sorted = [...at].sort((a, b) => (id === 'dry' || id === 'close' ? b - a : a - b));
+      expect([id, at]).toEqual([id, sorted]);
+      expect(new Set(at).size).toBe(3);
+      expect(tierFor(id, badgeValue(id, fresh(), LEVELS), LEVELS)).toBe(0);
+    }
+  });
+});
+
+describe('what comes next', () => {
+  it('offers the first level not beaten, then the one with fewest stars', () => {
+    const p = fresh();
+    expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id: 1 } });
+    for (let id = 1; id <= 6; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
+    expect(nextRun(p, LEVELS).level.id).toBe(4);
+  });
+});
+
+describe('chests', () => {
+  it('open once, when their stars are there', () => {
+    const s = new Store(memory());
+    expect(s.openChest('1a')).toBeNull();
+    for (let id = 1; id <= 5; id++) s.finish(won(id, 3));
+    const pearls = s.profile.pearls;
+    expect(chestState(s.profile, '1b')).toBe('ready');
+    expect(s.openChest('1b')).toEqual({ pearls: 120, skin: 'pirate' });
+    expect(s.openChest('1b')).toBeNull();
+    expect([s.profile.pearls - pearls, s.profile.skins, s.profile.badges.stylist]).toEqual([120, ['classic', 'pirate'], 1]);
+  });
+});
+
+describe('the run tracker', () => {
+  it('watches a whole level without changing it', () => {
+    const play = (watch: boolean) => {
+      const g = createGame(LEVELS[1]!), bot = createBot('expert'), tracker = new RunTracker();
+      while (g.phase === 'play') {
+        step(g, bot(g));
+        if (watch) tracker.watch(g);
+      }
+      return { g, run: tracker.run };
+    };
+    const { g, run } = play(true), plain = play(false).g;
+    expect([g.flock.n, g.score, g.kills]).toEqual([plain.flock.n, plain.score, plain.kills]);
+    expect(run.kills).toBe(g.kills);
+    expect(run.left).toBe(g.flock.n);
+    expect(run.ducks).toBeGreaterThanOrEqual(g.flock.n);
+    expect(run.chain).toBeGreaterThan(0);
+    expect(run.pearls).toBeGreaterThan(0);
+  });
+});
+
+describe('save format 3', () => {
+  const v2 = (profile: Record<string, unknown>) => memory({ [KEY]: JSON.stringify({ v: 2, active: 'a', profiles: [{ id: 'a', ...profile }] }) });
+
+  it('credits what was already played', () => {
+    const s = new Store(v2({ unlocked: 7, stars: { 1: 3, 2: 2, 6: 1 }, paths: { 2: 3 }, skins: ['classic', 'pirate'] }));
+    const p = s.profile;
+    expect(s.recovered).toBe(false);
+    // Runs 50 + 40 + 30, two paths, one boss; bronze for traveller, constellation, bosses and stylist.
+    expect([p.feathers, p.seen, p.welcome]).toEqual([120 + 50 + 100 + 4 * 40, 430, true]);
+    expect(p.badges).toEqual({ traveller: 1, constellation: 1, bosses: 1, stylist: 1 });
+    expect([p.stats.wins, p.brave]).toEqual([3, {}]);
+  });
+
+  it('has nothing to say to somebody who never won', () => {
+    const p = new Store(v2({})).profile;
+    expect([p.feathers, p.welcome]).toEqual([0, false]);
+  });
+
+  it('survives hostile files', () => {
+    const s = new Store(memory());
+    for (const profiles of ['x', [null, 3, []], [{ id: 'a', stars: 'no', paths: [9], skins: {} }]]) {
+      expect(() => s.import(JSON.stringify({ v: 2, profiles }))).not.toThrow();
+    }
+    for (const v of [-1e9, 0.5, 2.5, '3', null]) expect(s.import(JSON.stringify({ v, profiles: [{ id: 'a' }] }))).toBe(false);
+    const data = validate({
+      v: 3,
+      profiles: [{
+        id: 'a', feathers: 1e99, seen: -4, stats: { wins: 'many', dry: -9, unbeatable: {} }, brave: { 1: 99 }, storm: [1],
+        badges: { traveller: 9, nope: 3, broom: 'gold' }, shown: ['broom', 'traveller', 'traveller'], chests: ['1a', '9z', 4], welcome: 'yes',
+      }],
+    })!.profiles[0]!;
+    expect([data.feathers, data.seen, data.stats.wins, data.stats.dry, data.brave, data.storm]).toEqual([1e9, 0, 0, -1, { 1: 7 }, {}]);
+    expect([data.badges, data.shown, data.chests, data.welcome]).toEqual([{ traveller: 3 }, ['traveller'], ['1a'], false]);
+    expect(place(data.feathers).rank).toBe(7);
+  });
+
+  it('round-trips', () => {
+    const a = new Store(memory());
+    a.finish(won(1, 3, { run: { ...emptyRun(), ducks: 160, unbeatable: 6.7, left: 2 } }));
+    const b = new Store(memory());
+    expect(b.import(a.export())).toBe(true);
+    expect(b.data).toEqual(a.data);
+  });
+});

@@ -16,8 +16,8 @@ describe('store', () => {
 
   it('keeps progress, records and pearls across loads', () => {
     const m = memory(), a = new Store(m);
-    expect(win(a, 1, 500, 2)).toBe(true);
-    expect(win(a, 1, 300, 3)).toBe(false);
+    expect(win(a, 1, 500, 2).record).toBe(true);
+    expect(win(a, 1, 300, 3).record).toBe(false);
     const p = new Store(m).profile;
     expect([p.unlocked, p.stars['1'], p.best['1'], p.pearls]).toEqual([2, 3, 500, 10]);
   });
@@ -68,7 +68,7 @@ describe('store', () => {
     const old = JSON.stringify({ v: 1, active: 'a', profiles: [{ id: 'a', name: 'Ana', stars: { 2: 3 }, unlocked: 3, pearls: 40 }] });
     const s = new Store(memory({ [KEY]: old }));
     expect(s.recovered).toBe(false);
-    expect([s.data.v, s.profile.name, s.profile.pearls, s.profile.stars, s.profile.paths]).toEqual([2, 'Ana', 40, { 2: 3 }, {}]);
+    expect([s.data.v, s.profile.name, s.profile.pearls, s.profile.stars, s.profile.paths]).toEqual([3, 'Ana', 40, { 2: 3 }, {}]);
   });
 
   it('remembers every path travelled, won or not', () => {
@@ -80,7 +80,7 @@ describe('store', () => {
 
   it('validates every field on the way in', () => {
     const data = validate({
-      v: 2, active: 'ghost',
+      v: 3, active: 'ghost',
       profiles: [
         {
           id: 'a', name: '  <b>Ana de los Patitos\u0007  ', skin: 'ninja', trail: 'plasma', difficulty: 'hard', unlocked: 400,
