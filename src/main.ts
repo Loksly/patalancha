@@ -23,7 +23,9 @@ if (import.meta.env.DEV) {
   // ?level=3&bot=expert&t=12[&after=2][&freeze][&difficulty=splash] jumps straight to a moment of play.
   const name = q.get('level');
   const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
-  const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : Number(name);
+  // Chef Grasa's level is not in the list yet.
+  const chef = name === '12' ? (await import('./levels/kitchenBoss')).KITCHEN_BOSS : null;
+  const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : chef ?? Number(name);
   // ?slide=rank.n[&bot=expert&t=12] rides a slide.
   const slide = q.get('slide')?.split('.').map(Number);
   if (slide) {

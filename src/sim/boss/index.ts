@@ -7,16 +7,16 @@ import { DT } from '../constants';
 import { explode, hitEnemy } from '../combat';
 import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
-import { K_GUNK, KIND_HP } from '../pools';
 import { materialise, type Game, type Hazard } from '../state';
-import type { BossId, Op } from '../types';
-import { hordeLayout } from '../world';
-import { DURATIONS, type Boss, type Mood, type Move } from './state';
+import type { BossId } from '../types';
+import { greaseMove, greaseRage, greaseRise, greaseStrike, greaseTick } from './grease';
+import { enter, sendGifts } from './moves';
+import { DURATIONS, type Boss, type Move } from './state';
 
 /** Moves of each phase, round and round. */
 const CYCLES: Record<BossId, [Move[], Move[]]> = {
   plug: [['gifts', 'chain', 'gifts', 'drain'], ['gifts', 'chain', 'drains', 'chain']],
-  grease: [['gifts', 'chain'], ['gifts', 'chain']],
+  grease: [['gifts', 'fork', 'swap', 'fork', 'gifts', 'oil', 'fork'], ['fork', 'gifts', 'oil', 'fork', 'gifts']],
   hairkraken: [['gifts', 'chain'], ['gifts', 'chain']],
   clog: [['gifts', 'chain'], ['gifts', 'chain']],
 };
@@ -27,15 +27,9 @@ const DRAIN_SECONDS = 3.6, DRAIN_RADIUS = 2.3;
 const SWEEP = 0.5;
 /** A sweep leaves a strip down the middle alone, so a big flock can get out of its way. The view draws the same edge. */
 export const SWEEP_FROM = 0.6;
-const GIFT_SPEED = 4;
 
 /** Boss whirlpools go away by themselves. */
 const fading = new WeakMap<Hazard, number>();
-
-function enter(b: Boss, mood: Mood): void {
-  b.mood = mood;
-  b.time = 0;
-}
 
 export function updateBoss(g: Game): void {
   const b = g.boss;
@@ -43,9 +37,11 @@ export function updateBoss(g: Game): void {
   b.time += DT;
   if (b.flash > 0) b.flash = Math.max(0, b.flash - DT * 6);
   fadeDrains(g);
+  if (b.id === 'grease') greaseTick(g, b);
   if (b.mood === 'waiting') {
     if (g.flock.s >= b.stop - RISE_AT) {
       enter(b, 'entering');
+      if (b.id === 'grease') greaseRise(g, b);
       g.events.push(Ev.BossEnter, b.x, b.s);
     }
     return;
@@ -56,6 +52,7 @@ export function updateBoss(g: Game): void {
       b.phase = 2;
       b.step = 0;
       clearDrains(g);
+      if (b.id === 'grease') greaseRage(g, b);
       enter(b, 'rage');
       g.events.push(Ev.BossRage, b.x, b.s);
       return;
@@ -96,6 +93,7 @@ export function updateBoss(g: Game): void {
 function nextMove(g: Game, b: Boss): void {
   const cycle = CYCLES[b.id][b.phase - 1]!;
   b.move = cycle[b.step++ % cycle.length]!;
+  if (b.id === 'grease') return greaseMove(g, b);
   const f = g.flock;
   if (b.move === 'gifts') {
     sendGifts(g, b);
@@ -114,6 +112,7 @@ function nextMove(g: Game, b: Boss): void {
 }
 
 function strike(g: Game, b: Boss): void {
+  if (b.id === 'grease') return greaseStrike(g, b);
   const f = g.flock;
   g.events.push(Ev.BossStrike, b.marks[0]!, f.s, b.side, b.move === 'chain' ? 0 : 1);
   if (b.move === 'chain') {
@@ -139,25 +138,6 @@ function sweep(g: Game, side: number): void {
   }
 }
 
-function sendGifts(g: Game, b: Boss): void {
-  const flip = g.rng.next() < 0.5 ? -1 : 1, pair = 10_000 + b.sent++;
-  const s = b.s - 3.5;
-  // A sure thing on one side; on the other more, for whoever spends droplets on it instead of on the boss.
-  const offers: { x: number; op: Op; charge?: { per: number; max: number } }[] = [
-    { x: -2.35 * flip, op: { k: 'add', v: b.phase === 1 ? 25 : 31 } },
-    { x: 2.35 * flip, op: { k: 'add', v: -10 }, charge: { per: 5, max: 45 } },
-  ];
-  for (const offer of offers) {
-    materialise(g, { t: 'gate', s, x: offer.x, w: 4.5, op: offer.op, charge: offer.charge, pair });
-    g.gates[g.gates.length - 1]!.drift = GIFT_SPEED;
-  }
-  const n = b.phase === 1 ? 100 : 150;
-  hordeLayout({ t: 'horde', s: b.s - 2, x: 0, w: 7.5, n, kind: 'gunk' }, 1, g.rng, (_kind, x, at, phase) => {
-    const i = g.enemies.spawn(K_GUNK, x, at, KIND_HP[K_GUNK], phase, -1);
-    if (i >= 0) g.enemies.awake[i] = 1;
-  });
-}
-
 function fadeDrains(g: Game): void {
   for (let i = g.hazards.length - 1; i >= 0; i--) {
     const h = g.hazards[i]!, left = fading.get(h);
@@ -174,6 +154,7 @@ function clearDrains(g: Game): void {
 function die(g: Game, b: Boss): void {
   enter(b, 'dying');
   clearDrains(g);
+  b.puddles.length = 0;
   for (const gate of g.gates) if (gate.drift) gate.used = true;
   g.flock.invuln = DURATIONS.dying + 1;
   g.events.push(Ev.BossDie, b.x, b.s);

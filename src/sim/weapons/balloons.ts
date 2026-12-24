@@ -1,4 +1,5 @@
 /** Water balloons: lobbed over whatever is near, they burst far off and soak everything close together. */
+import { aimX } from '../boss/grease';
 import { DT } from '../constants';
 import { Cause, Ev } from '../events';
 import { K_BRUTE } from '../pools';
@@ -26,7 +27,7 @@ function aim(g: Game, x: number, s: number): [number, number] {
     if (n > most) { most = n; best = i; }
   }
   if (best >= 0) return [e.x[best]!, e.s[best]!];
-  if (g.boss && g.boss.mood !== 'waiting' && g.boss.s - s < FAR) return [g.boss.x, g.boss.s - 2];
+  if (g.boss && g.boss.mood !== 'waiting' && g.boss.s - s < FAR) return [aimX(g.boss), g.boss.s - 2];
   return [x, s + NEAR];
 }
 

@@ -6,6 +6,8 @@ export const enum Ev {
   Weapon, WeaponEnd, Burst, Throw, Soak,
   /** A loaded leap lets go. */
   Fling,
+  /** Something bounced off a lid; the halves of a boss: one bubbles, then they change places. */
+  BossBlock, BossBubble, BossTurn,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }
