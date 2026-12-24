@@ -9,6 +9,8 @@ export interface Run {
   tide: number;
   /** Longest stretch, in seconds, with nothing ahead to shoot, cross or dodge. */
   lull: number;
+  /** Where on the channel the longest lull was. */
+  lullAt: number;
   /** Most Grime still around when a leap takes off: the phone must not pay for both at once. */
   lip: number;
   /** Ducks lost along the way. */
@@ -48,7 +50,7 @@ function busy(g: Game): boolean {
 
 export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Modifiers, route?: number): Run {
   const g = createGame(level, { modifiers }), bot = createBot(kind, seed, route);
-  let peak = g.flock.n, tide = 0, lull = 0, quiet = 0, lip = 0;
+  let peak = g.flock.n, tide = 0, lull = 0, quiet = 0, lip = 0, lullAt = 0;
   while (g.phase === 'play' && g.ticks < 60 * 240) {
     step(g, bot(g));
     peak = Math.max(peak, g.flock.n);
@@ -58,9 +60,9 @@ export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Mod
     if (g.ticks % 15) continue;
     tide = Math.max(tide, onScreen(g));
     quiet = busy(g) ? 0 : quiet + 15 * DT;
-    lull = Math.max(lull, quiet);
+    if (quiet > lull) { lull = quiet; lullAt = g.flock.s; }
   }
-  return { won: g.phase === 'won', ducks: g.flock.n, seconds: g.ticks * DT, score: finalScore(g), reached: g.flock.s / level.length, peak, tide, lull, lip, losses: g.flock.lost };
+  return { won: g.phase === 'won', ducks: g.flock.n, seconds: g.ticks * DT, score: finalScore(g), reached: g.flock.s / level.length, peak, tide, lull, lullAt, lip, losses: g.flock.lost };
 }
 
 /** How many of five random players must win each of the forgiving levels. */

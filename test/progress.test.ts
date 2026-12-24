@@ -128,11 +128,19 @@ describe('booking a run', () => {
 });
 
 describe('what comes next', () => {
-  it('offers the first level not beaten, then the one with fewest stars', () => {
+  it('offers the first level not beaten, then courses that move on with each win', () => {
     const p = fresh();
     expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id: 1 } });
-    for (let id = 1; id <= 6; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
-    expect(nextRun(p, LEVELS).level.id).toBe(4);
+    for (let id = 1; id <= 5; id++) book(p, won(id, id === 4 ? 1 : 3), LEVELS);
+    expect(nextRun(p, LEVELS).level.id).toBe(6);
+    book(p, won(6, 3), LEVELS);
+    const first = nextRun(p, LEVELS);
+    expect(first.kind).toBe('course');
+    expect(first.level.course?.rank).toBe(place(p.feathers).rank);
+    expect(nextRun(p, LEVELS).level).toEqual(first.level);
+    book(p, { ...won(first.level.id, 2), kind: first.kind }, LEVELS);
+    expect(nextRun(p, LEVELS).level.tips).not.toEqual(first.level.tips);
+    expect(p.stars[String(first.level.id)]).toBeUndefined();
   });
 });
 

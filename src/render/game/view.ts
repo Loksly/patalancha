@@ -59,6 +59,8 @@ export class GameView {
   /** Those whose birth has already splashed, and whether the flock has been told what they are. */
   private readonly plopped = new Set<number>();
   private told = false;
+  /** While the patosaurio is being announced, lesser labels give way to it. */
+  private hush = 0;
   private readonly orbit = { x: 0, y: 0, z: 0, yaw: 0 };
   /** Ducks with their eyes shut, in a jacuzzi: plain and in the skin worn. */
   private readonly sleepers: [Herd, Herd];
@@ -221,6 +223,7 @@ export class GameView {
     this.bruteShown.clear();
     this.plopped.clear();
     this.told = false;
+    this.hush = 0;
     this.game = game;
     this.track = new Track(game.level);
     this.ghosts = ghosts(game, this.track.forks);
@@ -335,6 +338,7 @@ export class GameView {
       case Ev.Merge:
         if (!this.told) {
           this.told = true;
+          this.hush = game.time + 1.6;
           this.labels.pop(t('patosaurio'), 'shout', x, y + 5, z - 6, 1.4);
         }
         break;
@@ -615,7 +619,7 @@ export class GameView {
     // What the soak has given, counting up over the pool.
     game.baths.forEach((bath, k) => {
       const mid = bath.s + bath.item.length / 2;
-      if (!bath.gained || mid - s < -bath.item.length / 2 - 2 || mid - s > 30) return;
+      if (!bath.gained || game.time < this.hush || mid - s < -bath.item.length / 2 - 2 || mid - s > 30) return;
       const at = this.at(mid);
       this.labels.tag(`bath${k}`, `+${bath.gained}`, 'count soak', bath.x + at.x + Math.sign(bath.x) * bath.item.w * 0.35, at.y + 2.6, -mid, camera);
     });

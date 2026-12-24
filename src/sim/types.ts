@@ -48,6 +48,8 @@ export interface Level {
   items: Item[]; dark?: boolean;
   /** A boss waits near the end: the flock stops before it and swims on once it is beaten. */
   boss?: BossId; bossHp?: number;
+  /** Set on generated courses: what it takes to build this one again. */
+  course?: { rank: number; seed: number };
   /** Tutorial signs: shown while the flock swims past `s`. The key is looked up in i18n. */
   tips?: { s: number; key: string }[];
 }
