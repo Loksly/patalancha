@@ -10,8 +10,8 @@ import type { Game } from '../state';
 import type { Mount } from './mount';
 import { around, hitBrute, touchesBoss } from './strike';
 
-export const BUBBLE_POWER = 1.6, BUBBLE_PERIOD = 0.3, BUBBLE_RADIUS = 0.95, BUBBLE_SLOW = 3;
-const SPEED_ON = 10, LIFE = 1.2, ON_BIG = 0.45, ON_BOSS = 0.45;
+export const BUBBLE_POWER = 0.85, BUBBLE_PERIOD = 0.3, BUBBLE_RADIUS = 0.95, BUBBLE_SLOW = 3;
+const SPEED_ON = 10, LIFE = 1.2, ON_BIG = 0.85, ON_BOSS = 0.75;
 
 export function bubbles(g: Game, m: Mount): number {
   const i = g.toys.spawn('bubbles', m.x, m.s, m.big);

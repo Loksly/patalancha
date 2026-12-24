@@ -10,6 +10,8 @@ import type { Mount } from './mount';
 import { hitBrute, open, spend } from './strike';
 
 export const HOSE_POWER = 1.6, HOSE_WIDTH = 0.55, HOSE_RANGE = 17;
+/** Small fry get splashed aside rather than hosed: only this much of the jet counts on them. */
+const ON_SMALL = 0.45;
 /** The jet bites in pulses, this many steps apart. */
 const PULSE = 6;
 const line: number[] = [];
@@ -39,7 +41,7 @@ export function hose(g: Game, m: Mount): void {
       if (open(g, j) && e.kind[j] !== K_BRUTE && e.s[j]! > m.s - 0.5 && e.s[j]! < end && Math.abs(e.x[j]! - x) < half + KIND_RADIUS[e.kind[j]!]!) line.push(j);
     }
     line.sort((a, b) => e.s[a]! - e.s[b]! || a - b);
-    spend(g, line, budget, Cause.Shot);
+    spend(g, line, budget * ON_SMALL, Cause.Shot);
     for (let b = g.brutes.length - 1; b >= 0; b--) {
       const j = g.brutes[b]!;
       if (e.s[j]! > m.s - 1 && e.s[j]! < end && Math.abs(e.x[j]! - x) < half + enemyRadius(g, j)) hitBrute(g, j, budget, Cause.Shot);

@@ -9,10 +9,10 @@ import type { Game } from '../state';
 import type { Mount } from './mount';
 import { around, hitBrute, open, spend } from './strike';
 
-export const TORPEDO_POWER = 1.6, TORPEDO_PERIOD = 0.45, TORPEDO_RADIUS = 2;
+export const TORPEDO_POWER = 1.6, TORPEDO_PERIOD = 0.3, TORPEDO_RADIUS = 2;
 const SPEED_ON = 13, TURN = 9, LIFE = 2, REACH = 24;
 /** Share of the charge left over for the small fry around: they were never the point. */
-const SPLASH = 0.4;
+const SPLASH = 1;
 /** A chased boss, in `target`. */
 const BOSS = -2;
 
@@ -63,5 +63,5 @@ export function swimTorpedo(g: Game, i: number): void {
   g.events.push(Ev.Burst, x, s, r, 4);
   if (hit && k === BOSS) hitBoss(g, budget, Cause.Blast, x);
   else if (hit && k >= 0 && e.kind[k] === K_BRUTE) hitBrute(g, k, budget, Cause.Shot);
-  spend(g, around(g, x, s, r), budget * SPLASH, Cause.Blast);
+  spend(g, around(g, x, s, r), budget * SPLASH, Cause.Shot);
 }

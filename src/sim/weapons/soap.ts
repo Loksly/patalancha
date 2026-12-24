@@ -7,21 +7,23 @@ import type { Game } from '../state';
 import type { Mount } from './mount';
 import { around, hitBrute, toKill, touchesBoss } from './strike';
 
-export const SOAP_POWER = 1.7, SOAP_HITS = 12, SOAP_RADIUS = 0.7;
+export const SOAP_POWER = 1.65, SOAP_HITS = 12, SOAP_RADIUS = 0.7;
 const SPEED_ON = 14, SPEED_ACROSS = 11, LIFE = 1.4, ON_BIG = 0.4;
 /** Bars per second: as many as it takes to spend the power, within what reads on screen. */
-const FEWEST = 1.5, MOST = 9;
+const FEWEST = 1.5, MOST = 20;
 
 export function soap(g: Game, m: Mount): number {
-  const power = m.power * SOAP_POWER, rate = Math.max(FEWEST, Math.min(MOST, power / SOAP_HITS));
+  const power = m.power * SOAP_POWER, hits = Math.round(SOAP_HITS * m.size), rate = Math.max(FEWEST, Math.min(MOST, power / hits));
   const i = g.toys.spawn('soap', m.x, m.s, m.big);
   if (i < 0) return 1 / rate;
   const t = g.toys;
   t.life[i] = LIFE;
   t.vs[i] = SPEED_ON;
-  t.vx[i] = g.rng.next() < 0.5 ? SPEED_ACROSS : -SPEED_ACROSS;
+  // One bar in three goes nearly straight, so that what stands dead ahead is not forever skipped.
+  const slant = g.rng.next() < 1 / 3 ? 2 : SPEED_ACROSS;
+  t.vx[i] = g.rng.next() < 0.5 ? slant : -slant;
   t.radius[i] = SOAP_RADIUS * m.size;
-  t.hits[i] = Math.round(SOAP_HITS * m.size);
+  t.hits[i] = hits;
   t.knock[i] = Math.max(1, power / rate / t.hits[i]!);
   return 1 / rate;
 }
