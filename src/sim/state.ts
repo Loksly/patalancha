@@ -7,6 +7,7 @@ import { noModifiers, type Modifiers } from './modifiers';
 import { Bodies, Bullets, Enemies } from './pools';
 import { Rng } from './rng';
 import { ENEMY_CAP } from './constants';
+import { noArm, Toys, type Arm } from './weapons/state';
 import { LEAP_SPAN } from './spans';
 import type { BlockItem, Difficulty, ForkItem, Formation, GateItem, HazardItem, HordeItem, Item, LeapItem, Level } from './types';
 
@@ -40,6 +41,7 @@ export interface Game {
   level: Level; difficulty: Difficulty; mods: Modifiers; rng: Rng;
   time: number; ticks: number; phase: 'play' | 'won' | 'lost';
   boss: Boss | null;
+  weapon: Arm; toys: Toys;
   flock: Flock; bodies: Bodies; enemies: Enemies; bullets: Bullets; grid: Grid; events: EventQueue;
   gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; hordes: Horde[];
   /** Items not yet materialised (hordes and brutes), sorted by s. */
@@ -72,7 +74,7 @@ export function createGame(level: Level, o: Options = {}): Game {
       n: 0, lost: 0, invuln: 0, blocked: false, fireAcc: 0, shooter: 0, biteAcc: 0,
       rate: 1, range: 1, damage: 0, pierce: 0, shields: [], shieldWait: 0, firemen: [],
     },
-    bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
+    weapon: noArm(), toys: new Toys(), bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
     gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [], boss: null,
     forks: [], leaps: [], choices: [], air: null, landed: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,

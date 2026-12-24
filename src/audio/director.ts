@@ -12,6 +12,9 @@ export const LIMITS: Record<EffectName, Limit> = {
   tap: { voices: 2, gap: 0.05, length: 0.08 },
   gateUp: { voices: 2, gap: 0.2, length: 0.5 }, gateDown: { voices: 2, gap: 0.2, length: 0.55 },
   fall: { voices: 1, gap: 1, length: 1.6 }, splash: { voices: 1, gap: 0.5, length: 1 },
+  hose: { voices: 2, gap: 0.25, length: 0.45 }, blow: { voices: 2, gap: 0.25, length: 0.45 },
+  toss: { voices: 2, gap: 0.18, length: 0.15 }, soak: { voices: 2, gap: 0.16, length: 0.25 },
+  squeak: { voices: 2, gap: 0.14, length: 0.11 }, bloop: { voices: 2, gap: 0.16, length: 0.14 }, windup: { voices: 2, gap: 0.2, length: 0.12 },
   roar: { voices: 1, gap: 0.8, length: 1.2 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
@@ -50,6 +53,9 @@ export class Voices {
 
 export interface Cue { name: EffectName; step: number; level: number }
 
+/** What each toy sounds like going off, in the order of `WEAPONS`. */
+const TOY_SOUND: readonly EffectName[] = ['hose', 'toss', 'squeak', 'bloop', 'windup', 'blow'];
+
 /** A crowd of the same thing sounds a little bigger, never much louder. */
 const swell = (group: number): number => Math.min(1.3, 1 + Math.log2(group) * 0.08);
 
@@ -76,6 +82,10 @@ export class Director {
         case Ev.DuckGain: this.cue(out, 'quack', now, 2, 0.9); this.cue(out, 'flourish', now); break;
         case Ev.Gate: this.cue(out, e.b ? 'gateUp' : 'gateDown', now); break;
         case Ev.Blast: this.cue(out, e.a < 1.5 ? 'pop' : 'bomb', now); break;
+        case Ev.Weapon: this.cue(out, 'flourish', now); break;
+        case Ev.Throw: this.cue(out, TOY_SOUND[e.a]!, now, i % 3); break;
+        // e.b: 0 a balloon, 3 a bubble, 4 a torpedo.
+        case Ev.Burst: this.cue(out, e.b === 0 ? 'soak' : 'pop', now, 0, e.b === 3 ? 0.5 : 1); break;
         case Ev.Fork: this.cue(out, 'flourish', now); break;
         case Ev.Leap: this.cue(out, 'fall', now); break;
         case Ev.Land: this.cue(out, 'splash', now); this.cue(out, 'quack', now, 3, 0.9); break;

@@ -30,9 +30,11 @@ import { Scenery } from './scenery';
 import type { TrailId } from '../../store/catalog';
 import { dropColor, wakeColor } from '../trails';
 import { bombPalette, Things, type Shown } from './things';
+import { Weapons } from './weapons';
+import { WEAPONS } from '../../sim/weapons/state';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xaab3c2), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
-const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff);
+const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff), VIOLET = new Color(0xc98aff);
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
 const DUCK_SCALE = [0.6, 2.9];
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
@@ -73,6 +75,7 @@ export class GameView {
   private readonly scenery: Scenery;
   private readonly things: Things;
   private readonly cascade: Cascade;
+  private readonly weapons: Weapons;
   private readonly debris = new Debris();
   private readonly forge = new Forge();
   private readonly forks: Forks;
@@ -145,12 +148,13 @@ export class GameView {
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
     this.things = new Things(this.rubber);
+    this.weapons = new Weapons(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
     this.forks = new Forks(this.rubber);
     this.lens = new Lens(overlay);
     this.boss = new BossShow(this.forge, this.stage.field);
     this.stage.scene.add(
-      this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.boss.group, this.telegraph.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -424,6 +428,29 @@ export class GameView {
       case Ev.Win:
         this.cascade.start(game, this.stage.camera, this.look);
         break;
+      case Ev.Weapon:
+        this.hop = 0.55;
+        this.labels.change(t(`weapon_${WEAPONS[e.a]!}`) + (e.b === 2 ? ' ×2' : ''), 'toy');
+        for (let k = 0; k < 10; k++) fx.sparkle(x + (Math.random() - 0.5) * 3, 1.4, z + (Math.random() - 0.5) * 3, e.b === 2 ? GOLD : VIOLET);
+        break;
+      case Ev.WeaponEnd:
+        for (let k = 0; k < 8; k++) fx.bubble(x + (Math.random() - 0.5) * 2.5, 0.9, z + (Math.random() - 0.5) * 2.5, 0.3);
+        break;
+      case Ev.Burst:
+        // e.a is the radius; e.b says what burst.
+        if (e.b === 3) {
+          for (let k = 0; k < 3; k++) fx.bubble(x + (Math.random() - 0.5) * e.a, 0.5 + Math.random(), z + (Math.random() - 0.5) * e.a, 0.2 + Math.random() * 0.2);
+          if (this.splats++ < 8) fx.sparkle(x, 1, z, BLUE);
+        } else if (e.b === 4) {
+          fx.splat(x, 0.8, z, GOLD, 2);
+          fx.sparkle(x, 1, z, VIOLET);
+          this.stage.field.foam(x, z, e.a, 0.8, 1);
+        } else {
+          for (let k = 0; k < 5; k++) fx.splat(x + (Math.random() - 0.5) * e.a, 0.4, z + (Math.random() - 0.5) * e.a, BLUE, 1.5);
+          for (let k = 0; k < 6; k++) fx.spray(x + (Math.random() - 0.5) * e.a * 1.4, 0.3, z + (Math.random() - 0.5) * e.a * 1.4, (Math.random() - 0.5) * 7);
+          this.stage.field.foam(x, z, e.a * 0.8, 0.6, 1);
+        }
+        break;
       case Ev.Fork:
         this.forks.choose(e.id, e.a);
         this.relay(game);
@@ -480,6 +507,7 @@ export class GameView {
       if (!this.cascade.active) this.drawFlock(game, alpha, s);
       this.drawDrops(game, alpha);
     }
+    this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active);
     this.drawGrime(game, alpha, fx, s);
     this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
@@ -576,6 +604,7 @@ export class GameView {
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
+    this.labels.weapon(game.weapon);
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;

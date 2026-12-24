@@ -90,6 +90,11 @@ export class Things {
       const word = t(op.k === 'upgrade' ? `up_${op.up}` : `role_${op.role}`);
       key = `icon:${icon}`;
       paint = () => iconTexture(icon, word, TONES.power[2]);
+    } else if (op.k === 'weapon') {
+      tone = 'weapon';
+      const icon = op.weapon, word = t(`weapon_${op.weapon}`);
+      key = `icon:${icon}`;
+      paint = () => iconTexture(icon, word, TONES.weapon[2]);
     } else {
       const value = op.k === 'add' ? gate.value : op.v;
       const text = op.k === 'mul' ? `×${value}` : op.k === 'div' ? `÷${value}` : value < 0 ? `−${-value}` : `+${value}`;
@@ -97,7 +102,7 @@ export class Things {
       key = `${tone}:${text}`;
       paint = () => labelTexture(text, TONES[tone][2]);
     }
-    return { x: gate.x + at.x, y: at.y, z: -gate.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' ? 1.65 : 1 };
+    return { x: gate.x + at.x, y: at.y, z: -gate.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' || tone === 'weapon' ? 1.65 : 1 };
   }
 
   /** `at` places what exists in the sim; `ghosts` are the paths shown but not (or not yet) taken. */

@@ -161,6 +161,29 @@ Son juguetes de baño, no armas de verdad. Cada una debe reconocerse por su silu
 - **Se aprenden de una en una:** globos en el nivel 2, pastilla en el 3, manguera en el 4 (justo antes del Grandullón) y pompas en el 5; el 6 deja elegir manguera o globos antes de Don Tapón. Torpedos en el 7, secador en el 9. Desde el 8 se mezclan.
 - **Con la Avalancha** no compiten: esa sigue siendo el gran botón.
 
+### 2.10 El jacuzzi y el tobogán
+
+**El jacuzzi: descansar o disparar.** Una poza redonda de burbujas que ocupa la mitad del canal, a un lado. El pato que entra **se relaja: cierra los ojos, sube y baja con las burbujas y no dispara**. A cambio, la bandada crece mientras está dentro y el patosaurio se cura entero.
+
+- Quien queda fuera sigue disparando, así que la formación decide: en Fila entran todos y crece más; en Línea, media bandada se baña y la otra media vigila.
+- Largo de 10 a 14 u (unos 2 s). Bañarse entero da entre un 15 y un 30 % de patos, como una puerta buena, con un tope de 60. El número sube a la vista, de uno en uno y con un «plin» cada vez más agudo.
+- Siempre hay algo que lo pone difícil: una horda que llega de frente, o una puerta o un arma en el otro lado. Un jacuzzi sin dilema es solo un regalo, y eso queda para justo antes de un jefe.
+- A la Mugre el agua caliente la ablanda: dentro recibe el doble de daño. Un jacuzzi lleno de bichos es para disparar, no para bañarse.
+- El arma no gasta su tiempo mientras se está dentro, y la Avalancha se puede soltar igual.
+- Cada mundo tiene el suyo: burbujas en La Bañera, una olla que hierve a fuego lento en La Cocina, el jacuzzi de verdad con luces en La Piscina y un géiser en La Alcantarilla.
+- En la llegada, si se consiguen las tres estrellas, la bañera de cristal **enciende los chorros** y los patos se quedan en remojo.
+
+**El tobogán: bajar a otro mundo.** Una bajada larga (20–25 s) al doble de velocidad, con las paredes altas y curvas cerradas. No hay Mugre ni disparos y **no se puede perder**: es el premio. Se juega con el mismo dedo.
+
+- Al moverse a un lado, la bandada sube por la pared. **Aros de colores** marcan la mejor trazada: cada uno da patos y perlas, y encadenarlos sin fallar sube el premio. Fallar solo corta la cadena.
+- Dos o tres veces el tubo se divide y se elige boca: una con aros difíciles y dorados, otra con muchos fáciles.
+- Chorros laterales que empujan, tramos de tubo cerrado con luces que pasan, y al final un salto y un planchazo que vacía media piscina.
+- **Cuándo sale.** La primera vez, al vencer a Don Tapón: era el tapón, y al soltarse, todo se va por el desagüe hasta La Cocina. Después, tras cada jefe y en la **última casilla de cada rango** del viaje: el tobogán es el camino al paisaje siguiente. También puede salir, corto (6–8 s), a mitad de un recorrido.
+- Premio: perlas, y plumas según los aros (de 10 a 30).
+- No sustituye al salto de La Piscina (§2.8), que dura 2 s y es un respiro; este se juega.
+- La simulación sigue siendo recta: las curvas y la inclinación son solo dibujo. Con movimiento reducido la cámara no se inclina y las curvas son suaves.
+
+
 ## 3. La Mugre
 
 ![](img/lookdev-grime.jpg)
@@ -214,7 +237,28 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
-**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día y la racha).
+**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (mismo generador con la fecha como semilla y 2 tácticas impuestas; se guarda el mejor intento por día).
+
+### 4.1 Fantasmas y retos
+
+**El fantasma.** Al repetir un nivel o un recorrido, tu mejor partida baja a tu lado: una bandada medio transparente que va por donde fuiste, cambia de formación cuando cambiaste y lleva encima su número de patos. En la preparación se puede elegir el de otro perfil del dispositivo, o ninguno.
+
+- Gana quien llega con **más patos**; si empatan, quien tenga más puntos. Al final se ven las dos cuentas, y si ganas, el fantasma saluda y se deshace en burbujas.
+- En una bifurcación puede irse por el otro camino, y se le ve alejarse: otra razón para repetir.
+- En el jefe se queda mirando desde el borde; solo se comparan los patos del final.
+- No estorba: pálido, por debajo de la Mugre y de los carteles, sin tapar el número propio y sin tocar nada.
+- Es barato de dibujar: un máximo de 40 patitos del modelo más sencillo, sin sombra y en una sola llamada. El patosaurio, una silueta.
+
+**El reto por enlace.** En el resultado, un botón **«Retar»** crea un enlace con la partida dentro y lo comparte (o lo copia). Quien lo abre ve «A ver si superas 447 patos» y juega ese mismo recorrido, con la misma dificultad, contra el fantasma. Puede jugar sin perfil, y al terminar devolver el reto.
+
+- **Sin servidor.** Los datos van detrás de la `#`, que el navegador no manda a ningún sitio. Máximo 2.000 caracteres.
+- **Sin datos personales.** Nunca se usa el nombre del perfil: al mandarlo se puede escribir un apodo de hasta 16 letras y, si se deja vacío, es «Un pato misterioso».
+- **Lo que llega en un enlace no es de fiar:** se valida campo a campo y con topes, y el apodo se pinta siempre como texto. Un enlace roto lleva al inicio con un aviso amable.
+- Un reto no da plumas ni insignias por la partida del otro; la tuya cuenta como cualquiera.
+
+**Cómo se guarda.** Se graba **lo que se vio**, no lo que se pulsó: cada 2 u de canal, la posición lateral, el número de patos y la formación. Son menos de 1 KB por partida. Repetir las pulsaciones no serviría: `Math.sin` y compañía no dan lo mismo en todos los navegadores, y cualquier retoque del juego estropearía las partidas viejas. Junto a la grabación va una huella del nivel: si el nivel ha cambiado, se compite solo contra el número y se dice.
+
+Se guarda la mejor partida de cada nivel por perfil, y las de los diez últimos recorridos.
 
 ### Formato de nivel
 
@@ -381,4 +425,4 @@ Pantallas: ¿Quién juega? · Inicio (Jugar, Río, Ola del día, Armario, Récor
 
 ## 11. Fuera de alcance
 
-Multijugador, cuentas, clasificación en línea, servidor, telemetría de los jugadores y pagos. (`npm run field` mide en los dispositivos propios durante el desarrollo; no se compila en la versión pública.) No es que falten: es que no van.
+Multijugador en directo, cuentas, clasificación en línea, servidor, telemetría de los jugadores y pagos. (`npm run field` mide en los dispositivos propios durante el desarrollo; no se compila en la versión pública.) No es que falten: es que no van.

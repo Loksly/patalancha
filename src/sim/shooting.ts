@@ -5,6 +5,7 @@
 import { BALL_DROPS, BODY_RADIUS, BULLET_RANGE, DAMAGE, DT, FIRE_RATE } from './constants';
 import type { Game } from './state';
 import { FILE } from './types';
+import { wield } from './weapons';
 
 /** One droplet's worth of fire, from one body. */
 export interface Shot { body: number; damage: number; range: number; pierce: number }
@@ -32,6 +33,8 @@ export function shoot(g: Game): void {
   const f = g.flock, b = g.bodies;
   if (!b.count) return;
   const wanted = fireRate(f.n) * f.rate * g.mods.fireRate;
+  // A weapon takes the place of the droplets, with the same punch behind it.
+  if (g.weapon.id) return wield(g, wanted * (DAMAGE + f.damage));
   // Beyond what reads well on screen, droplets grow instead of multiplying.
   const rate = Math.min(wanted, 200), heavy = wanted / rate;
   f.fireAcc += rate * DT;

@@ -1,6 +1,6 @@
 /** World 1, the bathtub. One new idea per level. */
 import type { Level } from '../sim/types';
-import { L, R, add, bomb, box, brush, brute, div, drain, fork, gate, gatePair, gateRow, horde, mul, pearls, sign, soap, up, waterfall } from './helpers';
+import { L, R, add, arm, bomb, box, brush, brute, div, drain, fork, gate, gatePair, gateRow, horde, mul, pearls, sign, soap, up, waterfall } from './helpers';
 
 export const WORLD1: Level[] = [
   {
@@ -25,7 +25,7 @@ export const WORLD1: Level[] = [
   {
     // Bath bombs, and the first islet: a calm way round or a tide with a prize behind it.
     id: 2, world: 1, start: 22, length: 357, seed: 22, stars: [76, 135],
-    tips: [{ s: 8, key: 'tip.bomb' }, { s: 66, key: 'tip.fork' }, { s: 262, key: 'tip.avalanche' }],
+    tips: [{ s: 8, key: 'tip.bomb' }, { s: 66, key: 'tip.fork' }, { s: 134, key: 'tip.weapon' }, { s: 262, key: 'tip.avalanche' }],
     items: [
       ...gatePair(26, add(20), add(12)),
       bomb(58, 0.4, 5),
@@ -42,6 +42,7 @@ export const WORLD1: Level[] = [
           bomb(116, -2.6, 8), bomb(120, 2.4, 8),
           gate(140, 0, mul(2), { w: 9 }),
         ]]),
+      gate(152, 0, arm('balloons'), { w: 9 }),
       waterfall(160),
       ...gatePair(188, mul(2), add(30)),
       horde(220, 1.2, 6, 240, 'gunk', { door: { openAt: 192 } }),
@@ -80,6 +81,7 @@ export const WORLD1: Level[] = [
       ...gatePair(214, div(2), add(30)),
       pearls(226, -2.2, 8),
       ...gatePair(240, mul(2), add(40)),
+      gate(256, 0, arm('soap'), { w: 9 }),
       horde(270, 0, 8.4, 320, 'gunk', { door: { openAt: 242 } }),
       box(294, -2.5, 30, { t: 'ducks', n: 20 }),
       box(294, 2.5, 30, { t: 'pearls', n: 25 }),
@@ -95,6 +97,7 @@ export const WORLD1: Level[] = [
       ...gatePair(26, add(20), add(12)),
       horde(50, 0, 7, 150),
       ...gatePair(74, mul(2), add(25)),
+      gate(96, 0, arm('hose'), { w: 9 }),
       brute(112, 0, 160),
       horde(118, 0, 8, 90),
       waterfall(134),
@@ -156,7 +159,8 @@ export const WORLD1: Level[] = [
           gate(230, 0, add(80), { w: 9 }),
           waterfall(234, { dx: 5, dy: -5 }),
         ]]),
-      soap(258, 0, 30),
+      gate(254, 0, arm('bubbles'), { w: 9 }),
+      soap(261, 0, 30),
       gate(274, L, add(60), { pair: 901 }), gate(274, R, mul(2), { pair: 901 }),
       brute(316, 0, 400),
       box(322, -3, 25, { t: 'upgrade', up: 'rate' }),
@@ -179,6 +183,7 @@ export const WORLD1: Level[] = [
       horde(166, 0, 8, 120),
       gate(184, L, add(30), { pair: 601 }), gate(184, R, up('rate'), { pair: 601 }),
       pearls(190, 0, 8),
+      ...gatePair(204, arm('hose'), arm('balloons')),
     ],
   },
 ];

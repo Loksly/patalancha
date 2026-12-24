@@ -1,4 +1,6 @@
 /** Level format and shared vocabulary. `s` is the distance travelled; the 3D world uses z = -s. */
+import type { WeaponId } from './weapons/state';
+export type { WeaponId };
 export type GrimeKind = 'gunk' | 'fluff' | 'crust' | 'mold';
 export type UpgradeId = 'rate' | 'range' | 'damage' | 'pierce';
 export type RoleId = 'fireman' | 'umbrella' | 'whistle';
@@ -8,9 +10,10 @@ export type Op =
   | { k: 'mul'; v: number }
   | { k: 'div'; v: number }
   | { k: 'upgrade'; up: UpgradeId }
-  | { k: 'role'; role: RoleId };
+  | { k: 'role'; role: RoleId }
+  | { k: 'weapon'; weapon: WeaponId };
 
-export type Prize = { t: 'ducks'; n: number } | { t: 'pearls'; n: number } | { t: 'upgrade'; up: UpgradeId };
+export type Prize = { t: 'weapon'; weapon: WeaponId } | { t: 'ducks'; n: number } | { t: 'pearls'; n: number } | { t: 'upgrade'; up: UpgradeId };
 
 export interface GateItem {
   t: 'gate'; s: number; x: number; w: number; op: Op; pair?: number;

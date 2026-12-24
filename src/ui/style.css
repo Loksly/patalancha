@@ -15,10 +15,17 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 .pill b { font-weight: 400; }
 .pill { transition: opacity .18s; }
 .pill.aside { opacity: .18; }
+.pill .arm { position: relative; width: 1.45em; height: 1.45em; margin: -.3em -.45em -.3em .12em; border-radius: 50%; background: conic-gradient(var(--white) var(--left), rgba(255, 255, 255, .2) 0); display: flex; align-items: center; justify-content: center; }
+.pill .arm::before { content: ''; position: absolute; inset: .14em; border-radius: 50%; background: #8a3cf0; }
+.pill .arm canvas { position: relative; width: 1.1em; height: .88em; }
+.pill .arm[data-level='2']::after { content: '2'; position: absolute; right: -.15em; bottom: -.15em; font-size: .6em; color: var(--yellow); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.pill .arm.ending { animation: arm-blink .3s steps(2, start) infinite; }
+@keyframes arm-blink { to { opacity: .25; } }
 .pill.hurt { background: linear-gradient(#e0435a, #9c1430); }
 .delta { z-index: 2; font-size: clamp(24px, 6.4vmin, 42px); }
 .delta.gain { color: #8ff0ff; }
 .delta.loss { color: #ff7686; }
+.delta.toy { color: #e3c8ff; }
 .hp { font-size: clamp(17px, 4.4vmin, 26px); }
 .hp.brute { font-size: clamp(28px, 7.5vmin, 48px); color: #ffe4ff; -webkit-text-stroke-color: #4b1690; text-shadow: 0 3px 0 #4b1690; }
 .float { font-size: clamp(22px, 5.5vmin, 36px); }

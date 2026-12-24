@@ -1,5 +1,6 @@
 /** FNV-1a over everything that matters, to check that a replay is bit-for-bit identical. */
 import type { Game } from './state';
+import { WEAPONS } from './weapons/state';
 
 export function hashState(g: Game): string {
   let h = 0x811c9dc5;
@@ -10,6 +11,9 @@ export function hashState(g: Game): string {
   if (g.boss) for (const v of [g.boss.hp, g.boss.time, g.boss.step, g.boss.phase]) add(v);
   for (let i = 0; i < b.count; i++) { add(b.x[i]!); add(b.s[i]!); add(b.hp[i]!); }
   for (let i = 0; i < e.high; i++) if (e.alive[i]) { add(i); add(e.x[i]!); add(e.s[i]!); add(e.hp[i]!); }
+  for (const v of [g.weapon.id ? WEAPONS.indexOf(g.weapon.id) + 1 : 0, g.weapon.level, g.weapon.time, ...g.weapon.cool]) add(v);
+  const t = g.toys;
+  for (let i = 0; i < t.alive.length; i++) if (t.alive[i]) { add(i); add(t.x[i]!); add(t.s[i]!); add(t.budget[i]!); add(t.hits[i]!); }
   for (const gate of g.gates) add(gate.value);
   for (const block of g.blocks) add(block.hp);
   return h.toString(16).padStart(8, '0');

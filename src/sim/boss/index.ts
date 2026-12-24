@@ -144,7 +144,7 @@ function sendGifts(g: Game, b: Boss): void {
   const s = b.s - 3.5;
   // A sure thing on one side; on the other more, for whoever spends droplets on it instead of on the boss.
   const offers: { x: number; op: Op; charge?: { per: number; max: number } }[] = [
-    { x: -2.35 * flip, op: { k: 'add', v: b.phase === 1 ? 22 : 28 } },
+    { x: -2.35 * flip, op: { k: 'add', v: b.phase === 1 ? 25 : 31 } },
     { x: 2.35 * flip, op: { k: 'add', v: -10 }, charge: { per: 5, max: 45 } },
   ];
   for (const offer of offers) {

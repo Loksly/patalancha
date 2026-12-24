@@ -139,7 +139,37 @@ const warn: Effect = (rig, out, p) => {
   for (const at of [p.at, p.at + 0.2]) tone(rig, out, { at, type: 'square', from: 660, to: 990, glide: 0.1, peak: 0.12 * p.level, attack: 0.005, decay: 0.12 });
 };
 
+/** The hose: a short breath of running water. Breaths overlap into one quiet stream. */
+const hose: Effect = (rig, out, p) => noise(rig, out, { at: p.at, filter: 'bandpass', from: 1900, to: 1500, q: 0.6, peak: 0.075 * p.level, attack: 0.12, decay: 0.3 });
+
+/** The hair dryer: a low, soft whirr. */
+const blow: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 650, to: 750, q: 0.8, peak: 0.08 * p.level, attack: 0.12, decay: 0.3 });
+  tone(rig, out, { at: p.at, type: 'triangle', from: 196, to: 208, peak: 0.022 * p.level, attack: 0.1, decay: 0.28 });
+};
+
+/** A water balloon leaving: a rubbery boing. */
+const toss: Effect = (rig, out, p) => tone(rig, out, { at: p.at, from: 180 * wobble(p, 0.1), to: 420, glide: 0.09, peak: 0.2 * p.level, attack: 0.008, decay: 0.12 });
+
+/** ...and bursting: a wet slap. */
+const soak: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 3200, to: 500, peak: 0.3 * p.level, attack: 0.004, decay: 0.22 });
+  tone(rig, out, { at: p.at, from: 160, to: 70, peak: 0.2 * p.level, attack: 0.003, decay: 0.12 });
+};
+
+/** Soap on tiles. */
+const squeak: Effect = (rig, out, p) => tone(rig, out, { at: p.at, type: 'triangle', from: 900 * wobble(p, 0.12), to: 1500, glide: 0.08, peak: 0.11 * p.level, attack: 0.01, decay: 0.09 });
+
+/** A bubble blown. */
+const bloop: Effect = (rig, out, p) => tone(rig, out, { at: p.at, from: 320 * wobble(p, 0.2), to: 880, glide: 0.11, peak: 0.13 * p.level, attack: 0.01, decay: 0.12 });
+
+/** A torpedo duck being wound: three ratchet clicks and it is off. */
+const windup: Effect = (rig, out, p) => {
+  for (let i = 0; i < 3; i++) tone(rig, out, { at: p.at + i * 0.035, type: 'square', from: 700 + i * 160, to: 600 + i * 160, peak: 0.055 * p.level, attack: 0.002, decay: 0.025 });
+};
+
 export const EFFECTS = {
+  hose, blow, toss, soak, squeak, bloop, windup,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),
