@@ -103,7 +103,7 @@ export function bossGeometry(id: BossId): BufferGeometry {
     return fuse(
       greasePiece('body', OIL), greasePiece('stacheLeft', OIL), greasePiece('stacheRight', OIL), ...greaseFace(),
       greasePiece('hat', OIL).applyMatrix4(place(0.15, GREASE.tipY - 0.25, 0, 0, 0, -0.14)),
-      greaseLid().applyMatrix4(place(2.4, 2, 2.2, 0, 0.25, 0)),
+      greaseLid().applyMatrix4(place(3.3, 1.5, 2.6, 0, 0.35, 0, 0.68, 0.68, 0.68)),
       greaseFork().applyMatrix4(place(-3, 0.2, 0.8, 0, 0, 0.1)),
       greaseBase(),
     );

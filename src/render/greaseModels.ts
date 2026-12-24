@@ -19,12 +19,12 @@ export function greasePiece(piece: GreasePiece, color: (x: number, y: number, z:
   if (piece === 'body') {
     // A drop: a round belly drawn up to a point that curls a little.
     const drop = blend(1.1, sphere(0, 2.1, 0, 2.3), sphere(0, 3.9, 0, 1.15), capsule([0, 4.2, 0], [0.25, 5.5, 0], 0.55, 0.12));
-    return sculpt(drop, { bounds: [-2.8, -0.4, -2.8, 2.8, 6, 2.8], cell: 0.15, color, ao: 0.5, aoDistance: 0.5 });
+    return sculpt(drop, { bounds: [-2.8, -0.4, -2.8, 2.8, 6, 2.8], cell: 0.21, color, ao: 0.5, aoDistance: 0.5 });
   }
   if (piece === 'hat') {
     const puffs = blend(0.22, sphere(0, 1.25, 0, 0.68), sphere(0.62, 1.1, 0, 0.52), sphere(-0.62, 1.1, 0, 0.52), sphere(0, 1.12, 0.52, 0.52), sphere(0, 1.12, -0.52, 0.52));
     return fuse(
-      sculpt(puffs, { bounds: [-1.4, 0.3, -1.3, 1.4, 2.2, 1.3], cell: 0.12, color: WHITE, ao: 0.6, aoDistance: 0.3 }),
+      sculpt(puffs, { bounds: [-1.4, 0.3, -1.3, 1.4, 2.2, 1.3], cell: 0.16, color: WHITE, ao: 0.6, aoDistance: 0.3 }),
       tinted(new CylinderGeometry(0.82, 0.72, 0.8, 24), WHITE, place(0, 0.45, 0)),
       tinted(new CylinderGeometry(0.76, 0.76, 0.17, 24), 0xe5304a, place(0, 0.16, 0)),
     );
@@ -36,7 +36,7 @@ export function greasePiece(piece: GreasePiece, color: (x: number, y: number, z:
   ];
   const lumps: Sdf[] = path.map(([x, y, z, r]) => sphere(k * x, y, z, r));
   return fuse(
-    sculpt(blend(0.07, ...lumps), { bounds: [k < 0 ? -2.4 : -0.3, 1.2, 1.2, k < 0 ? 0.3 : 2.4, 3.1, 3], cell: 0.08, color: 0xfffdf2, ao: 0.45, aoDistance: 0.2 }),
+    sculpt(blend(0.07, ...lumps), { bounds: [k < 0 ? -2.4 : -0.3, 1.2, 1.2, k < 0 ? 0.3 : 2.4, 3.1, 3], cell: 0.11, color: 0xfffdf2, ao: 0.45, aoDistance: 0.2 }),
     ball(0.15, WHITE, k * 0.5, 1.56, 2.55), ball(0.11, WHITE, k * 1.3, 1.62, 2.3), ball(0.09, WHITE, k * 1.98, 2.1, 1.85),
   );
 }
