@@ -8,6 +8,7 @@ import { K_BRUTE, KINDS } from '../../sim/pools';
 import { LEAP_LOAD } from '../../sim/spans';
 import { Catapults } from './catapults';
 import { Kitchen } from './kitchen';
+import { POOL_NIGHT, Poolside } from './poolside';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
@@ -85,6 +86,8 @@ export class GameView {
   private readonly wave = waveMesh(9.6);
   private readonly scenery: Scenery;
   private readonly kitchen: Kitchen;
+  /** La Piscina is only built by somebody who gets there. */
+  private poolside?: Poolside;
   private readonly catapults: Catapults;
   private readonly things: Things;
   private readonly cascade: Cascade;
@@ -244,9 +247,14 @@ export class GameView {
     this.game = game;
     this.track = new Track(game.level);
     const kitchen = game.level.world === 2;
-    this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
-    this.scenery.group.visible = !kitchen;
+    const night = game.level.world === 3;
+    this.stage.setWorld(night ? POOL_NIGHT : kitchen ? KITCHEN : BATHROOM);
+    this.scenery.group.visible = !kitchen && !night;
     this.kitchen.group.visible = kitchen;
+    if (night && !this.poolside) this.stage.scene.add((this.poolside = new Poolside()).group);
+    if (this.poolside) this.poolside.group.visible = night;
+    // Purple on a blue night gets lost: there the Grime wears a lilac rim.
+    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = night ? this.poolside!.grime : this.rubber;
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
     this.forks.load(this.track.forks, kitchen);
@@ -642,6 +650,7 @@ export class GameView {
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
     this.kitchen.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.cascade.active);
     this.catapults.update(s, game.load, time, this.seaY);
+    if (this.poolside?.group.visible) this.poolside.update(s, game.level.length - 4, this.seaY, (at) => this.at(at).x, this.at(s).y, time, this.cascade.active, portrait, this.reducedMotion);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.

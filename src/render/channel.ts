@@ -28,19 +28,23 @@ export const CHANNEL_VERTEX = `#include <begin_vertex>
   transformed.x += bendX(-(modelMatrix * vec4(transformed, 1.)).z);
   vW = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
-export interface ChannelLook { water: WaterLook; rim: [number, number] }
+export interface ChannelLook { water: WaterLook; rim: [number, number]; /** The rims are lanes of cork floats that light up as they are reached. */ lanes?: boolean }
+
+/** How far down the channel the lane floats have been reached; one for every stretch. */
+export const laneFront = { value: 0 };
 
 export class Channel {
   readonly group = new Group();
   readonly uniforms = channelUniforms();
   readonly water: WaterMaterial;
-  private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() } };
+  private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() }, uLanes: { value: 0 }, uFront: laneFront };
   private readonly rims: Mesh;
 
   constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
     this.water = waterMaterial(cells, look.water, field, this.uniforms);
     this.stripes.cA.value.set(look.rim[0]);
     this.stripes.cB.value.set(look.rim[1]);
+    this.stripes.uLanes.value = look.lanes ? 1 : 0;
     const surface = new Mesh(shapes.surface, this.water);
     surface.receiveShadow = true;
     surface.frustumCulled = false;
@@ -55,6 +59,7 @@ export class Channel {
     this.water.repaint!(look.water);
     this.stripes.cA.value.set(look.rim[0]);
     this.stripes.cB.value.set(look.rim[1]);
+    this.stripes.uLanes.value = look.lanes ? 1 : 0;
   }
 
   set(p: Piece, s: number): void {
@@ -79,10 +84,20 @@ export class Channel {
       p.vertexShader = p.vertexShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
         .replace('#include <begin_vertex>', CHANNEL_VERTEX);
-      p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 cA, cB;${CHANNEL_GLSL}`)
+      p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 cA, cB; uniform float uLanes, uFront; vec3 laneLight;${CHANNEL_GLSL}`)
         .replace('#include <color_fragment>', `if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} - .15) discard;
           float seg = vW.z / 3.2; float f = fract(seg), aa = fwidth(seg) * 1.5; float st = smoothstep(.5 - aa, .5 + aa, f) * (1. - smoothstep(1. - aa, 1., f));
-          diffuseColor.rgb = mix(cA, cB, st); float seam = min(min(abs(f - .5), f), 1. - f); diffuseColor.rgb *= mix(.72, 1., smoothstep(0., .05, seam));`)
+          diffuseColor.rgb = mix(cA, cB, st); float seam = min(min(abs(f - .5), f), 1. - f); diffuseColor.rgb *= mix(.72, 1., smoothstep(0., .05, seam));
+          laneLight = vec3(0.);
+          if (uLanes > .5) {
+            // Floats threaded on a rope, in sections of one colour that switch on as the flock gets near.
+            float cork = -vW.z / .9, section = floor(-vW.z / 6.3), c = fract(cork), ca = fwidth(cork) * 1.2;
+            float body = smoothstep(.08 - ca, .08 + ca, c) * (1. - smoothstep(.92 - ca, .92 + ca, c));
+            vec3 tone = mod(section, 2.) < 1. ? cA : cB;
+            diffuseColor.rgb = tone * mix(.02, .13, body);
+            laneLight = tone * body * mix(.08, .45, clamp((uFront + 14. - section * 6.3) / 3., 0., 1.));
+          }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += laneLight;')
         .replace('#include <normal_fragment_maps>', 'float sg = fract(vW.z / 1.6) - .5; normal = normalize(normal + (viewMatrix * vec4(0., 0., sg * abs(sg) * 1.5, 0.)).xyz);');
     };
     m.customProgramCacheKey = () => 'rim';
