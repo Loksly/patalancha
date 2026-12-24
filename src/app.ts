@@ -134,7 +134,8 @@ export class App {
     const target = typeof got === 'string' ? undefined : got.target;
     // A course, or a level this version does not have, comes from a later one.
     const level = target?.kind === 'level' ? LEVELS.find((l) => l.id === target.id) : undefined;
-    if (this.view && this.mode !== 'menu') this.menu();
+    // Home first: it is where a bad link ends, and it takes the run in the water off.
+    if (this.view) this.menu();
     if (typeof got === 'string' || !level) {
       this.say(t(got === 'broken' ? 'dare.broken' : 'dare.newer'));
       return;
