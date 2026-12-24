@@ -4,12 +4,12 @@
  */
 import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import { Herd, toyMaterial } from '../materials';
-import { donut, drinks, divingBoard, flamingo, garland, garlandBulbs, mattress, palm, palmBulbs } from '../poolDecor';
+import { donut, drinks, divingBoard, flamingo, garland, garlandBulbs, lounger, mattress, palm, palmBulbs } from '../poolDecor';
 import type { WorldLook } from '../stage';
 
 export const POOL_NIGHT: WorldLook = {
   sky: [0x14104a, 0x6a48b8], fog: 0x1d1760, sun: 0xfff2ea, sunPower: 2.1, ambient: [0xd8dcff, 0x4830a0, 0.95],
-  channel: { shallow: 0x1f90e0, deep: 0x0a3fae, glow: 0x70e8ff, flow: 2.2, scale: 1, halfWidth: 4.7, shine: 0.07 },
+  channel: { shallow: 0x3f5ce0, deep: 0x1e1a90, glow: 0x30fff0, flow: 2.2, scale: 1, halfWidth: 4.7, shine: 0.08, lines: 0.45 },
   // Never seen: the pool below is drawn by Poolside.
   sea: { shallow: 0x123a90, deep: 0x081c58, glow: 0x2f80e0, flow: 0.35, scale: 0.34, halfWidth: 0 },
   rim: [0x10d8ff, 0xff20c0], lanes: true, table: true,
@@ -115,12 +115,29 @@ function lamp(): MeshStandardMaterial {
   return m;
 }
 
+/**
+ * Strings of lights pass high over the game: they melt away before they get between the camera and the
+ * flock, and the next one only shows up once it is well ahead.
+ */
+function fading(m: MeshStandardMaterial): MeshStandardMaterial {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.transparent = true;
+  m.onBeforeCompile = (s, gl) => {
+    base.call(m, s, gl);
+    s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float away = length(vViewPosition);
+      gl_FragColor.a *= smoothstep(17., 25., away) * (1. - smoothstep(46., 58., away));`);
+  };
+  m.customProgramCacheKey = () => `${key.call(m)}-fading`;
+  return m;
+}
+
 /** The toy rubber of the Grime with a lilac light round its edge. */
 function rimmed(): MeshStandardMaterial {
   const m = toyMaterial(), base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, gl) => {
     base.call(m, s, gl);
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += vec3(.95, .5, 1.) * pow(1. - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.) * .5 + diffuseColor.rgb * .06;
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += vec3(.95, .5, 1.) * pow(1. - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.) * .25 + diffuseColor.rgb * .03;
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `${key.call(m)}-night`;
@@ -147,6 +164,7 @@ export class Poolside {
   private readonly boards: Herd;
   private readonly garlands: Herd;
   private readonly bulbs: Herd;
+  private readonly loungers: Herd;
   private readonly all: Herd[];
 
   constructor() {
@@ -158,14 +176,15 @@ export class Poolside {
     this.palms = herd(palm(), 16);
     this.palmLights = herd(palmBulbs(), 16, lit);
     this.boards = herd(divingBoard(), 3);
-    this.garlands = herd(garland(), 6);
-    this.bulbs = herd(garlandBulbs(), 6, lit);
-    this.all = [...this.floats, this.palms, this.palmLights, this.boards, this.garlands, this.bulbs];
+    this.garlands = herd(garland(), 3, fading(new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })));
+    this.bulbs = herd(garlandBulbs(), 3, fading(lamp()));
+    this.loungers = herd(lounger(), 1);
+    this.all = [...this.floats, this.palms, this.palmLights, this.boards, this.garlands, this.bulbs, this.loungers];
     this.pool = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), water(this.time, this.moonX));
     this.group.add(this.wall, this.behind, this.pool, ...this.all.map((h) => h.mesh));
   }
 
-  /** `near` is the flock distance, `deck` the height of the channel there; nothing stands past `until`. */
+  /** `near` is the flock distance, `deck` the height of the channel there; `until` is the finish, past which only the party round the tub stands. */
   update(near: number, until: number, seaY: number, centre: (s: number) => number, deck: number, time: number, arriving: boolean, portrait: boolean, reduced: boolean): void {
     // With less motion the lights and the water hold still.
     const t = reduced ? 0 : time, end = far(portrait), x0 = centre(near);
@@ -207,14 +226,30 @@ export class Poolside {
       if (s > until || s > near + end - 6) continue;
       this.boards.put(centre(s) + side * 13, seaY, -s, side > 0 ? Math.PI : 0, 0, 0, 1);
     }
-    for (let k = Math.floor((near - 12) / 34); k < (near + end) / 34; k++) {
-      const s = k * 34 + 20;
-      if (s < 0 || s > until || s > near + end - 4) continue;
-      // Hung from the height of the channel, so a climb or a fall never drags them through it.
-      const y = deck - 9;
-      this.garlands.put(centre(s), y, -s, 0, 0, 0, 1);
-      this.bulbs.put(centre(s), y, -s, 0, 0, 0, 1);
+    // One string at a time, hung from the height of the channel so a climb or a fall never drags it through.
+    const lift = portrait ? 7 : 4.5;
+    for (let k = Math.floor((near - 12) / 62); k < (near + end) / 62; k++) {
+      const s = k * 62 + 30;
+      if (s < 0 || s > until - 20) continue;
+      this.garlands.put(centre(s), deck - 9 + lift, -s, 0, 0, 0, 1);
+      this.bulbs.put(centre(s), deck - 9 + lift, -s, 0, 0, 0, 1);
     }
+    if (near + end > until) this.poolParty(until, seaY, centre(until), t);
     for (const h of this.all) { h.commit(); h.mesh.visible = h.mesh.count > 0; }
+  }
+
+  /** Round the tub at the finish: two palms, somewhere to lie down, floats and a string of lights. */
+  private poolParty(finish: number, seaY: number, x: number, t: number): void {
+    const z = -(finish + 12), bob = Math.sin(t * 0.9) * 0.15;
+    for (const side of [-1, 1]) {
+      const yaw = side > 0 ? Math.PI : 0;
+      this.palms.put(x + side * 9.5, seaY, z + 4, yaw, 0, 0, 0.95);
+      this.palmLights.put(x + side * 9.5, seaY, z + 4, yaw, 0, 0, 0.95);
+    }
+    this.loungers.put(x - 8.2, seaY, z - 3.5, 0.7, 0, 0, 1);
+    this.floats[0]!.put(x + 8.4, seaY + bob, z - 2.5, -1.9, 0, 0, 0.85);
+    this.floats[3]!.put(x + 6.8, seaY - bob, z - 8, 0, 0, 0, 0.8);
+    this.garlands.put(x, seaY + 1, z + 5, 0, 0, 0, 1);
+    this.bulbs.put(x, seaY + 1, z + 5, 0, 0, 0, 1);
   }
 }

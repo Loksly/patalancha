@@ -107,6 +107,19 @@ export function divingBoard(): BufferGeometry {
   return fuse(...parts);
 }
 
+export function lounger(): BufferGeometry {
+  const frame = 0x8fa4e8, parts: BufferGeometry[] = [tinted(new CylinderGeometry(3.2, 3.5, 0.6, 24), 0x7a5cc0, place(0, 0.3, 0))];
+  for (const x of [-1, 1]) {
+    parts.push(tinted(tube([[x, 0.6, 2.6], [x, 1.5, 2.3], [x, 1.5, -0.6], [x, 1.5, -1], [x, 3.1, -2.6]], 0.14, 30, 7), frame));
+    for (const z of [1.8, -1]) parts.push(tinted(new CylinderGeometry(0.12, 0.12, 1, 8), frame, place(x, 1, z)));
+  }
+  for (let i = 0; i < 5; i++) parts.push(tinted(new CapsuleGeometry(0.3, 1.7, 3, 8), i % 2 ? 0xfff4fa : 0xff5cb8, place(0, 1.7, 2 - i * 0.66, 0, 0, FLAT)));
+  for (let i = 0; i < 3; i++) parts.push(tinted(new CapsuleGeometry(0.3, 1.7, 3, 8), i % 2 ? 0xfff4fa : 0xff5cb8, place(0, 2.05 + i * 0.47, -1.45 - i * 0.47, 0, 0, FLAT)));
+  parts.push(ball(1.1, 0x40d8ff, 2.3, 1.2, -1.2, 1, 0.55, 1), tinted(new CylinderGeometry(0.1, 0.1, 5.4, 8), 0xffe0b0, place(-2.4, 3.3, -1.2)),
+    tinted(new ConeGeometry(2.6, 1.2, 10, 1, true), 0xff7a3d, place(-2.4, 6.1, -1.2)));
+  return fuse(...parts);
+}
+
 /** A string of lights from one side of the channel to the other: poles at +-`SPAN`, origin on the water. */
 export const SPAN = 12;
 const sag = (x: number): number => 14.6 - 2.6 * (1 - (x / SPAN) ** 2);
@@ -117,13 +130,15 @@ export function garland(): BufferGeometry {
     return [x, sag(x), 0];
   });
   return fuse(
-    tinted(tube(wire, 0.045, 40, 4), 0x40305c),
-    ...[-SPAN, SPAN].map((x) => tinted(new CylinderGeometry(0.18, 0.26, 15, 10), 0x6a58b8, place(x, 7.5, 0))));
+    tinted(tube(wire, 0.05, 40, 4), 0x1a2a80),
+    // Long enough to stand in the pool however high the string is hung.
+    ...[-SPAN, SPAN].map((x) => tinted(new CylinderGeometry(0.18, 0.26, 23, 10), 0x2c2a78, place(x, 3.5, 0))));
 }
 
 export function garlandBulbs(): BufferGeometry {
   return fuse(...Array.from({ length: 23 }, (_, i) => {
     const x = -SPAN + ((i + 1) * SPAN * 2) / 24;
-    return tinted(new SphereGeometry(0.2, 7, 5), [0xffd860, 0xff58c8, 0x48e8ff][i % 3]!, place(x, sag(x) - 0.24, 0, 0, 0, 0, 1, 1.25, 1));
+    // No pink over the channel: there it reads as pearls.
+    return tinted(new SphereGeometry(0.2, 7, 5), (Math.abs(x) > 7 ? [0xffb020, 0xff58c8, 0x20d8ff] : [0xffb020, 0x20d8ff])[i % (Math.abs(x) > 7 ? 3 : 2)]!, place(x, sag(x) - 0.24, 0, 0, 0, 0, 1, 1.25, 1));
   }));
 }
