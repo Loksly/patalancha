@@ -168,7 +168,15 @@ const windup: Effect = (rig, out, p) => {
   for (let i = 0; i < 3; i++) tone(rig, out, { at: p.at + i * 0.035, type: 'square', from: 700 + i * 160, to: 600 + i * 160, peak: 0.055 * p.level, attack: 0.002, decay: 0.025 });
 };
 
+/** One more duck out of the jacuzzi: a little bell, climbing as they add up. */
+const plin: Effect = (rig, out, p) => {
+  const f = 784 * Math.pow(2, p.step / 24);
+  tone(rig, out, { at: p.at, from: f, peak: 0.13 * p.level, attack: 0.003, decay: 0.16 });
+  tone(rig, out, { at: p.at, from: f * 2.76, peak: 0.02 * p.level, attack: 0.002, decay: 0.06 });
+};
+
 export const EFFECTS = {
+  plin,
   hose, blow, toss, soak, squeak, bloop, windup,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),

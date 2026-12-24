@@ -31,6 +31,7 @@ export class Cascade {
   /** Where the last stretch of channel lies. */
   private readonly origin = new Vector3();
   private fill = 0;
+  private fizz = 0;
   private level = 0;
   time = -1;
   /** Ducks that have splashed into the tub, for whoever wants to hear them. */
@@ -113,6 +114,17 @@ export class Cascade {
     fx.lift = o.y;
     const surface = this.surface(), skipped = this.time >= CASCADE_SECONDS;
     if (skipped) this.level = this.fill;
+    // Three stars switch the jets on: the flock stays in for a soak.
+    const jets = game.stars === 3 && this.level > this.fill * 0.7;
+    if (jets && (this.fizz -= dt) <= 0) {
+      this.fizz = 0.05;
+      const z = this.tub.position.z;
+      for (const side of [-1, 1]) for (const end of [-1, 1]) {
+        const x = o.x + side * (TUB.width / 2 - 1) + (Math.random() - 0.5) * 0.9, back = z + end * (TUB.depth / 2 - 1) + (Math.random() - 0.5) * 0.9;
+        fx.bubble(x, surface + 0.15, back, 0.25 + Math.random() * 0.45);
+      }
+      fx.bubble(o.x + (Math.random() - 0.5) * (TUB.width - 2), surface + 0.1, z + (Math.random() - 0.5) * (TUB.depth - 2), 0.2 + Math.random() * 0.3);
+    }
     this.jumpers.forEach((j, i) => {
       const swim = 0.45, t = this.time - j.delay;
       let x = j.x0, y = 0, z = j.z0, pitch = 0, yaw = 0;
@@ -123,7 +135,7 @@ export class Cascade {
           if (!skipped && i % 3 === 0) { fx.bubble(j.x1 + o.x, surface + 0.3, j.z1, 0.45); fx.sparkle(j.x1 + o.x, surface + 0.3, j.z1, WHITE); }
         }
         x = j.x1; z = j.z1;
-        y = surface + Math.sin(time * 4 + j.phase) * 0.12 - 0.12;
+        y = surface + Math.sin(time * (jets ? 9 : 4) + j.phase) * (jets ? 0.24 : 0.12) - 0.12;
         yaw = Math.sin(time * 1.7 + j.phase) * 0.45;
       } else if (t > swim) {
         const u = (t - swim) / FALL;

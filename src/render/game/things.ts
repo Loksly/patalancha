@@ -10,6 +10,8 @@ import { GateSet, iconTexture, labelTexture, TONES, type GateDraw, type GateIcon
 import { Herd } from '../materials';
 import { bathBombGeometry } from '../models';
 import { brushGeometry, doorGeometry, drainGroup, finishGroup, pearlGeometry, toyBoxGeometry } from '../props';
+import { poolGroup } from '../pool';
+import type { Bath } from '../../sim/jacuzzi';
 import type { Labels } from './labels';
 import type { Offset } from './track';
 
@@ -24,7 +26,7 @@ export class Things {
   readonly group = new Group();
   private readonly gates: GateSet;
   private readonly pearls: Herd;
-  private readonly nodes = new Map<Block | Hazard | HordeItem, Object3D>();
+  private readonly nodes = new Map<Block | Hazard | HordeItem | Bath, Object3D>();
   private finish?: Group;
   private readonly props = new Group();
   /** Seconds since a gate was used or a block was hit. */
@@ -71,7 +73,7 @@ export class Things {
     return this.shape(`bomb${palette[0]}`, () => bathBombGeometry(...palette, 'game'));
   }
 
-  private node<K extends Block | Hazard | HordeItem>(key: K, make: () => Object3D): Object3D {
+  private node<K extends Block | Hazard | HordeItem | Bath>(key: K, make: () => Object3D): Object3D {
     let node = this.nodes.get(key);
     if (!node) {
       this.nodes.set(key, (node = make()));
@@ -196,6 +198,13 @@ export class Things {
         mesh.rotation.z = Math.sin(time * 2 + i) * 0.04;
       }
       if (game && ahead < 45) labels.tag(`block${b.s}:${b.x}`, String(Math.ceil(b.hp)), `hp ${b.type}`, b.x + o.x, o.y + (b.type === 'soap' ? 1.3 : 2.15), -b.s, camera, since < 0.2 ? 1.25 - since : 1);
+    }
+
+    for (const bath of stock.baths) {
+      const { w, length } = bath.item, mid = bath.s + length / 2;
+      if (mid - s < -length - 6 || bath.s - s > 70) continue;
+      const node = this.node(bath, () => poolGroup(w, length, this.rubber)), o = at(mid);
+      node.position.set(bath.x + o.x, o.y, -mid);
     }
 
     for (const h of stock.hazards) {

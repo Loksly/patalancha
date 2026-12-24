@@ -9,6 +9,7 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 
 /* Text that follows things in the scene. */
 .count, .hp, .float, .mark, .charge, .pill, .delta, .weak { position: absolute; left: 0; top: 0; font-family: 'Lilita One', system-ui, sans-serif; white-space: nowrap; line-height: 1; will-change: transform; color: var(--white); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink); }
+.count.soak { font-size: clamp(30px, 8vmin, 54px); color: #8ff0ff; }
 .count.tub { font-size: clamp(48px, 13vmin, 92px); color: var(--yellow); }
 .pill { z-index: 3; display: flex; align-items: center; gap: .18em; padding: .12em .5em .12em .3em; border-radius: 1em; background: linear-gradient(#2a4fa8, #16306b); border: 3px solid var(--white); box-shadow: 0 4px 0 rgba(6, 20, 60, .45); font-size: clamp(24px, 6.4vmin, 40px); -webkit-text-stroke: 0; text-shadow: none; }
 .pill svg { width: 1.1em; height: 1.1em; }

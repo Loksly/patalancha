@@ -33,7 +33,8 @@ export const SKIN_PALETTE: Record<SkinId, SkinPalette> = {
 };
 
 /** The rubber duck. It looks towards -Z, the way the flock swims, and floats with y = 0 at the bottom. */
-export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game'): BufferGeometry {
+/** `relaxed`: the eyes shut in two happy arcs, for the jacuzzi. */
+export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxed = false): BufferGeometry {
   const pal = SKIN_PALETTE[skin];
   const cell = CELL[lod], seg = SEG[lod];
   let body = blend(0.2,
@@ -53,7 +54,8 @@ export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game'): Buffe
   parts.push(sculpt(beak, {
     bounds: [-0.3, 0.65, -0.9, 0.3, 1.05, -0.3], cell: lod === 'hero' ? 0.026 : lod === 'game' ? 0.06 : lod === 'mid' ? 0.072 : 0.09, color: pal.beak, ao: 0.4,
   }));
-  if (lod !== 'far') for (const s of [-1, 1]) {
+  if (relaxed) for (const s of [-1, 1]) parts.push(tinted(new TorusGeometry(0.075, 0.022, 5, 10, Math.PI), 0x15131f, place(s * 0.165, 0.985, -0.55, -0.15, s * -0.35)));
+  else if (lod !== 'far') for (const s of [-1, 1]) {
     parts.push(ball(0.078, 0x15131f, place(s * 0.165, 1.0, -0.505, 0, 0, 0, 0.8, 1.15, 0.6), seg));
     parts.push(ball(0.026, 0xffffff, place(s * 0.165 + 0.022, 1.035, -0.553), Math.max(5, seg >> 1)));
   }

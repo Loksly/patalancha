@@ -60,6 +60,8 @@ export class GameView {
   private readonly plopped = new Set<number>();
   private told = false;
   private readonly orbit = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** Ducks with their eyes shut, in a jacuzzi: plain and in the skin worn. */
+  private readonly sleepers: [Herd, Herd];
   private readonly roles: Herd[];
   private readonly near: Herd[];
   private readonly far: Herd[];
@@ -133,6 +135,7 @@ export class GameView {
     this.mates = herd(this.duck(mate), 140);
     this.model = herd(this.duck('classic'), 1);
     this.kings = later(['patosaurio', mate], 100);
+    this.sleepers = [later(['sleeper', 'classic'], 200), later(['sleeper', mate], 80)];
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
     this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900));
     this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false));
@@ -165,7 +168,7 @@ export class GameView {
   }
 
   private herds(): Herd[] {
-    return [this.ducks, this.mates, this.kings, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
+    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -181,6 +184,7 @@ export class GameView {
     this.skin = skin;
     this.mates.shape(this.duck(skin));
     this.forge.order(['patosaurio', skin], (g) => this.kings.shape(g));
+    this.forge.order(['sleeper', skin], (g) => this.sleepers[1].shape(g));
     this.lighten(this.mates, 'low', ['duck', skin, 'far']);
   }
 
@@ -428,6 +432,9 @@ export class GameView {
       case Ev.Win:
         this.cascade.start(game, this.stage.camera, this.look);
         break;
+      case Ev.Soak:
+        for (let k = 0; k < 2; k++) fx.bubble(x + (Math.random() - 0.5) * 3, 0.8 + Math.random(), z + (Math.random() - 0.5) * 3, 0.25 + Math.random() * 0.25);
+        break;
       case Ev.Weapon:
         this.hop = 0.55;
         this.labels.change(t(`weapon_${WEAPONS[e.a]!}`) + (e.b === 2 ? ' ×2' : ''), 'toy');
@@ -605,6 +612,13 @@ export class GameView {
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - 0.9;
     if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
+    // What the soak has given, counting up over the pool.
+    game.baths.forEach((bath, k) => {
+      const mid = bath.s + bath.item.length / 2;
+      if (!bath.gained || mid - s < -bath.item.length / 2 - 2 || mid - s > 30) return;
+      const at = this.at(mid);
+      this.labels.tag(`bath${k}`, `+${bath.gained}`, 'count soak', bath.x + at.x + Math.sign(bath.x) * bath.item.w * 0.35, at.y + 2.6, -mid, camera);
+    });
     for (const i of game.brutes) {
       const ahead = e.s[i]! - s;
       if (ahead > 48) continue;
@@ -673,11 +687,20 @@ export class GameView {
         jump = jump * (air ? 0.25 : 0.5) + (born?.lift ?? 0);
         if (born && !born.size) continue;
       }
-      const herd = tier ? this.kings : role ? this.roles[role - 1]! : id % 5 === 4 || i === captain ? this.mates : this.ducks;
-      const px = x + drift + spread, py = lift + bob * 0.045 + jump;
+      // In the jacuzzi: eyes shut, head back, bobbing up and down with the bubbles.
+      const soaking = b.bath[i] === 1;
+      let float = 0;
+      if (soaking) {
+        float = Math.sin(time * 3.1 + id * 2.1) * 0.13 - 0.06;
+        pitch = 0.2 + Math.sin(time * 2.3 + id) * 0.08;
+        roll = Math.sin(time * 1.9 + id * 3) * 0.14;
+      }
+      const skinned = id % 5 === 4 || i === captain;
+      const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
+      const px = x + drift + spread, py = lift + bob * 0.045 + jump + float * (tier ? 2 : 1);
       herd.put(px, py, z, yaw, pitch, roll, size, size * squash, white);
-      if (moving && !air && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
-      const dye = moving && !air && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
+      if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
+      const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
   }
