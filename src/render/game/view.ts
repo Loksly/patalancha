@@ -691,7 +691,8 @@ export class GameView {
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
     this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, { s, portrait, calm: this.reducedMotion });
-    this.forks.update(s, time, dt, (at) => this.at(at).y);
+    const span = game.level.blackout;
+    this.forks.update(s, time, dt, (at) => this.at(at).y, !!span && s >= span[0] && s < span[1], this.reducedMotion);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting) this.things.hideFinish();
