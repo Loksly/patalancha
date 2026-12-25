@@ -69,6 +69,8 @@ export interface Game {
   /** Enemies already swept by the current wave. */
   swept: Uint8Array;
   kills: number; pearlCount: number; stars: number;
+  /** The fraction of a point of life not yet handed to a newcomer, and newcomers that found no room. */
+  lifeOwed: number; dropped: number;
   scratch: Int32Array; targets: Int16Array; bodyScratch: Float32Array;
 }
 
@@ -87,10 +89,10 @@ export function createGame(level: Level, o: Options = {}): Game {
     forks: [], leaps: [], baths: [], choices: [], air: null, landed: 0, load: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
-    kills: 0, pearlCount: 0, stars: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),
+    kills: 0, pearlCount: 0, stars: 0, lifeOwed: 0, dropped: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),
   };
   for (const item of [...level.items].sort((a, b) => a.s - b.s)) materialise(g, item);
-  if (level.boss) g.boss = createBoss(level, DIFFICULTY[difficulty].grime * mods.grimeHp);
+  if (level.boss) g.boss = createBoss(level, DIFFICULTY[difficulty].grime * mods.grimeHp * mods.bigLife);
   addDucks(g, level.start + mods.startBonus);
   layout(g, true);
   g.events.clear();

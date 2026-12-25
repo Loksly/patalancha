@@ -8,7 +8,7 @@
 
 ![The +1 row against the horde, two bath bombs going off, and the flock pouring into the bathtub](docs/img/game.jpg)
 
-> 🚧 **In development.** The whole first world is playable, six levels with waterfalls to jump, paths to choose and the first boss, and so is the second, La Cocina (the kitchen), with Chef Grasa waiting at the end. After them the road goes on with generated courses at the level of your rank, plus profiles, tactics, skins, sound and offline play. Still to come: two more worlds, the first of them a neon pool party at night.
+> 🚧 **In development.** The whole first world is playable, six levels with waterfalls to jump, paths to choose and the first boss, and so is the second, La Cocina (the kitchen), with Chef Grasa waiting at the end. After them the road goes on with generated courses at the level of your rank, plus an endless river, profiles, tactics, skins, sound and offline play. Still to come: two more worlds, the first of them a neon pool party at night.
 
 Grow your flock through soap-film gates until a hundred ducklings melt into a crowned **patosaurio**, a boss of your own, pick up bath toys that work as weapons (a hose, water balloons, bouncing soap, bubbles), switch formation on the fly, set off bath bombs that dye the water, and save your **Avalanche!** for the right moment. Every run moves your duck along a winding journey, from egg to rubber, bronze, gold and beyond, with sixteen badges to earn on the way. Halfway down, the channel ends in a waterfall, or splits around an islet: the blue sign is the calm way, the orange one is harder and pays better. A jacuzzi on one side lets the ducks rest and multiply, as long as you can do without their shooting.
 
@@ -31,6 +31,10 @@ The drain comes out in **La Cocina**: a tablecloth as big as a field, a wooden s
 ![Chef Grasa behind the lid of his pot, tugging at his stuck fork, and split into two halves that take turns](docs/img/chef.jpg)
 
 At the end waits **Chef Grasa**, a giant drop of frying oil in a chef's hat. The lid of a pot covers half of him and his fork comes down on the other half, which is the only one you can hurt.
+
+![Two locks on the endless river: ducks jumping to safety on both docks, and the choice of an upgrade before the far gate opens](docs/img/lock.jpg)
+
+**The endless river** is the one for records: how many ducks can you bring to safety before the Grime stops you? The river goes from lock to lock. Every duck that reaches one is safe for good, you pick an upgrade that lasts the whole trip, and a fresh handful of volunteers sets off against a tougher Grime. Leave at any lock and carry on another day.
 
 **The wave of the day** is one course for everybody each day, with two tactics already chosen. A duck sticker on the calendar for every day you beat, and nothing lost on the days you do not play.
 
@@ -55,7 +59,7 @@ The full design is in [docs/DESIGN.md](docs/DESIGN.md) (Spanish).
 
 ## En español
 
-Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir, el primer jefe y el tobogán de agua, y el segundo, La Cocina, con Chef Grasa al final. Después, recorridos generados que no se acaban, y además la ola del día, fantasmas, retos por enlace, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
+Una avalancha de patitos de goma, con su propio jefe, el patosaurio, contra la Mugre: el juego que prometen los anuncios, pero de verdad. Libre, sin anuncios, sin compras y sin rastreo. **[Juega aquí](https://loksly.github.io/patalancha/)**: ya está el primer mundo entero, con cascadas, caminos a elegir, el primer jefe y el tobogán de agua, y el segundo, La Cocina, con Chef Grasa al final. Después, recorridos generados que no se acaban, y además el río sin fin, la ola del día, fantasmas, retos por enlace, perfiles, tácticas, aspectos, sonido y juego sin conexión. El [diseño completo](docs/DESIGN.md) está en español.
 
 ## License
 

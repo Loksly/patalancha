@@ -1,5 +1,5 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
-import { Color, Vector3, BufferGeometry, type ShaderMaterial } from 'three';
+import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
@@ -11,7 +11,7 @@ import type { World } from '../../parts';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
-import { clock, Herd, toyMaterial } from '../materials';
+import { clock, Herd, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
@@ -39,6 +39,8 @@ import { Weapons } from './weapons';
 import { WEAPONS } from '../../sim/weapons/state';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xe9e4fa), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
+/** The splats of a tougher Grime, by its tone. */
+const TONE_SPLAT = [null, new Color(0xffa8d4), new Color(0x5a4210)] as const;
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff), VIOLET = new Color(0xc98aff);
 /** How long a fireduck's throwing gesture lasts. */
 const THROW_SECONDS = 0.45;
@@ -54,11 +56,31 @@ const SWING = 1.25;
 /** Past this many, nobody looks at them one by one. A margin keeps the choice from flickering. */
 const crowded = (was: boolean, n: number, from: number): boolean => n > (was ? from * 0.85 : from);
 
+/** What someone else may add to the channel: it can have the herds, and take the flock off the water. */
+export interface AsideScene {
+  game: Game; s: number; time: number; dt: number; fx: Fx; ducks: Herd; mates: Herd;
+  labels: Labels; camera: PerspectiveCamera; at: (s: number) => Offset; calm: boolean;
+}
+export interface Aside {
+  readonly group: Group;
+  readonly hidesFlock: boolean;
+  /** How far past the finish the channel goes on, for it to stand on. */
+  readonly past: number;
+  /** How far to move the picture up and to the left, as shares of the screen, to clear a panel. */
+  readonly shift: { x: number; y: number };
+  draw(scene: AsideScene): void;
+  labels(scene: AsideScene): void;
+}
+
 export class GameView {
   readonly stage: Stage;
+  /** While there is one, a finished stretch is not celebrated with the bathtub: it has an end of its own. */
+  private aside?: Aside;
   private readonly fx: Fx;
   private readonly labels: Labels;
   private readonly rubber = toyMaterial();
+  private readonly tone = { value: 0 };
+  private readonly grimy = toyMaterial({ tone: this.tone });
   private readonly ducks: Herd;
   private readonly mates: Herd;
   /** The patosaurios. */
@@ -144,9 +166,9 @@ export class GameView {
     this.stage.gl.info.autoReset = false;
     this.labels = new Labels(overlay);
     this.fx = new Fx(this.stage.field, quality === 'low' ? 0.5 : 1);
-    const herd = (g: BufferGeometry, cap: number, shadows = true) => new Herd(g, this.rubber, cap, shadows);
+    const herd = (g: BufferGeometry, cap: number, shadows = true, material = this.rubber) => new Herd(g, material, cap, shadows);
     // What the menu does not show is sculpted afterwards.
-    const later = (recipe: Recipe, cap: number, shadows = true) => this.forge.later(herd(new BufferGeometry(), cap, shadows), recipe);
+    const later = (recipe: Recipe, cap: number, shadows = true, material = this.rubber) => this.forge.later(herd(new BufferGeometry(), cap, shadows, material), recipe);
     this.ducks = herd(duckGeometry('classic'), 460);
     this.skin = mate;
     this.mates = herd(this.duck(mate), 140);
@@ -154,9 +176,9 @@ export class GameView {
     this.kings = later(['patosaurio', mate], 100);
     this.sleepers = [later(['sleeper', 'classic'], 200), later(['sleeper', mate], 80)];
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
-    this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900));
-    this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false));
-    this.brutes = later(['grime', 'gunk', 'hero'], 6);
+    this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900, true, this.grimy));
+    this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false, this.grimy));
+    this.brutes = later(['grime', 'gunk', 'hero'], 6, true, this.grimy);
     this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
     this.lighten(this.ducks, 'mid', ['duck', 'classic', 'mid']);
     this.lighten(this.ducks, 'low', ['duck', 'classic', 'far']);
@@ -241,6 +263,13 @@ export class GameView {
     this.worlds.set(world, { boss, scenery });
   }
 
+  setAside(aside: Aside | undefined): void {
+    if (aside === this.aside) return;
+    if (this.aside) this.stage.scene.remove(this.aside.group);
+    if (aside) this.stage.scene.add(aside.group);
+    this.aside = aside;
+  }
+
   get gpuMs(): number { return this.stage.timer.ms; }
 
   resize(w: number, h: number, dpr: number): void {
@@ -261,6 +290,7 @@ export class GameView {
     this.told = false;
     this.hush = 0;
     this.game = game;
+    this.tone.value = toneOf(game.mods.grimeLife);
     this.track = new Track(game.level);
     const kitchen = game.level.world === 2;
     this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
@@ -302,6 +332,8 @@ export class GameView {
   /** Lays the channel, its falls and whatever stands on them out again, after a level load or a fork. */
   private relay(game: Game): void {
     const { pieces, lips } = this.track!.layout(game.choices);
+    // A lock stands on the channel, which has to reach its far gate.
+    if (this.aside) for (const p of pieces) if (p.to > game.level.length) p.to = game.level.length + this.aside.past;
     this.stage.setPieces(pieces);
     this.falls.set(lips);
     this.scenes?.lips(lips);
@@ -362,7 +394,7 @@ export class GameView {
     fx.lift = y;
     switch (e.type) {
       case Ev.Kill: {
-        const kind = e.id, color = GRIME_COLOR[kind]!, cause = e.b as Cause;
+        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
         if (kind === K_BRUTE) {
           for (let k = 0; k < 5; k++) fx.bathBomb(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 2.2, [0xc24bff, 0xff7ae0]);
           for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6, y);
@@ -537,7 +569,7 @@ export class GameView {
         break;
       case Ev.Win:
         this.rival.finish(game, fx, this.reducedMotion);
-        this.cascade.start(game, this.stage.camera, this.look);
+        if (!this.aside) this.cascade.start(game, this.stage.camera, this.look);
         break;
       case Ev.Soak:
         for (let k = 0; k < 2; k++) fx.bubble(x + (Math.random() - 0.5) * 3, 0.8 + Math.random(), z + (Math.random() - 0.5) * 3, 0.25 + Math.random() * 0.25);
@@ -626,16 +658,22 @@ export class GameView {
     for (const h of this.herds()) h.begin();
     if (this.shown) this.drawModel(s);
     else {
-      if (!this.cascade.active) this.drawFlock(game, alpha, s);
-      this.drawDrops(game, alpha);
+      if (!this.cascade.active && !this.aside?.hidesFlock) this.drawFlock(game, alpha, s);
+      // In a lock the sim stands still: droplets in flight would hang in the air.
+      if (!this.aside?.hidesFlock) this.drawDrops(game, alpha);
     }
-    this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active);
+    this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active && !this.aside?.hidesFlock);
     this.drawGrime(game, alpha, fx, s);
     this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
     this.rival.draw(game, s, time, dt, (at, route, out) => this.track!.offset(at, route, out));
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings);
+    const aside = this.aside && !this.shown ? { game, s, time, dt, fx: this.fx, ducks: this.ducks, mates: this.mates, labels: this.labels, camera: this.stage.camera, at: this.at, calm: this.reducedMotion } : undefined;
+    if (aside) {
+      this.cascade.group.visible = false;
+      this.aside!.draw(aside);
+    }
     this.falls.update(s, dt, this.fx, this.seaY);
     this.ducks.light = crowded(this.ducks.light, this.ducks.size, 70);
     const grime = this.near.reduce((n, h) => n + h.size, 0), heavy = crowded(this.near[0]!.light, grime, 130);
@@ -665,21 +703,23 @@ export class GameView {
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
+    else this.clear();
     camera.updateMatrixWorld();
     if (this.cascade.active) this.cascade.aim(camera);
 
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
-    if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx);
+    if (this.scenery.group.visible) this.scenery.update(s, time, this.aside ? Infinity : game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, !!this.aside);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
-    if (fighting) this.things.hideFinish();
+    if (fighting || aside) this.things.hideFinish();
     this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
-    if (!this.shown) this.tags(game, fx, s);
+    if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
+    if (aside) this.aside!.labels(aside);
     this.rival.tag(s, this.labels, camera);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
@@ -939,6 +979,14 @@ export class GameView {
     }
     const dye = wakeColor(trail, this.frameCount >> 3, t);
     if (dye && this.frameCount % 4 === 0) this.stage.field.dye(Math.cos(t * 2) * 1.4, -s + Math.sin(t * 2) * 1.4, 0.8, dye, 0.5);
+  }
+
+  private shifted = false;
+  private clear(): void {
+    const { x = 0, y = 0 } = this.aside?.shift ?? {}, camera = this.stage.camera, w = this.width, h = this.height;
+    if (x || y) camera.setViewOffset(w, h, x * w, y * h, w, h);
+    else if (this.shifted) camera.clearViewOffset();
+    this.shifted = !!(x || y);
   }
 
   /** Camera on the wardrobe duck, shifted to the part of the screen the drawer leaves free. */

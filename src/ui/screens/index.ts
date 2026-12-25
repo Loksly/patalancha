@@ -2,7 +2,7 @@
 import { t } from '../../i18n';
 import { h } from '../dom';
 import { home, who } from './home';
-import type { Ctx, Dare, ResultData, SlideData, ScreenName, View } from './kit';
+import type { Ctx, Dare, LockData, ResultData, RiverEndData, SlideData, ScreenName, View } from './kit';
 import type { Level } from '../../sim/types';
 import { prep } from './prep';
 import { pause, result } from './result';
@@ -14,6 +14,7 @@ export type { AppActions, ResultData, ScreenName } from './kit';
 const PART_OF: Partial<Record<ScreenName, PartName>> = {
   journey: 'menus', levels: 'menus', wardrobe: 'menus', records: 'menus', showcase: 'menus', settings: 'menus', about: 'menus', challenge: 'menus', wave: 'menus',
   drain: 'slide', slide: 'slide',
+  river: 'river', lock: 'river', riverEnd: 'river',
 };
 
 export class Screens {
@@ -24,6 +25,8 @@ export class Screens {
   private outcome?: ResultData;
   private dare?: Dare;
   private ridden?: SlideData;
+  private locked?: LockData;
+  private swum?: RiverEndData;
   /** Set when a newer version of the game is waiting to be applied. */
   set update(apply: () => void) { this.ctx.update = apply; }
   private readonly ctx: Ctx;
@@ -62,6 +65,16 @@ export class Screens {
   slideResult(data: SlideData): void {
     this.ridden = data;
     this.show('slide');
+  }
+
+  lock(data: LockData): void {
+    this.locked = data;
+    this.show('lock');
+  }
+
+  riverEnd(data: RiverEndData): void {
+    this.swum = data;
+    this.show('riverEnd');
   }
 
   challenge(dare: Dare): void {
@@ -119,8 +132,9 @@ export class Screens {
 
   private mount(name: ScreenName, level?: Level, animate = true): void {
     const c = this.ctx;
-    const menus = parts.get('menus'), slide = parts.get('slide');
+    const menus = parts.get('menus'), slide = parts.get('slide'), river = parts.get('river');
     const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slide!.slideResult(c, this.ridden!) : name === 'drain' ? slide!.drain(c)
+      : name === 'river' ? river!.river(c) : name === 'lock' ? river!.lock(c, this.locked!) : name === 'riverEnd' ? river!.riverEnd(c, this.swum!)
       : name === 'challenge' ? menus!.challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
       : name === 'who' ? who(c) : name === 'home' ? home(c) : name === 'pause' ? pause(c) : menus![name](c);
     this.current = { name, level, view };

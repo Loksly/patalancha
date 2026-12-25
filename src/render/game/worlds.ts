@@ -24,7 +24,8 @@ export interface WorldScenery {
   readonly groups: Group[];
   show(on: boolean): void;
   lips(lips: readonly Lip[]): void;
-  update(game: Game, time: number, seaY: number, at: (s: number) => Offset, arriving: boolean, fx: Fx): void;
+  /** `endless`: the channel goes on past the finish, and the surroundings with it. */
+  update(game: Game, time: number, seaY: number, at: (s: number) => Offset, arriving: boolean, fx: Fx, endless: boolean): void;
 }
 
 export interface WorldPart {
