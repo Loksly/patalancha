@@ -1,4 +1,5 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
+import { Ahead } from '../ahead';
 import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
@@ -411,24 +412,24 @@ export class GameView {
     return this.forge.settled();
   }
 
-  private readonly readying = new Map<string, Promise<void>>();
-  private slideKey?: string;
+  private readonly slideAhead = new Ahead();
+  private readonly finaleAhead = new Ahead();
   /** Whether `slide` would start without a hitch. */
-  slideReady(home: boolean): boolean { return this.slideKey === `${this.skin}.${home}`; }
+  slideReady(home: boolean): boolean { return this.slideAhead.is(`${this.skin}.${home}`); }
   /** Sculpts, builds and compiles the slide ahead of its ride, standing aside while `hold` says so. */
   readySlide(run: Slide, home: boolean, hold?: () => boolean): Promise<void> {
-    const key = `${this.skin}.${home}`;
-    if (this.slideKey === key) return Promise.resolve();
-    let done = this.readying.get(key);
-    if (!done) this.readying.set(key, done = (async () => {
+    return this.slideAhead.make(`${this.skin}.${home}`, async (urgent) => {
       const show = this.orderSlide(home);
       await this.sculpture();
       show.load(run, this.reducedMotion, this.stage.level === 'low', home);
-      await this.stage.warmScene(show.scene, show.camera, () => this.stage.repaint(), hold);
-      this.slideKey = key;
-      this.readying.delete(key);
-    })());
-    return done;
+      await this.stage.warmScene(show.scene, show.camera, () => this.stage.repaint(), urgent, hold);
+    });
+  }
+
+  /** The player is waiting for one of the above: no more going easy on the frames. */
+  hurry(): void {
+    this.slideAhead.hurry();
+    this.finaleAhead.hurry();
   }
 
   /** `home`: the one after the last boss, which climbs. */
@@ -459,20 +460,17 @@ export class GameView {
     }
     return show;
   }
-  private finaleMade?: { skin: SkinId; done: Promise<void> };
   /** Sculpts and compiles the last scene ahead of its opening; `riding`: the slide is what is on screen. */
   readyFinale(Scene: typeof Finale, riding: () => boolean): Promise<void> {
-    if (this.finaleMade?.skin !== this.skin) this.finaleMade = { skin: this.skin, done: this.makeFinale(Scene, riding) };
-    return this.finaleMade.done;
-  }
-  private async makeFinale(Scene: typeof Finale, riding: () => boolean): Promise<void> {
-    const show = this.orderFinale(Scene);
-    await this.sculpture();
-    // The reflections are part of what the shaders are built for.
-    show.start();
-    // Made during the ride, as a rule: its picture is put back over each draw.
-    const slide = this.sliding;
-    await this.stage.warmScene(show.scene, show.camera, () => (slide && riding() ? this.stage.gl.render(slide.scene, slide.camera) : this.stage.repaint()));
+    return this.finaleAhead.make(this.skin, async (urgent) => {
+      const show = this.orderFinale(Scene);
+      await this.sculpture();
+      // The reflections are part of what the shaders are built for.
+      show.start();
+      // Made during the ride, as a rule: its picture is put back over each draw.
+      const slide = this.sliding;
+      await this.stage.warmScene(show.scene, show.camera, () => (slide && riding() ? this.stage.gl.render(slide.scene, slide.camera) : this.stage.repaint()), urgent);
+    });
   }
   finale(Scene: typeof Finale): Finale {
     this.labels.clear();

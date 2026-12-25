@@ -169,16 +169,20 @@ export class Stage {
   }
   /**
    * Compiles another scene and draws it once, a piece at a time: asked for all at once, the driver
-   * holds everything else up for over a second. `redraw` paints over each draw before the browser
+   * holds everything else up for over a second. That is the price of going straight on when `urgent`. `redraw` paints over each draw before the browser
    * shows anything.
    */
-  async warmScene(scene: Scene, camera: Camera, redraw: () => void, hold?: () => boolean): Promise<void> {
+  async warmScene(scene: Scene, camera: Camera, redraw: () => void, urgent: () => boolean, hold?: () => boolean): Promise<void> {
     const meshes: Mesh[] = [];
     scene.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
     // Asked for one a frame and waited for together: the driver builds several side by side.
     const each = async (piece: (one: Mesh, alone: () => () => void) => void): Promise<void> => {
       for (const one of meshes) {
-        do await nextFrame(); while (hold?.());
+        // Nobody waiting: a piece a frame. Somebody is: all of it, one after another.
+        while (!urgent()) {
+          await nextFrame();
+          if (!hold?.()) break;
+        }
         // Only this one, hidden or not, and as if it had something to draw; the returned call undoes it.
         piece(one, () => {
           const undo: (() => void)[] = [];
@@ -199,6 +203,8 @@ export class Stage {
       restore();
     });
     await Promise.all(built);
+    // Waited for, its first picture draws them all at once soon enough.
+    if (urgent()) return;
     await each((_, alone) => {
       const restore = alone();
       this.gl.render(scene, camera);

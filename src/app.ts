@@ -223,9 +223,10 @@ export class App {
       await new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 500 }) : setTimeout(done, 200)));
       // Nobody is waiting yet: a failure here is dealt with when the part is wanted.
       await parts.load(part).catch(() => {});
+      // A slide already due is wanted before the worlds are.
+      if (part === 'slide') void this.readyNext();
     }
     await this.settleWorlds();
-    await this.readyNext();
   }
 
   /** Make the slide that is due while nobody is in a hurry: its start is then only a change of picture. */
@@ -383,7 +384,11 @@ export class App {
     const run = nextRun(this.store.profile, LEVELS);
     if (run.kind === 'slide') {
       // The first time, a line says why the water is running away.
-      if (!this.store.profile.rides) this.screens.show('drain');
+      if (!this.store.profile.rides) {
+        this.screens.show('drain');
+        // Made while the line is read.
+        void this.readyNext();
+      }
       else this.slide(run.rank, run.n);
       return;
     }
@@ -458,6 +463,7 @@ export class App {
       void this.view.readySlide(createSlide(slideFor(rank, n)), home).then(() => {
         if (visit === this.screens.visit) this.slide(rank, n, home);
       });
+      this.view.hurry();
       return;
     }
     if (!this.slideHud) {
@@ -525,6 +531,7 @@ export class App {
       this.ride = undefined;
       this.ending = { show: this.view.finale(got.Finale), words, head: head! };
     });
+    this.view.hurry();
   }
 
   private frameFinale(): void {

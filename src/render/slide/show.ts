@@ -178,8 +178,9 @@ export class SlideShow {
     const built = `${def.seed}.${def.lip}.${calm}.${home}`;
     if (built !== this.builtFor) {
       this.unload();
-      this.builtFor = built;
       this.build(course, def);
+      // Only once whole: a build that broke halfway is done again.
+      this.builtFor = built;
     }
     course.frame(def.length + 3, this.g);
     this.landing.copy(this.g.at).setY(course.frame(def.lip, this.f).at.y - DROP);
