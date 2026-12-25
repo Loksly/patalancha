@@ -1,0 +1,37 @@
+/* The curtain of foam that hides the change of stretch: it rises from the water and drains back into it. */
+.foam-curtain {
+  position: fixed; inset: -60px 0 0; z-index: 5; pointer-events: none; transform: translateY(105%); transition: transform .4s ease-in;
+  background:
+    radial-gradient(circle at 50% 100%, #fff 0 68%, transparent 71%) 0 0 / 90px 120px repeat-x,
+    radial-gradient(circle at 30% 30%, rgb(190 232 255 / .9) 0 9px, transparent 11px) 0 80px / 74px 66px,
+    radial-gradient(circle at 70% 60%, rgb(190 232 255 / .7) 0 15px, transparent 17px) 20px 100px / 118px 96px,
+    linear-gradient(transparent 0 59px, #eef9ff 60px);
+}
+.foam-curtain.on { transform: translateY(0); }
+body.calm .foam-curtain { transform: none; opacity: 0; transition: opacity .4s; }
+body.calm .foam-curtain.on { opacity: 1; }
+
+.count.lock { font-size: clamp(26px, 7vmin, 48px); color: var(--yellow); }
+
+/* The lock: the water stays in sight above the two doors. */
+.screen.lock { place-items: end center; }
+.screen.lock .panel { margin: auto auto 0; gap: 8px; }
+.lock-done { font-weight: 800; }
+.lock-harder { font: 400 clamp(19px, 5vmin, 24px) 'Lilita One', system-ui, sans-serif; color: #9c1430; }
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.btn.door { background: linear-gradient(#ffe85c, #ffb300); box-shadow: 0 6px 0 #c46a00, 0 10px 18px rgba(120, 60, 0, .3); padding: 10px 6px; min-height: 92px; }
+.door span { display: flex; flex-direction: column; gap: 2px; }
+.door b { font: 400 clamp(19px, 5.2vmin, 26px) 'Lilita One', system-ui, sans-serif; }
+.door small { font-size: 13px; }
+
+.river-record { font: 400 clamp(18px, 5vmin, 24px) 'Lilita One', system-ui, sans-serif; color: #c46a00; }
+.river-run { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; }
+.picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; list-style: none; font-weight: 800; font-size: 13px; }
+.picks li { background: #ffe27a; border-radius: 12px; padding: 1px 9px; }
+
+@media (min-aspect-ratio: 5/4) {
+  .screen.lock { place-items: center end; padding-right: calc(3vw + var(--safe-r)); background: none; }
+  .screen.lock .panel { margin: auto 0 auto auto; width: min(100%, 340px); }
+  .count.lock { margin-left: 0; }
+}
+@media (max-height: 560px) { .btn.door { min-height: 64px; padding: 6px 4px; } .screen.lock h2 { font-size: 28px; } }

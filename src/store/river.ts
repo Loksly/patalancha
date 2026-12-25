@@ -29,6 +29,8 @@ export interface RiverRun {
   difficulty: Difficulty;
   /** As `tacticBits` packs them. */
   tactics: number;
+  /** The record when the river was begun: what has to be passed. */
+  mark: number;
 }
 
 export interface River {
@@ -44,14 +46,14 @@ const whole = (v: unknown, max: number): v is number => typeof v === 'number' &&
 /** A run is kept only if every part of it could have happened: a doubtful one is better forgotten. */
 function cleanRun(v: unknown): RiverRun | null {
   if (!isObject(v)) return null;
-  const { seed, stretch, safe, picks, choosing, charge, pearls, difficulty, tactics } = v;
+  const { seed, stretch, safe, picks, choosing, charge, pearls, difficulty, tactics, mark } = v;
   if (!whole(seed, 0xffffffff) || !whole(stretch, RIVER_MOST_STRETCHES) || !whole(safe, MOST_SAFE)) return null;
-  if (!whole(charge, MOST_SAFE) || !whole(pearls, MOST_PEARLS) || !isTacticBits(tactics)) return null;
+  if (!whole(charge, MOST_SAFE) || !whole(pearls, MOST_PEARLS) || !isTacticBits(tactics) || !whole(mark, MOST_SAFE)) return null;
   if (difficulty !== 'splash' && difficulty !== 'normal' && difficulty !== 'storm') return null;
   if (!Array.isArray(picks) || picks.length > stretch || typeof choosing !== 'boolean') return null;
   const list = picks.filter((p): p is Door => DOORS.includes(p as Door));
   if (list.length !== picks.length || DOORS.some((p) => list.filter((q) => q === p).length > DOOR_MAX[p])) return null;
-  return { seed, stretch, safe, picks: list, choosing, charge, pearls, difficulty, tactics };
+  return { seed, stretch, safe, picks: list, choosing, charge, pearls, difficulty, tactics, mark };
 }
 
 export function cleanRiver(v: unknown): River {

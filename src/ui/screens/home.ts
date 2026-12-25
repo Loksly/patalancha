@@ -39,13 +39,20 @@ export function home(ctx: Ctx): View {
       `tile wave-tile${p.days.includes(today.date) ? ' done' : ''}`, () => ctx.go('wave'), { 'data-key': 'wave' })
     : null;
 
+  // The river opens once the plug is out; a run left half way says where.
+  const river = ctx.levels.some((l) => l.boss === 'plug' && p.stars[String(l.id)])
+    ? button(h('span', {}, h('b', {}, t(p.river.run ? 'river.resume' : 'river.title')), h('small', {}, p.river.run ? t('river.stretchN', { n: p.river.run.stretch + 1 }) : p.river.best.safe ? t('river.safe', { n: p.river.best.safe }) : t('river.new'))),
+      'tile river-tile', () => ctx.go('river'), { 'data-key': 'river' })
+    : null;
+
   const panel = h('div', { class: 'home-main' },
     card,
     h('h1', {}, t('title')), h('p', { class: 'tagline' }, t('subtitle')),
     main(button(`▶  ${t('play')}`, 'primary big', ctx.actions.next, { 'data-key': 'play' })),
     h('div', { class: `roads${wave ? ' two' : ''}` },
       button(h('span', {}, h('b', {}, t('journey')), h('small', {}, `${rank} · ${t('tileN', { n: here.tile })}`)), 'tile journey-tile', () => ctx.go('journey')),
-      ...(wave ? [wave] : [])),
+      ...(wave ? [wave] : []),
+      ...(river ? [river] : [])),
     h('div', { class: 'tiles' },
       button(t('wardrobe'), 'tile', () => ctx.go('wardrobe')),
       button(t('levels'), 'tile', () => ctx.go('levels')),

@@ -115,6 +115,8 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
 .roads b { font: 400 1.1em 'Lilita One', system-ui, sans-serif; white-space: nowrap; }
 .roads small { font-size: .7em; }
 .roads.two b { font-size: clamp(16px, 4.4vmin, 21px); }
+.roads .river-tile { grid-column: 1 / -1; background: linear-gradient(#c9f4ff, #8fdcff); }
+.roads .river-tile span { flex-direction: row; justify-content: center; align-items: baseline; gap: 8px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 360px); }
 .cards { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .card b { display: block; font: 400 24px 'Lilita One', system-ui, sans-serif; }

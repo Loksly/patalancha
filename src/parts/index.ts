@@ -10,6 +10,7 @@ export interface Parts {
   slide: typeof import('./slide');
   world1: typeof import('./world1');
   world2: typeof import('./world2');
+  river: typeof import('./river');
 }
 export type PartName = keyof Parts;
 export type World = 1 | 2;
@@ -19,10 +20,11 @@ export const parts = createLoader<Parts>({
   slide: () => import('./slide'),
   world1: () => import('./world1'),
   world2: () => import('./world2'),
+  river: () => import('./river'),
 });
 
 /** In the order they are likely to be wanted. */
-export const ALL_PARTS: readonly PartName[] = ['menus', 'slide', 'world1', 'world2'];
+export const ALL_PARTS: readonly PartName[] = ['menus', 'slide', 'world1', 'world2', 'river'];
 export const WORLD_PARTS: Readonly<Record<World, 'world1' | 'world2'>> = { 1: 'world1', 2: 'world2' };
 
 /** The world whose part a level cannot be played without, if any. */

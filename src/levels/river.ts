@@ -126,8 +126,8 @@ export function startStretch(run: RiverRun, bosses: readonly Level[]): Game {
   return g;
 }
 
-export const newRun = (seed: number, difficulty: RiverRun['difficulty'], tactics: number): RiverRun =>
-  ({ seed: seed >>> 0, stretch: 0, safe: 0, picks: [], choosing: false, charge: 0, pearls: 0, difficulty, tactics });
+export const newRun = (seed: number, difficulty: RiverRun['difficulty'], tactics: number, mark = 0): RiverRun =>
+  ({ seed: seed >>> 0, stretch: 0, safe: 0, picks: [], choosing: false, charge: 0, pearls: 0, difficulty, tactics, mark });
 
 /** A stretch swum: its ducks reach the bank, and a door waits. */
 export function cross(run: RiverRun, g: Game): RiverRun {

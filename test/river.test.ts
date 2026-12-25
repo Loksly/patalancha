@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { themeOf } from '../src/levels/courses';
 import { arrived, choose, countOf, cross, crowdOf, newRun, offer, SPLASH_END, startStretch, stretchOf } from '../src/levels/river';
-import { beatenBosses, endRiver, FEATHERS_PER_STRETCH, keepRiver, riverOpen } from '../src/progress/river';
+import { beatenBosses, endRiver, FEATHERS_PER_STRETCH, keepRiver, noteStretch, riverOpen } from '../src/progress/river';
+import { emptyRun } from '../src/progress/tracker';
 import { createBot, step, type BotKind } from '../src/sim';
 import { DIFFICULTY } from '../src/sim/state';
 import { spawnGrime } from '../src/sim/grime';
@@ -125,11 +126,18 @@ describe('a run', () => {
     keepRiver(p, run);
     expect([p.river.best.safe, p.river.run]).toEqual([80, run]);
     const lost = won(run, 0);
-    const end = endRiver(p, run, 0, lost);
+    const end = endRiver(p, run, lost);
     expect(end).toEqual({ safe: 80, stretches: 1, pearls: 14, feathers: FEATHERS_PER_STRETCH, record: true });
     expect([p.river.run, p.river.best, p.pearls, p.feathers]).toEqual([null, { safe: 80, stretches: 1 }, 14, 15]);
-    expect(endRiver(p, newRun(1, 'normal', 0), p.river.best.safe).record).toBe(false);
+    expect(endRiver(p, newRun(1, 'normal', 0, p.river.best.safe)).record).toBe(false);
     expect(p.river.best.safe).toBe(80);
+  });
+
+  it('counts what happens in the water, and no win', () => {
+    const p = newProfile('a');
+    const medals = noteStretch(p, { ...emptyRun(), kills: 1500, ducks: 160, chain: 3, left: 2, formations: 7 }, LEVELS);
+    expect([p.stats.kills, p.stats.ducks, p.stats.wins, p.stats.close, p.stats.shifter]).toEqual([1500, 160, 0, -1, 0]);
+    expect(medals.map((m) => m.id).sort()).toEqual(['broom', 'domino', 'patosaur']);
   });
 
   it('opens once the plug is out', () => {
@@ -166,7 +174,7 @@ describe('the river in a save', () => {
     for (const bad of [
       7, 'x', [], { ...run, seed: -1 }, { ...run, stretch: 1.5 }, { ...run, safe: '9' }, { ...run, picks: ['gold'] },
       { ...run, picks: Array(6).fill('rate'), stretch: 9 }, { ...run, picks: ['rate', 'rate', 'rate', 'rate'] },
-      { ...run, difficulty: 'hard' }, { ...run, tactics: 1e9 }, { ...run, choosing: 1 }, { ...run, charge: null },
+      { ...run, difficulty: 'hard' }, { ...run, mark: -1 }, { ...run, mark: undefined }, { ...run, tactics: 1e9 }, { ...run, choosing: 1 }, { ...run, charge: null },
     ]) expect(cleanRiver({ best, run: bad }), JSON.stringify(bad)).toEqual({ best, run: null });
     for (const bad of [null, 3, { best: { safe: -1, stretches: 0 } }, { best: 'all' }]) expect(cleanRiver(bad)).toEqual({ best: { safe: 0, stretches: 0 }, run: null });
   });
