@@ -64,6 +64,8 @@ export interface AsideScene {
 export interface Aside {
   readonly group: Group;
   readonly hidesFlock: boolean;
+  /** How far past the finish the channel goes on, for it to stand on. */
+  readonly past: number;
   /** How far to move the picture up and to the left, as shares of the screen, to clear a panel. */
   readonly shift: { x: number; y: number };
   draw(scene: AsideScene): void;
@@ -330,6 +332,8 @@ export class GameView {
   /** Lays the channel, its falls and whatever stands on them out again, after a level load or a fork. */
   private relay(game: Game): void {
     const { pieces, lips } = this.track!.layout(game.choices);
+    // A lock stands on the channel, which has to reach its far gate.
+    if (this.aside) for (const p of pieces) if (p.to > game.level.length) p.to = game.level.length + this.aside.past;
     this.stage.setPieces(pieces);
     this.falls.set(lips);
     this.scenes?.lips(lips);

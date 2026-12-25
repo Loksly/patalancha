@@ -85,9 +85,9 @@ export class RiverTrip {
 
   private load(): void {
     const run = this.run!, started = performance.now();
-    this.host.put(startStretch(run, this.bosses()));
     this.show.reset();
     this.host.view().setAside(this.show);
+    this.host.put(startStretch(run, this.bosses()));
     this.active = true;
     this.stall = performance.now() - started;
     this.host.say(t('river.stretchN', { n: run.stretch + 1 }));

@@ -130,6 +130,7 @@ export class RiverShow implements Aside {
   }
 
   get hidesFlock(): boolean { return this.locking; }
+  readonly past = DOCK_L + 6;
 
   /** A new stretch: nothing of the last lock stays. */
   reset(): void {
