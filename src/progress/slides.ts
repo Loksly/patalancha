@@ -15,3 +15,11 @@ export function slidesDue(p: Profile, levels: readonly Level[]): string[] {
   const ends = Array.from({ length: LAST_RANK }, (_, r) => r).filter((r) => tile >= r * TILES_PER_RANK + TILES_PER_RANK - 1);
   return [...beaten.map((l) => `boss${l.id}`), ...ends.map((r) => `rank${r}`)].filter((id) => !p.slid.includes(id));
 }
+
+/** The boss after whose slide the flock is home: the last level of the game. */
+export const HOME_BOSS = 24;
+/** Whether the slide that is due goes home. Never, while that level is not in the list. */
+export const homeDue = (p: Profile, levels: readonly Level[]): boolean => slidesDue(p, levels).includes(`boss${HOME_BOSS}`);
+/** Whether the player has been home, and may watch the end again. */
+export const beenHome = (p: Profile, levels: readonly Level[]): boolean =>
+  levels.some((l) => l.id === HOME_BOSS && l.boss) && p.slid.includes(`boss${HOME_BOSS}`);

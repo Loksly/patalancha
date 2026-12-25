@@ -13,7 +13,7 @@ export type { AppActions, ResultData, ScreenName } from './kit';
 /** The screens that come with a later part of the game, and which. */
 const PART_OF: Partial<Record<ScreenName, PartName>> = {
   journey: 'menus', levels: 'menus', wardrobe: 'menus', records: 'menus', showcase: 'menus', settings: 'menus', about: 'menus', challenge: 'menus', wave: 'menus',
-  drain: 'slide', slide: 'slide',
+  drain: 'slide', slide: 'slide', finale: 'slide',
   river: 'river', lock: 'river', riverEnd: 'river',
 };
 
@@ -133,7 +133,7 @@ export class Screens {
   private mount(name: ScreenName, level?: Level, animate = true): void {
     const c = this.ctx;
     const menus = parts.get('menus'), slide = parts.get('slide'), river = parts.get('river');
-    const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slide!.slideResult(c, this.ridden!) : name === 'drain' ? slide!.drain(c)
+    const view = name === 'result' ? result(c, this.outcome!) : name === 'slide' ? slide!.slideResult(c, this.ridden!) : name === 'drain' ? slide!.drain(c) : name === 'finale' ? slide!.finale(c)
       : name === 'river' ? river!.river(c) : name === 'lock' ? river!.lock(c, this.locked!) : name === 'riverEnd' ? river!.riverEnd(c, this.swum!)
       : name === 'challenge' ? menus!.challenge(c, this.dare!) : name === 'prep' ? prep(c, level!, this.from)
       : name === 'who' ? who(c) : name === 'home' ? home(c) : name === 'pause' ? pause(c) : menus![name](c);

@@ -12,12 +12,22 @@ const END = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 const vec = (hex: number): string => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+/**
+ * On the slide home the sewer is left behind and morning comes: `uHome` says it is that one, `uMorning`
+ * how far up it has got.
+ */
+export const homeward = { uHome: { value: 0 }, uMorning: { value: 0 }, uRush: { value: 1 } };
 /** The sky as seen at height `h` of a direction: one gradient, wherever it is looked at from. */
 const SKY = `
+  uniform float uHome, uMorning;
   vec3 sky(float h){
     vec3 low = ${vec(SKY_LOW)};
     vec3 c = mix(low, vec3(0.9, 0.32, 0.55), smoothstep(-0.12, 0.3, h));
-    return mix(c, ${vec(SKY_TOP)}, smoothstep(0.1, 0.75, h));
+    c = mix(c, ${vec(SKY_TOP)}, smoothstep(0.1, 0.75, h));
+    if (uHome < 0.5) return c;
+    vec3 sewer = mix(${vec(0x4a2b7a)}, ${vec(0x170b33)}, smoothstep(-0.1, 0.6, h));
+    vec3 day = mix(${vec(0xfff0c4)}, ${vec(0x3fbdf5)}, smoothstep(-0.05, 0.6, h));
+    return mix(sewer, day, uMorning);
   }`;
 const fog = () => ({ uFog: { value: new Color(SKY_LOW) }, uTime: clock });
 
@@ -34,10 +44,10 @@ const pipeVertex = `
 
 export const troughMaterial = () => new ShaderMaterial({
   side: DoubleSide,
-  uniforms: fog(),
+  uniforms: { ...fog(), ...homeward, uLip: { value: 1 } },
   vertexShader: pipeVertex,
   fragmentShader: `
-    uniform float uTime;
+    uniform float uTime, uHome, uLip, uRush;
     varying vec3 vPipe;
     ${FOG}
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -53,6 +63,17 @@ export const troughMaterial = () => new ShaderMaterial({
         float streak = noise(vec2(a * 11.0, s * 0.22 - uTime * 4.0)) * noise(vec2(a * 23.0, s * 0.5 - uTime * 10.0));
         c += vec3(0.55, 0.85, 1.0) * smoothstep(0.36, 0.62, streak);
         c = mix(c, vec3(0.85, 0.97, 1.0), smoothstep(line - 0.07, line, side));
+        if (uHome > 0.5) {
+          // Lime out of the geyser, and clearer all the way up to the turquoise of the bathtub.
+          vec3 lime = mix(vec3(0.12, 0.32, 0.0), vec3(0.42, 0.78, 0.02), smoothstep(0.0, line, side)) + vec3(0.5, 0.75, 0.15) * smoothstep(0.36, 0.62, streak);
+          vec3 clear = mix(vec3(0.0, 0.5, 0.66), vec3(0.04, 0.82, 0.86), smoothstep(0.0, line, side)) + vec3(0.6, 0.9, 1.0) * smoothstep(0.36, 0.62, streak);
+          c = mix(lime, clear, smoothstep(0.1, 0.8, s / uLip));
+          // Arrowheads and streaks tearing up the climb, far faster than the flock: the water is going up.
+          float arrow = smoothstep(0.7, 0.98, fract((s + side * 7.0 - uTime * 30.0 * uRush) / 9.0));
+          float dart = smoothstep(0.55, 0.8, noise(vec2(a * 14.0, s * 0.13 - uTime * 5.5 * uRush)));
+          c += vec3(0.5, 0.6, 0.45) * (arrow * 0.55 + dart * 0.6 * uRush);
+          c = mix(c, vec3(0.9, 1.0, 0.95), smoothstep(line - 0.07, line, side));
+        }
       } else {
         // Walls of glossy plastic in broad bands, with a white seam that shows the speed.
         float band = step(0.5, fract(s / 16.0));
@@ -171,7 +192,7 @@ export const poolMaterial = (radius: number) => {
 
 /** The open sea, far below everything. It fades into the very colour of the sky behind, so no line parts them. */
 export const seaMaterial = () => new ShaderMaterial({
-  uniforms: { uTime: clock },
+  uniforms: { uTime: clock, ...homeward },
   vertexShader: 'varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `
     varying vec3 vWorld;
@@ -182,6 +203,8 @@ export const seaMaterial = () => new ShaderMaterial({
       float swell = sin(at.x * 0.11 + uTime * 0.7) * sin(at.y * 0.09 - uTime * 0.5);
       vec3 c = vec3(0.02, 0.27, 0.6) + vec3(0.0, 0.1, 0.12) * swell;
       c += vec3(0.25, 0.65, 0.85) * caustic(at * 0.16) * 0.45;
+      // Going home, what lies below is the sewer, and morning washes it out.
+      if (uHome > 0.5) c = mix(vec3(0.05, 0.02, 0.12) + vec3(0.12, 0.3, 0.0) * caustic(at * 0.12), c, uMorning);
       vec3 view = vWorld - cameraPosition;
       c = mix(c, sky(normalize(view).y), smoothstep(60.0, 320.0, length(view)));
       gl_FragColor = vec4(c, 1.0);
@@ -192,6 +215,7 @@ export const seaMaterial = () => new ShaderMaterial({
 export const skyMaterial = () => new ShaderMaterial({
   side: BackSide,
   depthWrite: false,
+  uniforms: homeward,
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     ${SKY}

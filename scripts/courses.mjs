@@ -1,6 +1,7 @@
 // Usage: npm run courses [-- --grow] — tries seeds with the bots and writes the good ones.
 // Without flags it fills the list up to its first size; --grow appends one more round. --fresh starts over,
 // which is refused once there is a list: it is published, and links and ghosts point at its entries.
+// --grow --pool appends to La Piscina's lists instead, for the ranks that offer them.
 import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, setPriority } from 'node:os';
@@ -18,17 +19,29 @@ const load = async () => {
 /** Themes by position, round after round: no two neighbours alike, the last and the first included. */
 const ROUNDS = [[0, 1, 2, 3, 4, 5, 6], [2, 0, 5, 1, 6, 3, 4], [1, 5, 3, 0, 2, 4, 6]];
 const TRIES = 60;
+/** La Piscina's: the ranks that offer them, the themes of one --grow by position, and the most on screen. */
+const POOL_RANKS = [5, 6, 7], POOL_ROUND = [0, 1, 2, 3, 0, 2, 1, 3, 1, 0, 3, 2, 1, 3], MOST_SEEN = 700;
+const poolOut = fileURLToPath(new URL('../src/levels/pool/approved.ts', import.meta.url));
 
 async function worker() {
   const { server, module } = await load();
   const { judge } = await module('levels/courses/accept.ts');
   const { buildCourse, openingOf } = await module('levels/courses/build.ts');
   const { levelPrint } = await module('ghost/recording.ts');
+  const { buildPool, openingOfPool } = await module('levels/pool/build.ts');
+  const { playLevel, routes } = await module('levels/balance.ts');
+  /** On top of the bots' verdict: nobody, however they play, sees more than a phone can draw or loses Grime to the cap. */
+  const fits = (level) => routes(level).every((route) => [['expert', 1], ['clumsy', 1], ['clumsy', 2], ['clumsy', 3], ['idle', 1]].every(([kind, n]) => {
+    const r = playLevel(level, kind, n, undefined, route);
+    return r.tide <= MOST_SEEN && !r.dropped;
+  }));
   process.on('message', (task) => {
     if (!task) { void server.close().then(() => process.disconnect()); return; }
-    const { job, rank, seed } = task;
-    const level = buildCourse(rank, seed), v = judge(level, rank);
-    process.send({ job, seed, why: v.why, found: v.ok && { seed, stars: v.stars, print: levelPrint(buildCourse(rank, seed, v.stars)), opening: openingOf(seed), wins: v.wins, played: v.played } });
+    const { job, rank, seed, pool } = task;
+    const build = pool ? buildPool : buildCourse;
+    const level = build(rank, seed), v = judge(level, rank);
+    const why = v.ok && pool && !fits(level) ? 'too crowded' : v.why;
+    process.send({ job, seed, why, found: !why && v.ok && { seed, stars: v.stars, print: levelPrint(build(rank, seed, v.stars)), opening: (pool ? openingOfPool : openingOf)(seed), wins: v.wins, played: v.played } });
   });
   process.send({});
 }
@@ -45,10 +58,10 @@ function queue(jobs, settled) {
       const job = open().sort((a, b) => (a.found.length + a.busy) / a.need - (b.found.length + b.busy) / b.need)[0];
       if (!job) return null;
       let seed;
-      do seed = job.k++ * 7 + job.theme; while (job.taken.includes(seed));
+      do seed = job.from + job.k++ * job.step + job.theme; while (job.taken.includes(seed));
       job.tried++;
       job.busy++;
-      return { job: jobs.indexOf(job), rank: job.rank, seed };
+      return { job: jobs.indexOf(job), rank: job.rank, seed, pool: job.step !== 7 };
     },
     done(m) {
       const job = jobs[m.job];
@@ -78,9 +91,18 @@ function arrange(themes, pools, before, used = new Set()) {
 async function main() {
   const began = Date.now(), flags = process.argv.slice(2);
   const { server, module } = await load();
-  const { openingOf } = await module('levels/courses/build.ts');
-  const published = (await module('levels/courses/approved.ts')).APPROVED;
+  const pool = flags.includes('--pool');
+  const openingOf = pool ? (await module('levels/pool/build.ts')).openingOfPool : (await module('levels/courses/build.ts')).openingOf;
+  const published = pool ? (await module('levels/pool/approved.ts')).APPROVED_POOL : (await module('levels/courses/approved.ts')).APPROVED;
+  const { EXTRA_FROM } = await module('levels/courses/extras.ts');
   await server.close();
+  if (pool && !flags.includes('--grow')) {
+    console.error('--pool only appends: npm run courses -- --grow --pool');
+    process.exitCode = 1;
+    return;
+  }
+  /** Themes of a list and how its seeds are spaced. */
+  const kinds = pool ? 4 : 7, first = pool ? EXTRA_FROM : 0;
   if (flags.includes('--fresh') && published.some((list) => list.length)) {
     console.error(`--fresh refused: the approved courses are published and frozen.
 Links and ghosts point at these seeds, so the list only grows (npm run courses -- --grow).
@@ -92,13 +114,14 @@ A change of content goes into a new version of the generator, next to this one.`
   const lists = Array.from({ length: 8 }, (_, r) => [...(old[r] ?? [])]);
   const size = 7 * ROUNDS.length;
   const jobs = [], slots = lists.map((list, rank) => {
-    const goal = flags.includes('--grow') ? list.length + 7 : Math.max(size, list.length);
+    const goal = pool ? (POOL_RANKS.includes(rank) ? list.length + POOL_ROUND.length : list.length)
+      : flags.includes('--grow') ? list.length + 7 : Math.max(size, list.length);
     const themes = [];
-    for (let i = list.length; i < goal; i++) themes.push(ROUNDS[Math.floor(i / 7) % ROUNDS.length][i % 7]);
-    for (let theme = 0; theme < 7; theme++) {
+    for (let i = list.length; i < goal; i++) themes.push(pool ? POOL_ROUND[i % POOL_ROUND.length] : ROUNDS[Math.floor(i / 7) % ROUNDS.length][i % 7]);
+    for (let theme = 0; theme < kinds; theme++) {
       const need = themes.filter((t) => t === theme).length;
       // Each rank starts from seeds of its own.
-      if (need) jobs.push({ rank, theme, need, taken: list.map((e) => e[0]), k: rank * 1000 + 1, tried: 0, busy: 0, found: [], why: {} });
+      if (need) jobs.push({ rank, theme, need, taken: list.map((e) => e[0]), from: first, step: kinds, k: rank * 1000 + (pool ? 0 : 1), tried: 0, busy: 0, found: [], why: {} });
     }
     return themes;
   });
@@ -107,7 +130,7 @@ A change of content goes into a new version of the generator, next to this one.`
   /** The courses of a rank, from the lowest good seeds of each of its jobs, or nothing if they do not fit yet. */
   const pick = (rank) => {
     const themes = slots[rank];
-    const pools = Array.from({ length: 7 }, (_, t) => {
+    const pools = Array.from({ length: kinds }, (_, t) => {
       const job = jobs.find((j) => j.rank === rank && j.theme === t);
       return job ? [...job.found].sort((a, b) => a.seed - b.seed).slice(0, job.need) : [];
     });
@@ -129,6 +152,7 @@ A change of content goes into a new version of the generator, next to this one.`
 
   const short = [];
   lists.forEach((list, rank) => {
+    if (pool && !POOL_RANKS.includes(rank)) return;
     let wins = 0, played = 0;
     const picked = pick(rank);
     if (!picked) short.push(`rank ${rank}: not enough seeds that fit`);
@@ -148,9 +172,10 @@ A change of content goes into a new version of the generator, next to this one.`
     console.log(`\nFAIL\n  ${short.join('\n  ')}`);
     process.exitCode = 1;
   } else {
-    const source = readFileSync(out, 'utf8');
-    const head = source.slice(0, source.indexOf('export const APPROVED'));
-    writeFileSync(out, `${head}export const APPROVED: readonly (readonly Entry[])[] = [\n${lists.map((l) => `  ${JSON.stringify(l)},\n`).join('')}];\n`);
+    const file = pool ? poolOut : out, name = pool ? 'APPROVED_POOL' : 'APPROVED';
+    const source = readFileSync(file, 'utf8');
+    const head = source.slice(0, source.indexOf(`export const ${name}`));
+    writeFileSync(file, `${head}export const ${name}: readonly (readonly Entry[])[] = [\n${lists.map((l) => `  ${JSON.stringify(l)},\n`).join('')}];\n`);
   }
   console.log(`${((Date.now() - began) / 1000).toFixed(0)} s with ${workers} processes`);
 }
