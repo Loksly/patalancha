@@ -1,7 +1,6 @@
 // Usage: npm run build && npm run smoke — the built game in a real browser, at a phone's size and a desktop's:
 // the menu, playing, a level that needs a later download, and playing again with no network, the river
-// included. Only the DOM is
-// read, as a player would. CHROME=<path> picks another browser.
+// included. And what is said when there are no graphics, or they are lost. Only the DOM is read, as a player would. CHROME=<path> picks another browser.
 //
 // A build machine has no graphics card, and drawing the game in software takes minutes. So the draw calls
 // are turned into nothing and the lowest quality is asked for: models are still sculpted and shaders still
@@ -135,6 +134,45 @@ async function run(browser, { name, width, height, touch }) {
   }
 }
 
+/** A browser without 3D, and one that takes the graphics away: both have to say so. */
+async function trouble(browser) {
+  const server = await serve(), began = Date.now();
+  const say = async (title, setUp) => {
+    const context = await browser.newContext({ viewport: { width: 357, height: 595 }, locale: 'es-ES' });
+    context.setDefaultTimeout(STEP_MS);
+    try {
+      const page = await context.newPage();
+      await setUp(page);
+      await page.waitForSelector(`.trouble:has-text("${title}")`);
+      await Promise.all([page.waitForEvent('load'), page.click('.trouble button')]);
+    } finally {
+      await context.close();
+    }
+  };
+  try {
+    await say('No se puede dibujar el juego', async (page) => {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /^webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+      });
+      await page.goto(server.url);
+    });
+    await say('Se han apagado los gráficos', async (page) => {
+      await page.goto(`${server.url}?q=low`);
+      // Once the game has sized it, the canvas has its context: asking any earlier would get in its way.
+      await page.waitForFunction(() => document.querySelector('canvas').width !== 300);
+      await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    });
+    console.log(`ok   no graphics (${((Date.now() - began) / 1000).toFixed(1)} s)`);
+    return true;
+  } catch (error) {
+    console.error(`FAIL no graphics: ${error.message.split('\n')[0]}`);
+    return false;
+  } finally {
+    await server.stop();
+  }
+}
+
 // Software rendering everywhere, so that a computer with a graphics card sees what the build machine sees.
 const browser = await chromium.launch({
   ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
@@ -145,6 +183,7 @@ const began = Date.now();
 const results = await Promise.all([
   run(browser, { name: '412x915 ', width: 412, height: 915, touch: true }),
   run(browser, { name: '1280x800', width: 1280, height: 800, touch: false }),
+  trouble(browser),
 ]);
 clearTimeout(deadline);
 await browser.close();
