@@ -10,6 +10,8 @@ export const enum Ev {
   BossBlock, BossBubble, BossTurn,
   /** The lid flies off, and is taken up again. */
   BossGong, BossLid,
+  /** The lights go out, or with `a` set come back. */
+  Blackout,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

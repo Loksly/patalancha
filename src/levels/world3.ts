@@ -99,3 +99,85 @@ export const LEVEL_15: Level = {
     pearls(380, 0, 10, 'wave'),
   ],
 };
+
+/** The channel closes in and two Grandullones keep a side each: one of them has to go to get by. */
+const narrow = (s: number, length: number, half = 2.9) => ({ t: 'narrow' as const, s, length, half });
+const pair = (s: number, left: number, right: number) => [-1.85, 1.85].map((x, i) => ({ t: 'brute' as const, s, x, hp: i ? right : left, hold: true }));
+
+export const LEVEL_16: Level = {
+  id: 16, world: 3, start: 40, length: 408, seed: 1616, stars: [98, 255],
+  tips: [{ s: 100, key: 'tip.narrow' }],
+  items: [
+    gate(26, L, add(40), { pair: 1601 }), gate(26, R, add(25), { pair: 1601 }),
+    horde(52, 0, 6.5, 140),
+    gate(72, L, mul(2), { pair: 1602 }), gate(72, R, add(30), { pair: 1602 }),
+    bomb(96, -2, 8), bomb(100, 2, 8),
+    horde(124, 0, 8.4, 300),
+    // The first squeeze: an easy one and a tough one.
+    narrow(140, 58),
+    pearls(150, 0, 12, 'wave'),
+    ...pair(178, 220, 440),
+    horde(190, 0, 5, 110),
+    pearls(202, 0, 8),
+    slider(214, 0, add(40), 2.6, 5, { w: 4 }),
+    horde(230, 0, 8.4, 270),
+    fork(242, 54,
+      [sign('good', 'gate', 'pearls'), [
+        gate(260, 0, add(35), { w: 5 }),
+        pearls(266, -1, 8),
+        horde(278, 0, 6, 190),
+        gate(288, 0, add(25), { w: 5 }),
+      ]],
+      [sign('brave', 'big'), [
+        horde(268, 0, 8.6, 350),
+        bomb(280, -2.4, 10), bomb(282, 2.4, 10),
+        gate(290, 0, mul(2), { w: 6 }),
+      ]]),
+    horde(308, 0, 8.6, 320),
+    // The second, and nothing easy about it.
+    narrow(312, 60),
+    ...pair(350, 470, 330),
+    horde(362, 0, 5.6, 570),
+    bomb(344, 0, 12),
+    pearls(384, 0, 10, 'wave'),
+  ],
+};
+
+export const LEVEL_17: Level = {
+  id: 17, world: 3, start: 40, length: 420, seed: 1717, stars: [144, 381],
+  blackout: [150, 344],
+  tips: [{ s: 176, key: 'tip.dark' }],
+  items: [
+    gate(26, L, add(40), { pair: 1701 }), gate(26, R, add(25), { pair: 1701 }),
+    horde(52, 0, 6.5, 110),
+    gate(76, L, mul(2), { pair: 1702 }), gate(76, R, add(35), { pair: 1702 }),
+    horde(108, 0, 8, 230),
+    slider(134, 0, add(30), 2.6, 5, { w: 4 }),
+    // In the dark: bombs beside each crowd, to see it by.
+    bomb(178, -1.6, 8),
+    horde(188, -1, 6, 180),
+    gate(206, L, add(30), { pair: 1703 }), gate(206, R, add(15), { pair: 1703 }),
+    bomb(220, 1.6, 8),
+    horde(230, 1, 6.5, 35, 'crust'),
+    fork(244, 54,
+      [sign('good', 'gate', 'pearls'), [
+        gate(262, 0, add(35), { w: 5 }),
+        pearls(268, 1, 8),
+        horde(280, 0, 6, 160),
+        gate(290, 0, add(25), { w: 5 }),
+      ]],
+      [sign('brave', 'big'), [
+        horde(270, 0, 8.6, 300),
+        bomb(282, -2.4, 10), bomb(284, 2.4, 10),
+        gate(292, 0, mul(2), { w: 6 }),
+      ]]),
+    bomb(308, -2, 10), bomb(312, 2, 10),
+    horde(322, 0, 8.6, 35, 'crust'),
+    gate(334, 0, add(40), { w: 5 }),
+    // The lights come back on the last crowd, the biggest there is.
+    horde(372, 0, 8.6, 690),
+    bomb(362, -2.4, 12), bomb(366, 0, 12),
+    brute(376, 0, 260),
+    pearls(392, 0, 14, 'wave'),
+  ],
+};

@@ -6,6 +6,8 @@ import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry
 import { Herd, toyMaterial } from '../materials';
 import { donut, drinks, divingBoard, flamingo, garland, garlandBulbs, lounger, mattress, palm, palmBulbs } from '../poolDecor';
 import type { WorldLook } from '../stage';
+import { Blackout } from './blackout';
+import { narrows } from './narrows';
 import { rails } from './rails';
 import { Tubes } from './tube';
 
@@ -69,12 +71,12 @@ function water(time: { value: number }, moon: { value: number }): ShaderMaterial
  * The far end of the party, painted behind everything: stars, a big moon and the hotel with its windows
  * going on and off. Only a low strip of it ever shows, so it is all kept close to the water.
  */
-function skyline(time: { value: number }, moon: { value: { x: number; y: number; z: number } }): Mesh {
+function skyline(time: { value: number }, moon: { value: { x: number; y: number; z: number } }, power: { value: number }): Mesh {
   const m = new ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { uTime: time, uMoonAt: moon, uHaze: { value: new Color(POOL_NIGHT.fog) }, uLow: { value: new Color(0x7a3c9c) }, uHigh: { value: new Color(0x0b0a30) }, uWall: { value: new Color(0x14103c) }, uEdge: { value: new Color(0x48d8ff) }, uLamp: { value: new Color(0xffcc66) }, uMoon: { value: new Color(0xfff4d8) } },
+    uniforms: { uTime: time, uPower: power, uMoonAt: moon, uHaze: { value: new Color(POOL_NIGHT.fog) }, uLow: { value: new Color(0x7a3c9c) }, uHigh: { value: new Color(0x0b0a30) }, uWall: { value: new Color(0x14103c) }, uEdge: { value: new Color(0x48d8ff) }, uLamp: { value: new Color(0xffcc66) }, uMoon: { value: new Color(0xfff4d8) } },
     vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uTime; uniform vec3 uMoonAt, uHaze, uLow, uHigh, uWall, uEdge, uLamp, uMoon; varying vec2 p;
+    fragmentShader: `uniform float uTime, uPower; uniform vec3 uMoonAt, uHaze, uLow, uHigh, uWall, uEdge, uLamp, uMoon; varying vec2 p;
       ${HASH_GLSL}
       void main(){
         vec3 c = mix(uLow, uHigh, smoothstep(0., 22., p.y));
@@ -94,7 +96,8 @@ function skyline(time: { value: number }, moon: { value: { x: number; y: number;
           vec2 w = vec2((p.x + 3.) / 1.25, p.y / 1.35), id = floor(w);
           float frame = step(.22, fract(w.x)) * step(fract(w.x), .78) * step(.25, fract(w.y)) * step(fract(w.y), .75);
           float turn = floor(uTime * .14 + hash(id) * 9.);
-          c = mix(c, uLamp * (.6 + .4 * hash(id + 5.)), frame * step(.68, hash(id + turn * 13.)) * step(edge, 4.4) * step(p.y, top - .9) * .9);
+          float lit = max(step(.68, hash(id + turn * 13.)), step(hash(id + 21.), uPower - 1.)) * step(hash(id + 31.), uPower);
+          c = mix(c, uLamp * (.6 + .4 * hash(id + 5.)), frame * lit * step(edge, 4.4) * step(p.y, top - .9) * .9);
         }
         c = mix(c, uHaze, smoothstep(3., 0., p.y) * .45);
         gl_FragColor = vec4(c, 1.);
@@ -154,14 +157,18 @@ export class Poolside {
   readonly grime = rimmed();
   readonly tubes = new Tubes();
   readonly rails = rails();
+  readonly narrows = narrows();
+  readonly blackout = new Blackout();
+  /** How much of the hotel has its lights on. */
+  readonly power = { value: 1 };
   private readonly time = { value: 0 };
   private readonly moonX = { value: 0 };
   /** Centre and radius of the moon on the wall. */
   private readonly moonAt = { value: { x: -9, y: 4.5, z: 2.8 } };
   private readonly pool: Mesh;
-  private readonly wall = skyline(this.time, this.moonAt);
+  private readonly wall = skyline(this.time, this.moonAt, this.power);
   /** The wall at our back, for when the camera turns round to watch the arrival. */
-  private readonly behind = skyline(this.time, this.moonAt).rotateY(Math.PI);
+  private readonly behind = skyline(this.time, this.moonAt, this.power).rotateY(Math.PI);
   private readonly floats: Herd[];
   private readonly palms: Herd;
   private readonly palmLights: Herd;
@@ -185,7 +192,7 @@ export class Poolside {
     this.loungers = herd(lounger(), 1);
     this.all = [...this.floats, this.palms, this.palmLights, this.boards, this.garlands, this.bulbs, this.loungers];
     this.pool = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), water(this.time, this.moonX));
-    this.group.add(this.wall, this.behind, this.pool, this.tubes.group, this.rails.mesh, ...this.all.map((h) => h.mesh));
+    this.group.add(this.wall, this.behind, this.pool, this.tubes.group, this.rails.mesh, this.narrows.mesh, this.blackout.group, ...this.all.map((h) => h.mesh));
   }
 
   /** `near` is the flock distance, `deck` the height of the channel there; `until` is the finish, past which only the party round the tub stands. */

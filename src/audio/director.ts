@@ -117,6 +117,11 @@ export class Director {
         case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
         case Ev.BossDie: this.cue(out, 'roar', now); break;
         case Ev.BossGone: this.cue(out, 'splash', now); this.cue(out, 'win', now); break;
+        // The breaker trips and the flock says so; later the party comes back all at once.
+        case Ev.Blackout:
+          if (e.a) { this.cue(out, 'flourish', now); this.cue(out, 'win', now + 0.1); this.cue(out, 'bigquack', now + 0.3); }
+          else { this.cue(out, 'crack', now); this.cue(out, 'creak', now + 0.05); this.cue(out, 'quack', now + 0.6, 4, 0.9); this.cue(out, 'quack', now + 0.75, 1, 0.8); }
+          break;
         case Ev.Break: case Ev.DoorOpen: this.cue(out, 'crack', now); break;
         case Ev.Shield: this.cue(out, 'tick', now); break;
         case Ev.Bite: this.cue(out, 'munch', now); break;

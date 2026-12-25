@@ -8,13 +8,15 @@ import { moveToys } from './weapons';
 import { leaveBaths, updateBaths } from './jacuzzi';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
+import { edgeAt } from './narrow';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';
 import { DIFFICULTY, type Game, type Leap } from './state';
 import type { Input } from './types';
 import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards } from './world';
 
 export function lateralLimit(g: Game): number {
-  return Math.max(1.6, Math.min(4, EDGE - g.flock.halfW * 0.8));
+  const edge = edgeAt(g.narrows, g.flock.s);
+  return Math.max(1.6 - (EDGE - edge), Math.min(4, edge - g.flock.halfW * 0.8));
 }
 
 export function step(g: Game, input: Input): void {
@@ -43,6 +45,8 @@ export function step(g: Game, input: Input): void {
   if (g.boss && g.boss.mood !== 'beaten') f.s = Math.min(f.s, g.boss.stop);
   if (f.invuln > 0) f.invuln -= DT;
 
+  const lights = g.level.blackout;
+  if (lights) for (const [back, at] of lights.entries()) if (f.ps < at && f.s >= at) g.events.push(Ev.Blackout, f.x, f.s, back);
   updateForks(g);
   updateLeaps(g);
   spawn(g);

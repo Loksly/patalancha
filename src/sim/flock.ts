@@ -1,5 +1,6 @@
 /** The crowd: how ducks are counted, merged, split, hurt and arranged. */
 import { BODY_RADIUS, DT, EDGE, MAX_DUCKS, MERGE_AT, MERGE_SECONDS, TIER_HP } from './constants';
+import { edgeAt } from './narrow';
 import { Cause, Ev } from './events';
 import type { Game } from './state';
 import type { RoleId } from './types';
@@ -288,7 +289,8 @@ export function placeBodies(g: Game): void {
   const b = g.bodies, f = g.flock;
   for (let i = 0; i < b.count; i++) {
     const r = BODY_RADIUS[b.tier[i]!]!;
-    b.x[i] = Math.max(-EDGE + r * 0.6, Math.min(EDGE - r * 0.6, f.x + b.ox[i]!));
     b.s[i] = f.s + b.os[i]!;
+    const edge = g.narrows.length ? edgeAt(g.narrows, b.s[i]!) : EDGE;
+    b.x[i] = Math.max(-edge + r * 0.6, Math.min(edge - r * 0.6, f.x + b.ox[i]!));
   }
 }

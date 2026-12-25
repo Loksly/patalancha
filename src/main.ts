@@ -27,7 +27,7 @@ async function start(): Promise<void> {
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
     // Chef Grasa's level and the pool's are not in the list yet.
     const chef = name === '12' ? (await import('./levels/kitchenBoss')).KITCHEN_BOSS : null;
-    const pool = name === '13' || name === '15' ? (await import('./levels/world3'))[`LEVEL_${name}`] : null;
+    const pool = ['13', '15', '16', '17'].includes(name!) ? (await import('./levels/world3'))[`LEVEL_${name as '13' | '15' | '16' | '17'}`] : null;
     const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : chef ?? pool ?? Number(name);
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
     const slide = q.get('slide')?.split('.').map(Number);

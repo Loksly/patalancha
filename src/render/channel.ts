@@ -11,21 +11,31 @@ export interface ChannelUniforms {
   uBase: IUniform<number>; uBend: IUniform<Vector4>;
   /** Non-zero while another branch shares the water. */
   uSibling: IUniform<number>;
+  uPinch: IUniform<Vector4[]>;
 }
 
+/** Where the floats close in, for every stretch: from, to, how far each side moves in and over what distance. */
+export const pinch = { value: [new Vector4(0, 0, 0, 1), new Vector4(0, 0, 0, 1)] };
+
+/** How far the sides have moved in at `s`. */
+const PINCH_GLSL = `
+  uniform vec4 uPinch[2];
+  float pinched(float s){ float w = 0.; for (int i = 0; i < 2; i++) { vec4 p = uPinch[i]; w = max(w, p.z * clamp((s - p.x) / p.w, 0., 1.) * clamp((p.y - s) / p.w, 0., 1.)); } return w; }`;
+
 export const channelUniforms = (): ChannelUniforms => ({
-  uStart: { value: 1e7 }, uEnd: { value: -1e7 }, uBase: { value: 0 }, uBend: { value: new Vector4(0, 0, 1e7, BEND) }, uSibling: { value: 0 },
+  uStart: { value: 1e7 }, uEnd: { value: -1e7 }, uBase: { value: 0 }, uBend: { value: new Vector4(0, 0, 1e7, BEND) }, uSibling: { value: 0 }, uPinch: pinch,
 });
 
 /** GLSL shared by the water and the rims. `s` is -z. */
 export const CHANNEL_GLSL = `
   uniform float uStart, uEnd, uBase, uSibling; uniform vec4 uBend;
   float bendX(float s){ return uBend.x * smoothstep(0., 1., (s - uBend.y) / uBend.w) * (1. - smoothstep(0., 1., (s - (uBend.z - uBend.w)) / uBend.w)); }
-  float otherX(float s){ return uSibling != 0. && s > uBend.y && s < uBend.z ? uBase - bendX(s) : 1e6; }`;
+  float otherX(float s){ return uSibling != 0. && s > uBend.y && s < uBend.z ? uBase - bendX(s) : 1e6; }${PINCH_GLSL}`;
 
 /** Bends a vertex and leaves its world position in `vW`. */
 export const CHANNEL_VERTEX = `#include <begin_vertex>
-  transformed.x += bendX(-(modelMatrix * vec4(transformed, 1.)).z);
+  float along = -(modelMatrix * vec4(transformed, 1.)).z;
+  transformed.x += bendX(along) - sign(transformed.x) * pinched(along);
   vW = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
 export interface ChannelLook { water: WaterLook; rim: [number, number]; /** The rims are lanes of cork floats that light up as they are reached. */ lanes?: boolean }
@@ -109,7 +119,7 @@ export class Channel {
 }
 
 /** The varyings, or attributes, that stand in for one stretch's uniforms when all of them are drawn at once. */
-const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform [^;]*;/g, '')
+const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform (?!vec4 uPinch)[^;]*;/g, '')
   .replace('float bendX', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendX`);
 
 /**
@@ -131,16 +141,16 @@ export class LaneHalos {
     const half = halfWidth.toFixed(2);
     this.mesh = new InstancedMesh(geometry, new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
-      uniforms: { cA: { value: new Color(rim[0]) }, cB: { value: new Color(rim[1]) }, uFront: laneFront },
+      uniforms: { cA: { value: new Color(rim[0]) }, cB: { value: new Color(rim[1]) }, uFront: laneFront, uPinch: pinch },
       vertexShader: `attribute vec4 aSpan, aBend; varying vec4 vSpan, vBend; varying vec3 vW;${perStretch('a')}
-        void main(){ vSpan = aSpan; vBend = aBend; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); w.x += bendX(-w.z);
+        void main(){ vSpan = aSpan; vBend = aBend; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); w.x += bendX(-w.z) - sign(position.x) * pinched(-w.z);
           vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec4 vSpan, vBend; varying vec3 vW; uniform vec3 cA, cB; uniform float uFront;${perStretch('v')}
         void main(){
           if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} + 1.1) discard;
           float section = floor(-vW.z / 6.3), on = clamp((uFront + 14. - section * 6.3) / 3., 0., 1.);
           vec3 tone = mod(section, 2.) < 1. ? cA : cB;
-          float d = abs(vW.x - uBase - bendX(-vW.z));
+          float d = abs(vW.x - uBase - bendX(-vW.z)) + pinched(-vW.z);
           // Broken along the water, smooth in the air.
           float inner = exp(-max(0., ${half} - d) * 2.3) * (.45 + .18 * sin(vW.z * 4.1 + d * 5.) * sin(vW.z * 1.7));
           float outer = exp(-max(0., d - ${half} - 1.1) * 2.4) * .5;

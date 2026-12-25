@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { report, routes } from '../src/levels/balance';
-import { LEVEL_13, LEVEL_15 } from '../src/levels/world3';
+import { LEVEL_13, LEVEL_15, LEVEL_16, LEVEL_17 } from '../src/levels/world3';
+import { EDGE } from '../src/sim/constants';
+import { edgeAt } from '../src/sim/narrow';
 import { Track } from '../src/render/game/track';
 import { createBot, createGame, Ev, step } from '../src/sim';
 import { LEAP_SPAN } from '../src/sim/spans';
@@ -64,5 +66,35 @@ describe('level 15', () => {
     expect(drift(1.8, -1)).toBeLessThan(-1);
     expect(Math.abs(drift(1.8))).toBeLessThan(0.3);
     expect(Math.abs(drift(3.4, 1))).toBeLessThan(0.1);
+  });
+});
+
+describe('levels 16 and 17', () => {
+  const both = [LEVEL_16, LEVEL_17];
+  it('stay out of the list until the pool opens', () => expect(LEVELS.some((l) => both.some((b) => b.id === l.id))).toBe(false));
+
+  it('hold the invariants of the other levels', () => expect(both.flatMap((l) => report(l).failures)).toEqual([]), 240_000);
+
+  it('closes the lane gently and opens it again', () => {
+    const lane = [{ t: 'narrow' as const, s: 100, length: 40, half: 2.9 }];
+    expect([90, 105, 120, 135, 150].map((s) => +edgeAt(lane, s).toFixed(2))).toEqual([EDGE, 3.63, 2.9, 3.63, EDGE]);
+  });
+
+  it('keeps every duck and all the Grime between the floats', () => {
+    const g = createGame(LEVEL_16), bot = createBot('expert');
+    while (g.phase === 'play' && g.ticks < 60 * 240) {
+      step(g, bot(g));
+      for (let i = 0; i < g.bodies.count; i++) expect(Math.abs(g.bodies.x[i]!)).toBeLessThanOrEqual(edgeAt(g.narrows, g.bodies.s[i]!) + 1e-4);
+      for (let i = 0; i < g.enemies.high; i++) if (g.enemies.alive[i] && g.enemies.px[i] !== g.enemies.x[i]) expect(Math.abs(g.enemies.x[i]!)).toBeLessThanOrEqual(edgeAt(g.narrows, g.enemies.s[i]!) + 0.05);
+    }
+  });
+
+  it('puts the lights out and brings them back before the finish', () => {
+    const g = createGame(LEVEL_17), bot = createBot('expert'), lights: [number, number][] = [];
+    while (g.phase === 'play' && g.ticks < 60 * 240) {
+      step(g, bot(g));
+      for (let i = 0; i < g.events.length; i++) if (g.events.list[i]!.type === Ev.Blackout) lights.push([g.events.list[i]!.a, Math.round(g.flock.s)]);
+    }
+    expect(lights).toEqual([[0, 150], [1, 344]]);
   });
 });

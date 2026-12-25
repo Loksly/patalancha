@@ -493,6 +493,14 @@ export class GameView {
           fx.sparkle(x, y + 1.6, z + 3.6, WHITE);
         }
         break;
+      case Ev.Blackout:
+        if (e.a) this.labels.pop(t('lights'), 'shout', x, y + 6, z - 14, 1.8);
+        else {
+          this.labels.pop(t('clonk'), 'shout', x, y + 6, z - 14, 1.3);
+          this.labels.pop(t('uhoh'), 'quack', x + 1.4, y + 1.2, z, 1.6);
+          this.hush = game.time + 1.6;
+        }
+        break;
       case Ev.BossGong:
         this.labels.pop(t('gong'), 'shout', x, y + 4, z + 3.6, 1.1);
         fx.trauma = Math.min(1, fx.trauma + 0.55);

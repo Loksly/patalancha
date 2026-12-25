@@ -1,9 +1,10 @@
 /** Things in the channel that the look-dev did not need: toy box, door, whirlpool, brush, finish arch and the bathtub. */
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2,
+  PlaneGeometry, ShaderMaterial, SphereGeometry, TorusGeometry,
 } from 'three';
 import { labelTexture } from './gate';
+import { chevron } from './game/narrows';
 import { clock } from './materials';
 import { place } from './models';
 import { blend, ellipsoid, fuse, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
@@ -71,8 +72,7 @@ export function drainGroup(rubber: MeshStandardMaterial, spin?: -1 | 1, radius =
   const g = new Group(); g.add(swirl, ring);
   if (spin) {
     swirl.scale.x = spin;
-    const chevron = new Shape([new Vector2(-0.45, 0.55), new Vector2(0.2, 0), new Vector2(-0.45, -0.55), new Vector2(0, -0.55), new Vector2(0.65, 0), new Vector2(0, 0.55)]);
-    const flat = new ShapeGeometry(chevron).rotateX(-Math.PI / 2);
+    const flat = chevron().rotateX(-Math.PI / 2);
     const arrows = new Mesh(fuse(...[-1, 0, 1].map((i) => tinted(flat.clone(), 0xffd21f, place(i * 0.95, 0, 0)))), new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }));
     arrows.position.set(0, 0.12, radius * 0.75); arrows.scale.x = spin;
     g.add(arrows);

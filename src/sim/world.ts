@@ -8,6 +8,7 @@ import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
 import { Rng } from './rng';
 import type { HordeItem, Op, UpgradeId } from './types';
 import { pickWeapon } from './weapons';
+import { edgeAt } from './narrow';
 
 /** Spacing of a horde: across and along. */
 const HORDE_GAP = 0.57, HORDE_ROW = 0.55;
@@ -18,7 +19,7 @@ export function spawn(g: Game): void {
     const item = g.pending[g.cursor++]!;
     if (item.t === 'brute') {
       const i = e.spawn(K_BRUTE, item.x, item.s, Math.round(item.hp * scale), 0, -1);
-      if (i >= 0) g.brutes.push(i);
+      if (i >= 0) { g.brutes.push(i); e.hold[i] = item.hold ? 1 : 0; }
     } else if (item.t === 'horde') spawnHorde(g, item, scale);
   }
 }
@@ -29,7 +30,8 @@ function spawnHorde(g: Game, item: HordeItem, scale: number): void {
   g.hordes.push(horde);
   const seed = g.seeds.get(item);
   hordeLayout(item, scale, seed === undefined ? g.rng : new Rng(seed), (kind, x, s, phase) => {
-    g.enemies.spawn(kind, x, s, KIND_HP[kind]!, phase, door);
+    const edge = edgeAt(g.narrows, s);
+    g.enemies.spawn(kind, Math.max(-edge, Math.min(edge, x)), s, KIND_HP[kind]!, phase, door);
   });
 }
 
@@ -91,7 +93,7 @@ export function moveEnemies(g: Game): void {
     if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < 8) speed *= slow;
     if (e.slow[i]! > 0) { e.slow[i]! -= DT; speed *= 0.5; }
     let dx = 0;
-    if (ahead < HOMING_AT && ahead > -1) {
+    if (ahead < HOMING_AT && ahead > -1 && !e.hold[i]) {
       // Each one aims at its own spot in the flock, so a horde spreads instead of forming a queue.
       const aim = f.x + (brute ? 0 : Math.sin(e.phase[i]! * 3.7) * f.halfW * 0.8);
       dx = Math.max(-1, Math.min(1, aim - e.x[i]!)) * (brute ? 1.1 : speed * 0.75);
@@ -100,7 +102,8 @@ export function moveEnemies(g: Game): void {
     let ds = -speed;
     // A brute holds its ground against the flock instead of swimming through it.
     if (brute && ahead > 0 && ahead < enemyRadius(g, i) + f.halfD * 0.8 && Math.abs(e.x[i]! - f.x) < enemyRadius(g, i) + f.halfW * 0.6) ds = 0;
-    e.x[i] = Math.max(-EDGE, Math.min(EDGE, e.x[i]! + (dx + e.kx[i]!) * DT));
+    const edge = g.narrows.length ? edgeAt(g.narrows, e.s[i]!) : EDGE;
+    e.x[i] = Math.max(-edge, Math.min(edge, e.x[i]! + (dx + e.kx[i]!) * DT));
     e.s[i] = e.s[i]! + (ds + e.ks[i]!) * DT;
     e.kx[i]! *= 0.9; e.ks[i]! *= 0.9;
   }
