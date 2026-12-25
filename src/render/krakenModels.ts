@@ -18,7 +18,7 @@ const curve = (path: V[]) => new CatmullRomCurve3(path.map((p) => new Vector3(..
 
 /** A lock of hair along a path: a tube thinning to nothing, with a round end where it starts. */
 function lock(path: V[], radius: number, color: number, tip = 0.2): BufferGeometry {
-  const c = curve(path), steps = path.length * 7, sides = 7;
+  const c = curve(path), steps = path.length * 4, sides = 5;
   const tube = new TubeGeometry(c, steps, radius, sides, false);
   const at = tube.getAttribute('position'), p = new Vector3(), centre = new Vector3();
   for (let i = 0; i <= steps; i++) {
@@ -31,7 +31,7 @@ function lock(path: V[], radius: number, color: number, tip = 0.2): BufferGeomet
     }
   }
   const [a, b] = [path[0]!, path[path.length - 1]!];
-  return fuse(tinted(tube, color), ball(radius, color, ...a, 1, 1, 1, 8), ball(radius * tip, color, ...b, 1, 1, 1, 6));
+  return fuse(tinted(tube, color), ball(radius, color, ...a, 1, 1, 1, 7), ball(radius * tip, color, ...b, 1, 1, 1, 4));
 }
 
 /** A spiral of hair: what a braid turns into once it comes undone. */
@@ -70,7 +70,7 @@ export function krakenMop(): BufferGeometry {
   const strands = (x: number, y: number, z: number) => Math.sin(Math.atan2(x, z) * 23 + y * 2.4 + Math.sin(y * 2.1 + x) * 2) * 0.055;
   const c0 = new Color(HAIR_DARK), c1 = new Color(HAIR), c2 = new Color(HAIR_LIT);
   return sculpt((x, y, z) => heap(x, y, z) - strands(x, y, z), {
-    bounds: [-4.8, -0.2, -3.4, 4.8, 6.4, 3.3], cell: 0.15, ao: 0.6, aoDistance: 0.45,
+    bounds: [-4.8, -0.2, -3.4, 4.8, 6.4, 3.3], cell: 0.26, ao: 0.6, aoDistance: 0.45,
     color: (x, y, z, out) => out.copy(c0).lerp(c1, 0.55 + 9 * strands(x, y, z)).lerp(c2, Math.max(0, (y - 3.2) / 3)),
   });
 }
@@ -120,17 +120,18 @@ export function krakenFringe(): BufferGeometry {
 }
 
 export const EYE = { x: 1.08, y: 2.75, z: 2.0, r: 0.82 };
-export const eyeWhite = (): BufferGeometry => ball(EYE.r, WHITE, 0, 0, 0, 1, 1.1, 0.62, 26);
+export const eyeWhite = (): BufferGeometry => ball(EYE.r, WHITE, 0, 0, 0, 1, 1.1, 0.62, 20);
 export const eyePupil = (): BufferGeometry => fuse(ball(0.4, INK, 0, 0, 0, 1, 1.12, 0.4, 20), ball(0.13, WHITE, 0.14, 0.17, 0.17), ball(0.06, WHITE, -0.13, -0.14, 0.18));
 /** The upper lid: hair coloured, hinged on the middle of the eye. */
 export const eyeLid = (): BufferGeometry => tinted(new SphereGeometry(EYE.r * 1.07, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), HAIR_LIT, place(0, 0, 0, 0, 0, 0, 1, 1.1, 0.68));
-/** A shut eye, smiling, with its lashes. */
-export function eyeShut(k: number): BufferGeometry {
+/** A shut eye, smiling: barely a lid, and a great sweep of lashes. */
+export function eyeShut(k: number, lid = 0x6c2a8c): BufferGeometry {
   return fuse(
-    // The lid itself, pale enough to show the lashes against.
-    ball(EYE.r, 0xb873d6, 0, 0, -0.2, 1, 1.02, 0.42, 26),
-    lock([[-0.68, -0.12, 0.12], [-0.34, 0.24, 0.3], [0, 0.34, 0.34], [0.34, 0.24, 0.3], [0.68, -0.12, 0.12]], 0.15, INK, 0.9),
-    ...[0.35, 0.62].map((t) => lock([[k * t, 0.3 - t * 0.55, 0.3], [k * (t + 0.3), 0.55 - t * 0.6, 0.3]], 0.08, INK)),
+    ball(EYE.r * 0.94, lid, 0, 0, -0.22, 1, 1, 0.42, 26),
+    // A pale edge under the lashes, or they would be lost on a lid as dark as they are.
+    lock([[-0.7, -0.3, 0.14], [-0.36, 0.04, 0.32], [0, 0.15, 0.37], [0.36, 0.04, 0.32], [0.7, -0.3, 0.14]], 0.07, 0xe29bf5, 0.9),
+    lock([[-0.74, -0.14, 0.14], [-0.38, 0.22, 0.32], [0, 0.34, 0.36], [0.38, 0.22, 0.32], [0.74, -0.14, 0.14]], 0.2, INK, 0.9),
+    ...[0.22, 0.5, 0.74].map((t) => lock([[k * t, 0.34 - t * 0.62, 0.32], [k * (t + 0.18), 0.56 - t * 0.55, 0.36], [k * (t + 0.42), 0.66 - t * 0.6, 0.34]], 0.1, INK)),
   );
 }
 /** A shaggy brow, turned about its own middle. */
@@ -153,8 +154,6 @@ export function mouth(kind: Mouth): BufferGeometry {
   if (kind === 'grit') return fuse(
     ball(0.85, INK, 0, 0, -0.12, 1.15, 0.45, 0.35, 22),
     ...[-0.62, -0.31, 0, 0.31, 0.62].map((x) => ball(0.19, 0xfff6e0, x, 0.02, 0.1, 0.85, 1.25, 0.7)),
-    // Concentrating: the tip of the tongue out at one side.
-    ball(0.27, 0xff6f91, 0.68, -0.34, 0.22, 1, 1.25, 0.6),
   );
   if (kind === 'grin') return fuse(
     ball(1.0, INK, 0, -0.04, -0.14, 1.2, 0.62, 0.35, 24),
@@ -197,8 +196,8 @@ export const PINS: [number, number, number, number][] = [
 /** Diving goggles pushed up on the forehead, strap and all. Centred between the two glasses. */
 export function goggles(): BufferGeometry {
   const eye = (k: number) => [
-    tinted(new TorusGeometry(0.46, 0.14, 10, 26), 0x10d8ff, place(k * 0.6, 0, 0, 0, 0, 0, 1.12, 0.95, 1)),
-    ball(0.45, 0x123a7a, k * 0.6, 0, -0.08, 1.12, 0.95, 0.3, 20),
+    tinted(new TorusGeometry(0.46, 0.14, 7, 18), 0x10d8ff, place(k * 0.6, 0, 0, 0, 0, 0, 1.12, 0.95, 1)),
+    ball(0.45, 0x123a7a, k * 0.6, 0, -0.08, 1.12, 0.95, 0.3, 12),
     lock([[k * 0.6 - 0.26, 0.06, 0.1], [k * 0.6 - 0.1, 0.24, 0.1], [k * 0.6 + 0.08, 0.27, 0.1]], 0.055, WHITE, 0.6),
     lock([[k * 1.05, 0, 0], [k * 1.75, 0.05, -0.35], [k * 2.2, 0, -0.95]], 0.1, 0x0c8fc0, 1),
   ];
@@ -211,13 +210,13 @@ export function cap(): BufferGeometry {
     const n = new Vector3(x, y, z).normalize(), turn = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), n));
     turn.setPosition(x, y, z);
     return [
-      ...[0, 1, 2, 3, 4].map((i) => ball(0.17, petal, Math.cos(i * 1.257) * 0.2, Math.sin(i * 1.257) * 0.2, 0, 1, 1, 0.45, 10).applyMatrix4(turn)),
-      ball(0.12, PIN, 0, 0, 0.08, 1, 1, 0.7, 10).applyMatrix4(turn),
+      ...[0, 1, 2, 3, 4].map((i) => ball(0.17, petal, Math.cos(i * 1.257) * 0.2, Math.sin(i * 1.257) * 0.2, 0, 1, 1, 0.45, 7).applyMatrix4(turn)),
+      ball(0.12, PIN, 0, 0, 0.08, 1, 1, 0.7, 7).applyMatrix4(turn),
     ];
   };
   return fuse(
-    tinted(new SphereGeometry(0.9, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0xbff4ff, place(0, 0, 0, 0, 0, 0, 1, 1.05, 1)),
-    tinted(new TorusGeometry(0.9, 0.11, 8, 36), WHITE, place(0, 0.03, 0, Math.PI / 2)),
+    tinted(new SphereGeometry(0.9, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xbff4ff, place(0, 0, 0, 0, 0, 0, 1, 1.05, 1)),
+    tinted(new TorusGeometry(0.9, 0.11, 6, 24), WHITE, place(0, 0.03, 0, Math.PI / 2)),
     ...flower(0, 0.45, 0.82, PINK), ...flower(-0.66, 0.4, 0.55, 0xffffff), ...flower(0.68, 0.45, 0.52, 0xff8a3c), ...flower(-0.18, 0.95, 0.15, 0xff8a3c), ...flower(0.55, 0.8, -0.2, PINK), ...flower(-0.7, 0.6, -0.25, PINK),
     // The strap, dangling: it never fitted.
     lock([[-0.88, 0.05, 0.1], [-1.05, -0.45, 0.35], [-0.85, -0.85, 0.5]], 0.06, WHITE, 1),
@@ -237,7 +236,7 @@ export function bow(color = PINK): BufferGeometry {
  * A plait along a path: plump bights laid left and right in turn, a streak of colour in one of them, an
  * elastic and a tuft at the end. It reads as a braid from the other end of the pool.
  */
-export function braid(path: V[], radius: number, streak: number): BufferGeometry {
+export function braid(path: V[], radius: number, streak: number, ribbon?: number): BufferGeometry {
   const c = curve(path), length = c.getLength(), n = Math.max(6, Math.round(length / (radius * 0.6)));
   const out: BufferGeometry[] = [], p = new Vector3(), t = new Vector3(), side = new Vector3(), front = new Vector3(), q = new Quaternion();
   const basis = new Matrix4(), tilt = new Matrix4();
@@ -253,7 +252,7 @@ export function braid(path: V[], radius: number, streak: number): BufferGeometry
     basis.setPosition(p.addScaledVector(side, k * r * 0.34));
     tilt.makeRotationFromQuaternion(q.setFromAxisAngle(new Vector3(0, 0, 1), -k * 0.95));
     const color = i % 4 === 1 ? streak : i % 2 ? HAIR_LIT : HAIR_LIT;
-    out.push(tinted(new SphereGeometry(r, 12, 9), color, basis.clone().multiply(tilt).scale(new Vector3(0.72, 1.22, 0.85))));
+    out.push(tinted(new SphereGeometry(r, 10, 7), color, basis.clone().multiply(tilt).scale(new Vector3(0.72, 1.22, 0.85))));
   }
   const end = c.getPointAt(1), way = c.getTangentAt(1), r = radius * 0.7;
   const wrap = new Matrix4().makeRotationFromQuaternion(q.setFromUnitVectors(new Vector3(0, 0, 1), way));
@@ -266,29 +265,35 @@ export function braid(path: V[], radius: number, streak: number): BufferGeometry
     const a = end.clone().addScaledVector(way, r * 0.2), b = a.clone().addScaledVector(way, radius * 1.5).addScaledVector(side, k * radius * 0.8), m = a.clone().lerp(b, 0.5).addScaledVector(side, k * radius * 0.45);
     out.push(lock([[a.x, a.y, a.z], [m.x, m.y, m.z], [b.x, b.y, b.z]], r * 0.55, k ? HAIR_LIT : streak, 0.05));
   }
+  if (ribbon !== undefined) out.push(bow(ribbon).applyMatrix4(place(end.x, end.y + 0.35, end.z + 0.45, 0, 0, 0, 0.7)));
   return fuse(...out);
 }
 
-/** Loose hairs sticking out, more of them with every step of dishevelment. In three bunches. */
+/**
+ * Loose locks, few and fat so they break the outline even from the other end of the pool: up to `step`,
+ * each step keeping those before it.
+ */
 export function strays(step: 1 | 2 | 3): BufferGeometry {
-  const rand = random(step * 1013 + 5), out: BufferGeometry[] = [];
-  const count = [0, 10, 14, 20][step]!;
-  for (let i = 0; i < count; i++) {
-    const a = (rand() - 0.5) * 5.4, side = a < 0 ? -1 : 1, h = Math.abs(a) < 1.1 ? 0.78 + rand() * 0.17 : -0.1 + rand() * 1.0;
-    const from = new Vector3(...on(a, Math.min(0.96, h), 0.96));
+  // (angle round him, height, length); front ones first, out to the sides and over the top.
+  const LOCKS: [number, number, number][][] = [
+    [[-1.1, 0.82, 2.4], [1.45, 0.65, 2.5], [-0.3, 0.96, 2.1], [0.75, 0.93, 2]],
+    [[-1.6, -0.05, 2.1], [1.55, 0.05, 2.2], [-1.2, 0.75, 2], [0.15, 0.96, 1.7], [1.35, 0.3, 1.9]],
+    [[-1.9, 0.6, 2.2], [1.9, 0.75, 2.2], [-0.2, 0.9, 2.2], [-1.35, 0.55, 1.8], [1.2, 0.65, 2.3], [-0.9, 0.9, 1.9], [0.6, 0.93, 2]],
+  ];
+  const rand = random(1013), out: BufferGeometry[] = [];
+  LOCKS.slice(0, step).flat().forEach(([a, h, length], i) => {
+    const from = new Vector3(...on(a, h, 0.96));
     const way = from.clone().sub(new Vector3(0, MOP.y - 0.3, 0)).normalize();
-    way.x += side * rand() * 0.35;
-    const length = 1.1 + rand() * (0.5 + step * 0.55), to = from.clone().addScaledVector(way, length);
-    const color = i % 4 === 0 ? PINK : i % 4 === 2 ? TURQUOISE : HAIR_BRIGHT;
-    if (i % 3 === 0) out.push(curl([from.x, from.y, from.z], [to.x, to.y, to.z], 0.34, 2.2, 0.13, color));
+    const to = from.clone().addScaledVector(way, length), color = [TURQUOISE, PINK, HAIR_BRIGHT, HAIR_BRIGHT][i % 4]!;
+    if (i % 4 === 3) out.push(curl([from.x, from.y, from.z], [to.x, to.y, to.z], 0.45, 1.6, 0.24, color));
     else {
       // A kink half way, as only a hair that has given up can.
       const mid = from.clone().lerp(to, 0.55);
-      mid.x += (rand() - 0.5) * 0.7;
-      mid.y += (rand() - 0.2) * 0.6;
-      out.push(lock([[from.x, from.y, from.z], [mid.x, mid.y, mid.z], [to.x, to.y - rand() * 0.4, to.z]], 0.19, color, 0.15));
+      mid.x += (rand() - 0.5) * 0.9;
+      mid.y += 0.45;
+      out.push(lock([[from.x, from.y, from.z], [mid.x, mid.y, mid.z], [to.x, to.y - 0.3, to.z]], 0.44, color, 0.22));
     }
-  }
+  });
   return fuse(...out);
 }
 
@@ -318,8 +323,8 @@ export function comb(): BufferGeometry {
 /** A hand mirror, glass towards +Z. */
 export function mirror(): BufferGeometry {
   return fuse(
-    tinted(new TorusGeometry(0.95, 0.19, 10, 32), PIN, place(0, 0, 0, 0, 0, 0, 0.92, 1.08, 1)),
-    ball(0.95, 0x9fe8ff, 0, 0, -0.05, 0.92, 1.08, 0.12, 26),
+    tinted(new TorusGeometry(0.95, 0.19, 7, 22), PIN, place(0, 0, 0, 0, 0, 0, 0.92, 1.08, 1)),
+    ball(0.95, 0x9fe8ff, 0, 0, -0.05, 0.92, 1.08, 0.12, 16),
     lock([[-0.5, 0.15, 0.1], [-0.25, 0.55, 0.1], [0.1, 0.68, 0.1]], 0.09, WHITE, 0.4),
     ball(0.09, WHITE, -0.55, -0.12, 0.1),
     tinted(new CylinderGeometry(0.17, 0.22, 1.1, 10), PIN, place(0, -1.6, 0)), ball(0.24, PIN, 0, -2.18, 0),
@@ -334,7 +339,7 @@ export function pompom(): BufferGeometry {
   });
   const fluff = blend(0.12, sphere(0, 0, 0, 1.65), ...tufts);
   const low = new Color(0xc9a0ee), high = new Color(0xfff1fb);
-  return sculpt(fluff, { bounds: [-2.4, -2.3, -2.3, 2.4, 2.3, 2.3], cell: 0.12, ao: 0.45, aoDistance: 0.25, color: (_x, y, _z, out) => out.copy(low).lerp(high, Math.max(0, Math.min(1, (y + 1.3) / 2))) });
+  return sculpt(fluff, { bounds: [-2.4, -2.3, -2.3, 2.4, 2.3, 2.3], cell: 0.2, ao: 0.45, aoDistance: 0.25, color: (_x, y, _z, out) => out.copy(low).lerp(high, Math.max(0, Math.min(1, (y + 1.3) / 2))) });
 }
 /** Shampoo foam and pearly bubbles, scattered in a ring of radius 1. */
 export function foamRing(count: number, seed: number): BufferGeometry {
@@ -343,4 +348,104 @@ export function foamRing(count: number, seed: number): BufferGeometry {
     const a = (i / count) * Math.PI * 2 + rand() * 0.3, r = 0.82 + rand() * 0.36, size = 0.06 + rand() * 0.13;
     return ball(size, i % 4 ? 0xffffff : 0xd8f6ff, Math.cos(a) * r, size * 0.4 + rand() * 0.06, Math.sin(a) * r, 1, 1, 1, 10);
   }));
+}
+
+type Path = V[];
+export type Plait = 'rest' | 'cap' | 'comb' | 'mirror' | 'raise' | 'cheek' | 'undone' | 'lie';
+/** Where each braid goes, seen from the side of +x; the other side mirrors it. */
+const PATHS: Record<Exclude<Plait, 'undone' | 'lie'>, Path> = {
+  rest: [[2.6, 3.3, 0.2], [4.3, 3.0, 0.4], [5.4, 1.8, 0.7], [5.6, 0.7, 1.4], [6.2, 0.5, 1.9]],
+  cap: [[2.7, 3.1, 0.4], [4.3, 3.4, 0.9], [5.1, 4.8, 1.2], [4.6, 6.2, 1.3], [3.7, 6.7, 1.3]],
+  comb: [[2.8, 2.6, 0.6], [4.4, 2.9, 1.6], [4.5, 4.5, 2.4], [3.4, 5.1, 2.8], [2.5, 5.15, 2.9]],
+  mirror: [[2.8, 2.0, 0.6], [4.3, 1.3, 1.6], [4.6, 1.2, 2.9], [3.9, 1.8, 3.6]],
+  raise: [[2.6, 3.4, 0], [4.6, 4.6, -0.2], [4.8, 7.0, 0.3], [3.2, 8.4, 1.2], [1.6, 7.9, 2.2], [1.7, 6.7, 2.8]],
+  cheek: [[3.0, 2.3, 0.7], [4.7, 1.7, 1.9], [4.2, 1.9, 3.1], [2.5, 2.15, 3.15]],
+};
+/** Length of a braid lying on the water as modelled, from its root to its tip along +z. */
+export const LIE = 12;
+
+function plait(kind: Plait, side: number): BufferGeometry {
+  const streak = side > 0 ? TURQUOISE : PINK;
+  // Thrown down the channel: up from the head, down and along the water.
+  if (kind === 'lie') return braid([[0, 0, 0], [0, 0.9, LIE * 0.2], [0, -1, LIE * 0.45], [0, -2.5, LIE * 0.68], [0, -2.6, LIE]], 0.78, streak);
+  if (kind === 'undone') {
+    // Three corkscrews where there was one braid.
+    const from: V = [side * 2.8, 3.1, 0.4];
+    return fuse(curl(from, [side * 6.3, 5.2, 1.2], 0.55, 4, 0.2, HAIR_LIT), curl(from, [side * 6.6, 2.4, 1.6], 0.6, 4.5, 0.2, streak), curl(from, [side * 5.4, 0.5, 2.6], 0.5, 3.5, 0.2, HAIR));
+  }
+  return braid(PATHS[kind].map(([x, y, z]) => [x * side, y, z]), 0.6, streak, kind === 'rest' || kind === 'raise' ? streak : undefined);
+}
+
+/** A ball of the yarn he throws, hair and all, of radius 1. */
+function yarn(): BufferGeometry {
+  return fuse(
+    ball(0.92, HAIR_LIT, 0, 0, 0, 1, 1, 1, 18),
+    ...[0, 1, 2, 3, 4].map((i) => tinted(new TorusGeometry(0.9, 0.11, 6, 24), [PINK, HAIR_BRIGHT, TURQUOISE, HAIR_BRIGHT, HAIR][i]!, place(0, 0, 0, i * 1.2, i * 0.8, i * 0.5))),
+    lock([[0.7, -0.6, 0], [1.3, -0.9, 0.3], [1.7, -0.5, 0]], 0.13, PINK),
+  );
+}
+
+/** One turn of loose yarn round a circle of radius 1: three threads that never quite agree. */
+function strand(): BufferGeometry {
+  const rand = random(41);
+  return fuse(...[PINK, HAIR_BRIGHT, TURQUOISE].map((color) => {
+    const phase = rand() * 6, path: V[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * Math.PI * 2, r = 1 + Math.sin(a * 3 + phase) * 0.09;
+      path.push([Math.cos(a) * r, Math.sin(a * 2 + phase) * 0.12, Math.sin(a) * r]);
+    }
+    return lock(path, 0.022, color, 1);
+  }));
+}
+
+/** The pompom and all he wears, in one. */
+function delighted(): BufferGeometry {
+  return fuse(
+    pompom().applyMatrix4(place(0, 2.1, 0)),
+    ...[-1, 1].flatMap((k) => [
+      eyeShut(k, 0xffe3f4).applyMatrix4(place(k * 0.68, 2.45, 2.0, 0, 0, 0, 0.8)),
+      blush().applyMatrix4(place(k * 1.15, 1.85, 1.82, 0, k * 0.55, 0)),
+    ]),
+    mouth('grin').applyMatrix4(place(0, 1.62, 2.08, 0, 0, 0, 0.62)),
+    bow().applyMatrix4(place(0.55, 4.0, 0.5, 0, 0, -0.25, 1.35)),
+  );
+}
+
+export type KrakenPiece =
+  | 'mop' | 'streaks' | 'fringe' | 'wild' | 'strays1' | 'strays2' | 'strays3' | 'white' | 'pupil' | 'lid' | 'shut' | 'brow' | 'tear'
+  | 'pin' | 'goggles' | 'cap' | 'comb' | 'mirror' | 'splash' | 'foam' | 'pompom' | 'yarn' | 'loop' | 'curl'
+  | `mouth:${Mouth}` | `plait:${Plait}:${-1 | 1}`;
+
+/** Any one piece of him, by name: what the sculpting worker is asked for. */
+export function krakenPiece(name: KrakenPiece): BufferGeometry {
+  const [kind, what, side] = name.split(':');
+  if (kind === 'mouth') return mouth(what as Mouth);
+  if (kind === 'plait') return plait(what as Plait, Number(side));
+  switch (name) {
+    case 'mop': return fuse(krakenMop(), krakenTresses(), ...[-1, 1].map((k) => blush().applyMatrix4(place(k * 2.05, 1.75, 2.0, 0, k * 0.55, 0))));
+    case 'streaks': return krakenStreaks();
+    case 'fringe': return krakenFringe();
+    case 'wild': return wildHair();
+    case 'strays1': return strays(1);
+    case 'strays2': return strays(2);
+    case 'strays3': return strays(3);
+    case 'white': return eyeWhite();
+    case 'pupil': return eyePupil();
+    case 'lid': return eyeLid();
+    case 'shut': return fuse(...[-1, 1].map((k) => eyeShut(k).applyMatrix4(place(k * EYE.x, EYE.y, EYE.z + 0.3))));
+    case 'brow': return brow();
+    case 'tear': return tear();
+    case 'pin': return hairpin();
+    case 'goggles': return goggles();
+    case 'cap': return cap();
+    case 'comb': return comb();
+    case 'mirror': return mirror();
+    case 'splash': return foamRing(30, 5);
+    case 'foam': return foamRing(44, 11);
+    case 'pompom': return delighted();
+    case 'yarn': return yarn();
+    case 'loop': return strand();
+    case 'curl': return curl([0, 0, 0], [1.6, 0.3, 0], 0.35, 2.5, 0.13, HAIR_BRIGHT);
+    default: throw new Error(`no such piece: ${name}`);
+  }
 }

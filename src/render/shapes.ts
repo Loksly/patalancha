@@ -5,6 +5,7 @@
 export const shapes: {
   boss?: typeof import('./bosses');
   journey?: typeof import('./journeyModels');
+  kraken?: typeof import('./krakenModels');
   kitchen?: typeof import('./kitchenDecor');
 } = {};
 
@@ -15,4 +16,5 @@ export const SHAPE_FILES: Readonly<Record<string, () => Promise<unknown>>> = {
   journey: () => import('./shapes/journey'),
   plug: () => import('./shapes/boss'),
   kitchen: () => import('./shapes/kitchen'),
+  kraken: () => import('./shapes/kraken'),
 };
