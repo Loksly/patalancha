@@ -1,5 +1,5 @@
 /** Progress, score, formation, avalanche and pause: thumbs at the bottom, information at the top. */
-import { avalancheNeed, finalScore, type Formation, type Game } from '../sim';
+import { avalancheNeed, clingAt, CLOG_RAGE, finalScore, type Formation, type Game } from '../sim';
 import { t } from '../i18n';
 import { h, icon, ICONS } from './dom';
 import type { BadgeId } from '../progress/badges';
@@ -23,7 +23,8 @@ export class Hud {
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private readonly bossName = h('b');
   private readonly bossLife = h('i');
-  private readonly boss = h('div', { class: 'boss-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: '' }, this.bossName, h('span', {}, this.bossLife));
+  private readonly bossTrack = h('span', {}, this.bossLife);
+  private readonly boss = h('div', { class: 'boss-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: '' }, this.bossName, this.bossTrack);
 
   constructor(actions: HudActions) {
     // Pointer events act on press: a runner cannot wait for the finger to lift.
@@ -89,7 +90,14 @@ export class Hud {
     const fighting = !!boss && boss.mood !== 'waiting' && boss.mood !== 'beaten';
     this.set('boss', fighting ? boss.id : '', (v) => {
       this.boss.hidden = !v;
-      if (v) { this.bossName.textContent = t(`boss.${v}`); this.boss.setAttribute('aria-label', t(`boss.${v}`)); }
+      if (!v) return;
+      this.bossName.textContent = t(`boss.${v}`);
+      this.boss.setAttribute('aria-label', t(`boss.${v}`));
+      // The notches: where it loses its temper and, for the last one, where it holds on.
+      const last = v === 'clog';
+      this.boss.classList.toggle('two', last);
+      this.bossTrack.style.setProperty('--rage', `${(last ? CLOG_RAGE : 0.5) * 100}%`);
+      if (last) this.bossTrack.style.setProperty('--cling', `${clingAt(game) * 100}%`);
     });
     if (fighting) {
       this.set('bossLife', Math.max(0, (boss.hp / boss.max) * 100).toFixed(1), (v) => { this.bossLife.style.width = `${v}%`; this.boss.setAttribute('aria-valuenow', String(Math.round(Number(v)))); });

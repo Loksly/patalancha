@@ -55,8 +55,9 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 .boss-bar[hidden] { display: none; }
 .boss-bar b { font: 400 clamp(18px, 5vmin, 28px)/1 'Lilita One', system-ui, sans-serif; color: var(--white); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 .boss-bar span { position: relative; display: block; width: 100%; height: 16px; border: 3px solid var(--white); border-radius: 10px; background: rgba(12, 30, 70, .72); box-shadow: 0 3px 0 rgba(6, 20, 60, .45); overflow: hidden; }
-/* The notch at half: where it loses its temper. */
-.boss-bar span::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--white); }
+/* The notches: where it loses its temper (--rage) and, for the last one, where it holds on (--cling). */
+.boss-bar span::after, .boss-bar.two span::before { content: ''; position: absolute; left: var(--rage, 50%); top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--white); }
+.boss-bar.two span::before { left: var(--cling); z-index: 1; }
 .boss-bar i { display: block; height: 100%; background: linear-gradient(#ff8a5c, #e8203c); transition: width .12s; }
 .boss-bar.angry i { background: linear-gradient(#ffb347, #ff3b1f); animation: angry .5s steps(2) infinite; }
 @keyframes angry { 50% { filter: brightness(1.35); } }
