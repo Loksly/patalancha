@@ -5,7 +5,7 @@ export const clock: IUniform<number> = { value: 0 };
 
 /**
  * How the Grime is dressed for its toughness, by the life each one is born with: the violet of always,
- * then garnet, then nearly black with a golden edge. More of the same look would be cheating.
+ * then raspberry, then nearly black with a golden edge. More of the same look would be cheating.
  */
 export const toneOf = (life: number): 0 | 1 | 2 => (life < 2.5 ? 0 : life < 10 ? 1 : 2);
 
@@ -42,7 +42,7 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lum = dot(diffuseColor.rgb, vec3(.299, .587, .114)), eye = smoothstep(.8, .93, lum);
         if (uTone > 1.5) diffuseColor.rgb = mix(vec3(.03, .018, .04) * (.5 + 2.2 * lum), vec3(1., .6, .05), eye);
-        else if (uTone > .5) diffuseColor.rgb = mix(vec3(.4, .012, .045) * (.3 + 2.4 * lum), diffuseColor.rgb, eye);`)
+        else if (uTone > .5) diffuseColor.rgb = mix(vec3(.46, .013, .2) * (.4 + 2.2 * lum), diffuseColor.rgb, eye);`)
       .replace('#include <opaque_fragment>', `
         if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 2.6) * 1.1;
         #include <opaque_fragment>`);
