@@ -9,7 +9,7 @@ import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
 import { materialise, type Game, type Hazard } from '../state';
 import type { BossId } from '../types';
-import { hairAfter, hairMove, hairRage, hairStrike, hairTick, PREEN } from './hair';
+import { hairAfter, hairMove, hairRage, hairStrike, hairTick, preen } from './hair';
 import { greaseMove, greaseRage, greaseRise, greaseStrike, greaseTick } from './grease';
 import { enter, sendGifts } from './moves';
 import { DURATIONS, type Boss, type Move } from './state';
@@ -39,7 +39,7 @@ export function updateBoss(g: Game): void {
   if (b.flash > 0) b.flash = Math.max(0, b.flash - DT * 6);
   fadeDrains(g);
   if (b.id === 'grease') greaseTick(g, b);
-  if (b.id === 'hairkraken') hairTick(b);
+  if (b.id === 'hairkraken') hairTick(g, b);
   if (b.mood === 'waiting') {
     if (g.flock.s >= b.stop - RISE_AT) {
       enter(b, 'entering');
@@ -67,7 +67,7 @@ export function updateBoss(g: Game): void {
       if (b.time >= DURATIONS.entering && g.flock.s >= b.stop - 0.1) enter(b, 'idle');
       break;
     case 'idle':
-      if (b.time >= (b.id === 'hairkraken' ? PREEN : DURATIONS.idle)) nextMove(g, b);
+      if (b.time >= (b.id === 'hairkraken' ? preen(b) : DURATIONS.idle)) nextMove(g, b);
       break;
     case 'tell':
       if (b.time >= DURATIONS.tell) strike(g, b);

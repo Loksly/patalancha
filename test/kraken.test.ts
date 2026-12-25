@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL_18 } from '../src/levels/world3';
 import { hitBoss } from '../src/sim/boss/hit';
-import { BRAID_COST, BRAID_HALF, BRAID_SECONDS, SPLASH_SECONDS } from '../src/sim/boss/hair';
+import { BRAID_COST, BRAID_HALF, BRAID_SECONDS, headShare, mess, MESS_STEPS, SPLASH_SECONDS } from '../src/sim/boss/hair';
 import { Cause, createBot, createGame, Ev, hashState, step, type Difficulty, type Game, type Input } from '../src/sim';
 
 const STILL: Input = { x: 0, formation: -1, avalanche: false };
@@ -54,6 +54,20 @@ describe('Pelukraken', () => {
       const g = stuck(difficulty), x = g.boss!.braids[0]!.x;
       expect(blow(g, x > 0 ? x - BRAID_HALF - 0.1 : x + BRAID_HALF + 0.1)).toBe(taken);
     }
+  });
+
+  it('cushions less and less as he gets dishevelled, in three steps, and says so', () => {
+    const g = stuck(), b = g.boss!, x = b.braids[0]!.x;
+    const beside = x > 0 ? x - BRAID_HALF - 0.1 : x + BRAID_HALF + 0.1, got: number[] = [], told: number[] = [];
+    for (let i = 0; i < 60 * 120 && mess(b) < MESS_STEPS; i++) {
+      if (mess(b) === got.length) got.push(headShare(b));
+      step(g, STILL);
+      for (const e of events(g)) if (e.type === Ev.Mess) told.push(e.a);
+    }
+    got.push(headShare(b));
+    expect(got.map((v) => +v.toFixed(3))).toEqual([0.5, 0.667, 0.833, 1]);
+    expect(told).toEqual([1, 2, 3]);
+    expect(blow(g, beside)).toBe(10);
   });
 
   it('takes the plait back whole if it is left alone, later in splash', () => {

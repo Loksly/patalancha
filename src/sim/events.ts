@@ -18,6 +18,8 @@ export const enum Ev {
   Whistle,
   /** A plait undone (`a` is what it took off the head) or taken back; yarn that catches the flock, and is shaken off. */
   Braid, BraidBack, Tangle, Shake,
+  /** Pelukraken gets more dishevelled; `a` is the step. */
+  Mess,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

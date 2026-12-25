@@ -2,7 +2,7 @@
  * What a world brings on stage beyond what every level needs: its own surroundings and its boss. Each
  * world's share is a part of its own (see `parts/`), put on stage before its first level is played.
  */
-import type { BufferGeometry, Color, Group, MeshStandardMaterial, Vector3 } from 'three';
+import type { BufferGeometry, Color, Group, IUniform, MeshStandardMaterial, Vector3 } from 'three';
 import type { Herd } from '../materials';
 import type { WorldLook } from '../stage';
 import type { Game } from '../../sim/state';
@@ -50,5 +50,5 @@ export interface WorldScenery {
 
 export interface WorldPart {
   boss?: (forge: Forge, water: WaterField) => BossStage;
-  scenery?: (rubber: MeshStandardMaterial, forge: Forge, cascade: Cascade) => WorldScenery;
+  scenery?: (rubber: MeshStandardMaterial, forge: Forge, cascade: Cascade, tone: IUniform<number>) => WorldScenery;
 }

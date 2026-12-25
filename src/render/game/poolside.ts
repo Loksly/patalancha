@@ -2,7 +2,7 @@
  * La Piscina: a hotel party at night around a huge lit pool. Everything here is made to stay behind the
  * game: the decor is dark with a neon edge, and nothing is as bright as a duck, the Grime or a gate.
  */
-import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, type IUniform } from 'three';
 import { Herd, toyMaterial } from '../materials';
 import { donut, drinks, divingBoard, flamingo, garland, garlandBulbs, lounger, mattress, palm, palmBulbs } from '../poolDecor';
 import type { WorldLook } from '../stage';
@@ -137,9 +137,9 @@ function fading(m: MeshStandardMaterial): MeshStandardMaterial {
   return m;
 }
 
-/** The toy rubber of the Grime with a lilac light round its edge. */
-function rimmed(): MeshStandardMaterial {
-  const m = toyMaterial(), base = m.onBeforeCompile, key = m.customProgramCacheKey;
+/** The toy rubber of the Grime with a lilac light round its edge; `tone` is how tough it is dressed. */
+function rimmed(tone: IUniform<number>): MeshStandardMaterial {
+  const m = toyMaterial({ tone }), base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, gl) => {
     base.call(m, s, gl);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += vec3(.95, .5, 1.) * pow(1. - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.) * .25 + diffuseColor.rgb * .03;
@@ -154,7 +154,7 @@ const far = (portrait: boolean): number => (portrait ? 62 : 74);
 
 export class Poolside {
   readonly group = new Group();
-  readonly grime = rimmed();
+  readonly grime: MeshStandardMaterial;
   readonly tubes = new Tubes();
   readonly rails = rails();
   readonly narrows = narrows();
@@ -178,7 +178,8 @@ export class Poolside {
   private readonly loungers: Herd;
   private readonly all: Herd[];
 
-  constructor() {
+  constructor(tone: IUniform<number> = { value: 0 }) {
+    this.grime = rimmed(tone);
     // Dim bodies and a strong edge of their own colour: silhouettes that never compete with the ducks.
     const neon = toyMaterial({ roughness: 0.45, rim: 3.4, bleed: 0.06 }), lit = lamp();
     neon.color.setScalar(0.27);

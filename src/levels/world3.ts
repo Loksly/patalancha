@@ -224,7 +224,7 @@ export const LEVEL_14: Level = {
 
 /** A last lap of the pool (sliding gates, an eddy, a squeeze, a choice of toys) and Pelukraken at the end. */
 export const LEVEL_18: Level = {
-  id: 18, world: 3, start: 40, length: 384, seed: 1818, stars: [75, 170], boss: 'hairkraken', bossHp: 10000,
+  id: 18, world: 3, start: 40, length: 384, seed: 1818, stars: [71, 174], boss: 'hairkraken', bossHp: 11200,
   items: [
     gate(26, L, add(30), { pair: 1801 }), gate(26, R, add(20), { pair: 1801 }),
     horde(52, 0, 6.5, 110),
@@ -240,15 +240,15 @@ export const LEVEL_18: Level = {
     slider(232, 0, add(30), 2.6, 5, { w: 4 }),
     fork(244, 54,
       [sign('good', 'gate', 'pearls'), [
-        gate(262, 0, add(30), { w: 5 }),
+        gate(262, 0, add(35), { w: 5 }),
         pearls(268, 1, 8),
         horde(280, 0, 6, 160),
-        gate(290, 0, add(25), { w: 5 }),
+        gate(290, 0, add(30), { w: 5 }),
       ]],
       [sign('brave', 'big'), [
         horde(270, 0, 8.6, 300),
         bomb(282, -2.4, 10), bomb(284, 2.4, 10),
-        gate(292, 0, mul(2), { w: 6 }),
+        gate(292, 0, add(210), { w: 6 }),
       ]]),
     horde(316, 0, 8.6, 300),
     bomb(312, -2.3, 12), bomb(314, 2.3, 12),

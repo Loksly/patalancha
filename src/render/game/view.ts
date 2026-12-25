@@ -267,7 +267,7 @@ export class GameView {
 
   private async build(world: World, part: WorldPart): Promise<void> {
     const boss = part.boss?.(this.forge, this.stage.field);
-    const scenery = part.scenery?.(this.rubber, this.forge, this.cascade);
+    const scenery = part.scenery?.(this.rubber, this.forge, this.cascade, this.tone);
     scenery?.show(false);
     this.stage.scene.add(...(scenery?.groups ?? []), ...(boss ? [boss.group] : []));
     await this.forge.settled();
