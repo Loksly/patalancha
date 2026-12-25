@@ -7,6 +7,7 @@ import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { BRAID_AHEAD } from '../../sim/boss/hair';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
+import type { LeapKind } from '../../sim/types';
 import { LEAP_LOAD } from '../../sim/spans';
 import type { BossStage, WorldPart, WorldScenery } from './worlds';
 import type { World } from '../../parts';
@@ -51,6 +52,10 @@ const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new
 const THROW_SECONDS = 0.45;
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
 const DUCK_SCALE = [0.6, 2.9];
+/** Leaps ridden inside something: watched from behind, with nobody thrown off a lip. */
+const enclosed = (kind: LeapKind): boolean => kind === 'tube' || kind === 'pipes';
+/** Las Tuberías, in shares of the way: spinning in, gone down the last stretch, and popping out in three lots. */
+const SPUN = 0.2, GONE = 0.81, FIRST_POP = 0.84, POP_GAP = 0.05, POP = 0.035;
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
@@ -81,6 +86,9 @@ export interface Aside {
   labels(scene: AsideScene): void;
 }
 
+/** Lime, turquoise and pearl: how El Gran Atasco goes out. Nothing here may pass for blood. */
+const CLOG_OUT: readonly [number, number][] = [[0xa6f23a, 0xeaffc8], [0x22d8d0, 0xd6fffb], [0xfff2fb, 0xcfe8ff]];
+
 export class GameView {
   readonly stage: Stage;
   /** While there is one, a finished stretch is not celebrated with the bathtub: it has an end of its own. */
@@ -105,6 +113,9 @@ export class GameView {
   private readonly roles: Herd[];
   private readonly near: Herd[];
   private readonly far: Herd[];
+  /** The Grime of the level in the water: a world may bring its own models for a kind. */
+  private nearGrime: Herd[] = [];
+  private farGrime: Herd[] = [];
   private readonly brutes: Herd;
   private readonly drops: Herd;
   /** The one big duck of the wardrobe. */
@@ -128,6 +139,7 @@ export class GameView {
   private readonly debris = new Debris();
   private readonly forge = new Forge();
   private readonly forks: Forks;
+  private popped = 0;
   private readonly falls = new Falls();
   private readonly crown = new Crown();
   private readonly lens: Lens;
@@ -220,7 +232,8 @@ export class GameView {
   }
 
   private herds(): Herd[] {
-    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
+    const own = Object.values(this.scenes?.kinds ?? {}).flatMap((k) => [k!.near, k!.far]);
+    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, ...own, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -322,6 +335,9 @@ export class GameView {
     this.stage.setWorld(look ?? (kitchen ? KITCHEN : BATHROOM));
     this.scenery.group.visible = !kitchen && !look;
     this.things.wrap = this.scenes?.wall;
+    this.things.bath = this.scenes?.bath;
+    this.nearGrime = this.near.map((h, kind) => this.scenes?.kinds?.[kind]?.near ?? h);
+    this.farGrime = this.far.map((h, kind) => this.scenes?.kinds?.[kind]?.far ?? h);
     for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
@@ -329,9 +345,11 @@ export class GameView {
     }
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
-    this.forks.load(this.track.forks, kitchen);
+    this.forks.load(this.track.forks, kitchen, this.scenes?.islet);
     this.cascade.load(game);
     this.boss?.load(game);
+    // A boss may have left the big ducks half seen through.
+    this.kings.mesh.material = this.rubber;
     this.rival.restart();
     this.facing = 0;
     this.relay(game);
@@ -496,7 +514,7 @@ export class GameView {
     fx.lift = y;
     switch (e.type) {
       case Ev.Kill: {
-        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
+        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? this.scenes?.kinds?.[kind]?.splat ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
         if (kind === K_BRUTE) {
           for (let k = 0; k < 5; k++) fx.bathBomb(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 2.2, [0xc24bff, 0xff7ae0]);
           for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6, y);
@@ -520,7 +538,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
-        // A boss goes out in every colour of the shelf; Pelukraken in shampoo.
+        // A boss goes out in every colour of the shelf; Pelukraken in shampoo, and the last one in no red at all.
+        else if (game.boss?.mood === 'dying' && game.boss.id === 'clog') palette = CLOG_OUT[game.boss.bursts % CLOG_OUT.length]!;
         else if (game.boss?.mood === 'dying' && game.boss.id === 'hairkraken') palette = [0xff8fd8, 0xffffff];
         else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
@@ -591,7 +610,9 @@ export class GameView {
         break;
       case Ev.Avalanche:
         this.fx.trauma = Math.min(1, this.fx.trauma + 0.6);
-        this.labels.pop(t('avalanche'), 'shout', x, y + 7, z - 12, 1.2);
+        // The wave that unblocks the Clog shouts the name of the game instead.
+        if (game.boss?.id === 'clog' && (game.boss.mood === 'cling' || game.boss.mood === 'dying')) this.labels.cry(t('clog.patalancha'), 2.4);
+        else this.labels.pop(t('avalanche'), 'shout', x, y + 7, z - 12, 1.2);
         break;
       case Ev.Combo:
         this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, y + 4, z - 7, 1.2);
@@ -609,7 +630,7 @@ export class GameView {
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
         // Pelukraken greets with his face, so his name goes over his head.
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : 1), z + 7, 2.4);
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x + (game.boss!.id === 'clog' && this.stage.camera.aspect >= 0.9 ? 10 : 0), y + (game.boss!.id === 'hairkraken' ? 6 : game.boss!.id !== 'clog' ? 1 : this.stage.camera.aspect >= 0.9 ? 4 : 10), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -630,6 +651,16 @@ export class GameView {
         } else if (e.b === 3) {
           for (const at of game.boss!.marks) for (let k = 0; k < 6; k++) fx.splat(o.x + at + (Math.random() - 0.5), 0.4, z + (Math.random() - 0.5) * 6, GOLD, 0.9);
         } else if (e.b === 1) fx.trauma = Math.min(1, fx.trauma + 0.3);
+        else if (e.b === 9) fx.trauma = Math.min(1, fx.trauma + 0.75);
+        break;
+      case Ev.Junk:
+      case Ev.JunkBack:
+        this.boss?.event?.(e);
+        // His cry at getting one of his own things in the mouth.
+        if (e.type === Ev.Junk) this.cry(game, `clog.mine${e.b as 0 | 1 | 2}`, 1.3);
+        break;
+      case Ev.Patalancha:
+        this.labels.cry(t('clog.patalancha'), 2.4);
         break;
       case Ev.BossBlock:
         if (this.clonkWait <= 0) {
@@ -666,7 +697,7 @@ export class GameView {
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
         // Half as many round Pelukraken: his hairpins have to be seen popping out.
-        for (let k = 0; k < (e.a ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
+        for (let k = 0; k < (e.a === 1 ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;
@@ -676,11 +707,12 @@ export class GameView {
         this.boss!.depart();
         this.crown.start(x, y, z);
         this.stage.field.foam(x, z, 7, 1, 1);
+        const last = game.boss?.id === 'clog';
         for (let k = 0; k < 40; k++) {
-          fx.bathBomb(x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 5, 1.6, k % 2 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
+          fx.bathBomb(x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 5, 1.6, last ? CLOG_OUT[k % CLOG_OUT.length]! : k % 2 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
           if (k > 5) break;
         }
-        for (let k = 0; k < 24; k++) fx.sparkle(x + (Math.random() - 0.5) * 8, y + 1 + Math.random() * 5, z + (Math.random() - 0.5) * 8, k % 2 ? GOLD : PINK);
+        for (let k = 0; k < 24; k++) fx.sparkle(x + (Math.random() - 0.5) * 8, y + 1 + Math.random() * 5, z + (Math.random() - 0.5) * 8, k % 2 ? (last ? WHITE : GOLD) : last ? BLUE : PINK);
         fx.trauma = Math.min(1, fx.trauma + 0.9);
         break;
       case Ev.Win:
@@ -801,7 +833,9 @@ export class GameView {
 
     this.labels.begin(this.width, this.height);
     const portrait = this.stage.camera.aspect < 0.9;
-    this.camX += (fx - this.camX) * Math.min(1, dt * 6);
+    // A narrow screen leaves a flock that hugs one side without the far board of three.
+    const aim = portrait ? fx * (1 - 0.85 * this.forks.crossroads(s)) : fx;
+    this.camX += (aim - this.camX) * Math.min(1, dt * 6);
     const wide = Math.max(0, Math.min(0.28, (f.halfD - 1.4) / 9));
     this.zoom += (1 + wide - this.zoom) * Math.min(1, dt * 2);
     // Behind the menu the flock swims closer, in the part of the screen the panel leaves free.
@@ -814,12 +848,12 @@ export class GameView {
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    this.ride(game, s, this.at(s).y, dt);
+    this.ride(game, s, this.at(s).y - this.track!.heave(s, game.choices) * 0.75, dt);
     // In a tube the camera follows the bends from a distance, or it would be seasickness.
     // It does lean after the flock up the wall, or a narrow screen would lose it.
     const climbed = this.scenes?.wall?.(s, game.flock.x);
     const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER, this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : (this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER) * (1 + (this.boss?.frame?.zoom ?? 0) * this.facing), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing, (this.boss?.frame?.up ?? 0) * this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -837,6 +871,7 @@ export class GameView {
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
     this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion, !!this.aside);
+    this.boss?.bigs?.(this.kings.mesh, game, dt);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
@@ -848,12 +883,20 @@ export class GameView {
     else this.stage.update(-s, dt);
   }
 
+  /** Words over the head of the boss. */
+  private cry(game: Game, key: 'clog.mine0' | 'clog.mine1' | 'clog.mine2', seconds: number): void {
+    const boss = game.boss!, o = this.at(boss.s);
+    // On a wide screen the boss bar is where the words would go: they stand beside him instead.
+    const wide = this.stage.camera.aspect >= 0.9;
+    this.labels.pop(t(key), 'shout boss', o.x + boss.x + (wide ? 10 : 0), o.y + (wide ? 4 : 10), -boss.s + 3, seconds);
+  }
+
   /** The camera, the sea and the clock during a leap. */
   private ride(game: Game, s: number, y: number, dt: number): void {
     const air = game.air, shot = this.shot;
     let amount = 0;
-    // A tube is watched from behind all the way down.
-    if (air && air.item.kind !== 'tube') {
+    // A tube or a pipe is watched from behind all the way through.
+    if (air && !enclosed(air.item.kind)) {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
       // While the spoon bends the camera is already on its way round, to watch it happen.
@@ -894,7 +937,9 @@ export class GameView {
       }
     } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6), at.z, camera);
+      // The Clog's weak spot is his open mouth, and the number stands in it, clear of his eyes.
+      const above = game.boss.id === 'clog' ? -0.4 : 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + above, at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
@@ -925,6 +970,8 @@ export class GameView {
     let captain = -1, lead = -Infinity;
     for (let i = 0; i < b.count; i++) if (!b.tier[i] && !b.role[i] && b.os[i]! > lead) { lead = b.os[i]!; captain = i; }
     const air = game.air, kings = b.tier.subarray(0, b.count).includes(1);
+    const through = air?.item.kind === 'pipes' ? (game.flock.s - air.from) / (air.to - air.from) : -1;
+    this.popping(game, through);
     for (let i = 0; i < b.count; i++) {
       const tier = b.tier[i]!, id = b.id[i]!, role = b.role[i]!;
       const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
@@ -943,7 +990,7 @@ export class GameView {
       let o = this.at(bs), lift = o.y, drift = o.x;
       const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
       if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
-      if (air && air.item.kind !== 'tube' && bs > air.from) {
+      if (air && !enclosed(air.item.kind) && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
@@ -986,11 +1033,26 @@ export class GameView {
         jump += swing * 0.6;
         size *= 1 + swing * 0.3;
       }
+      // Down the pipes: round and round on the way in, and out of the far mouth a third at a time.
+      let whirled = 0, raised = 0;
+      if (through >= 0) {
+        if (through < SPUN) {
+          const turn = smooth(through / SPUN) * Math.PI * 2, aside = x - f.x;
+          whirled = aside * (Math.cos(turn) - 1);
+          raised = Math.abs(aside) * Math.sin(turn / 2) * 1.2;
+          roll += turn;
+        } else if (through > GONE) {
+          const out = (through - FIRST_POP - (id % 3) * POP_GAP) / POP;
+          if (out < 0) continue;
+          size *= 1 + Math.sin(Math.min(1, out) * Math.PI) * 0.6;
+        }
+      }
       // In the jacuzzi: eyes shut, head back, bobbing up and down with the bubbles.
       const soaking = b.bath[i] === 1;
       let float = 0;
       if (soaking) {
         float = Math.sin(time * 3.1 + id * 2.1) * 0.13 - 0.06;
+        float += this.scenes?.soakLift?.value ?? 0;
         pitch = 0.2 + Math.sin(time * 2.3 + id) * 0.08;
         roll = Math.sin(time * 1.9 + id * 3) * 0.14;
       }
@@ -1004,13 +1066,25 @@ export class GameView {
         const whole = this.at(game.flock.s).x;
         drift = whole + (drift - whole) * 0.25;
       }
-      const px = (wall?.x ?? x) + drift + spread, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1);
+      const px = (wall?.x ?? x) + drift + spread + whirled, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1) + raised;
       // The specialists swim further out when a patosaurio would stand between them and the player.
       herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
+  }
+
+  /** "Pop!" as each lot comes out of the far mouth of the pipes. */
+  private popping(game: Game, through: number): void {
+    const lots = through < FIRST_POP ? 0 : Math.min(3, Math.floor((through - FIRST_POP) / POP_GAP) + 1);
+    if (lots > this.popped) {
+      const x = game.flock.x + (lots - 2) * 2, at = this.at(game.flock.s), y = at.y + 2.2 + (lots % 2), z = -game.flock.s - 0.5;
+      this.labels.pop(t('pop'), 'quack', at.x + x, y, z, 0.6);
+      this.fx.lift = 0;
+      this.fx.spray(at.x + x, at.y + 0.6, z, 24);
+    }
+    this.popped = lots;
   }
 
   /** Ducklings spiralling together and, once, the splash the patosaurio comes out of. */
@@ -1061,7 +1135,7 @@ export class GameView {
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
       // A heavy crowd goes low poly a little sooner.
-      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
+      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.farGrime[kind]! : this.nearGrime[kind]!;
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
       // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
@@ -1091,7 +1165,7 @@ export class GameView {
         const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
         // Scenery until it is real: the low model, and half the crowd when it is far off.
         if ((passed || ahead > 40) && m.phase < Math.PI) continue;
-        this.far[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
+        this.farGrime[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }
       for (const b of g.brutes) {
         if (b.s - s < -12 || b.s - s > 70) continue;

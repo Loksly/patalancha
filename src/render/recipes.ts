@@ -9,6 +9,7 @@ import { decorGeometry, type DecorKind } from './decor';
 import type { KitchenKind } from './kitchenDecor';
 import type { JourneyModel } from './journeyModels';
 import type { KrakenPiece } from './krakenModels';
+import type { ClogPiece } from './clogModels';
 import { eggShellGeometry, toyBoxGeometry } from './props';
 import { shapes } from './shapes';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, patosaurioGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
@@ -16,6 +17,7 @@ import { dishRimGeometry, tubGlassGeometry, tubRimGeometry } from './tub';
 
 export type Recipe =
   | ['grime', GrimeKind, Lod]
+  | ['spore', Lod]
   | ['duck', SkinId, Lod]
   | ['sleeper', SkinId]
   | ['sledder', SkinId]
@@ -35,11 +37,13 @@ export type Recipe =
   | ['bathbomb']
   | ['shell']
   | ['journey', JourneyModel]
-  | ['kraken', KrakenPiece];
+  | ['kraken', KrakenPiece]
+  | ['clog', ClogPiece];
 
 export function build(recipe: Recipe): BufferGeometry {
   switch (recipe[0]) {
     case 'grime': return grimeGeometry(recipe[1], recipe[2]);
+    case 'spore': return grimeGeometry('mold', recipe[1], true);
     case 'duck': return duckGeometry(recipe[1], recipe[2]);
     case 'sleeper': return duckGeometry(recipe[1], 'mid', true);
     case 'sledder': return duckGeometry(recipe[1], 'mid', false, true);
@@ -59,5 +63,6 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'shell': return eggShellGeometry();
     case 'journey': return shapes.journey!.journeyGeometry(recipe[1]);
     case 'kraken': return shapes.kraken!.krakenPiece(recipe[1]);
+    case 'clog': return shapes.clog!.clogPiece(recipe[1]);
   }
 }

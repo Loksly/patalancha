@@ -26,8 +26,8 @@ async function start(): Promise<void> {
     const name = q.get('level');
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
     const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : Number(name);
-    // ?home rides the slide after the last boss, whose level is not built (the game gets there by
-    // `slid: 'boss24'`); ?home=end goes straight to the end of the story.
+    // ?home rides the slide after the last boss, however the profile stands; ?home=end goes straight to
+    // the end of the story.
     const home = q.get('home');
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
     const slide = home === '' ? [4, 0] : q.get('slide')?.split('.').map(Number);

@@ -1,5 +1,6 @@
 /** Gates are soap films stretched between two candy poles. Crossing one pops it. */
 import { CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, NormalBlending, Object3D, PlaneGeometry, SRGBColorSpace, ShaderMaterial, SphereGeometry, type MeshStandardMaterial } from 'three';
+import { Batch } from './batch';
 import { clock } from './materials';
 import { fuse, tinted } from './sculpt';
 import { place } from './models';
@@ -19,23 +20,23 @@ export function drawLabel(t: CanvasTexture, text: string, stroke: string, fill =
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const x = c.width / 2, y = c.height * 0.53;
   g.lineWidth = size * 0.2; g.strokeStyle = stroke; g.strokeText(text, x, y + size * 0.05); g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y); t.needsUpdate = true;
 }
-// Shared by single and instanced gates: instanced ones carry their size per instance.
+// Shared by single and instanced gates: instanced ones carry their size and colours per instance.
 const film = (tone: GateTone, instanced = false) => new ShaderMaterial({
   uniforms: { uTime: clock, a: { value: new Color(TONES[tone][0]) }, b: { value: new Color(TONES[tone][1]) }, uSize: { value: [1, 1] } },
   defines: instanced ? { PER_GATE: '' } : {},
-  vertexShader: `uniform float uTime; uniform vec2 uSize; varying vec2 vUv, vSize;
+  vertexShader: `uniform float uTime; uniform vec2 uSize; uniform vec3 a, b; varying vec2 vUv, vSize; varying vec3 ca, cb;
     #ifdef PER_GATE
-      attribute vec2 aSize;
+      attribute vec2 aSize; attribute vec3 aLight, aDeep;
     #endif
-    void main(){ vUv = uv; vec3 p = position; vec2 e = uv * (1. - uv) * 4.; vSize = uSize; float wobble = sin(uv.x * 5. + uTime * 2.6) * sin(uv.y * 4. - uTime * 2.) * .12 * e.x * e.y;
+    void main(){ vUv = uv; ca = a; cb = b; vec3 p = position; vec2 e = uv * (1. - uv) * 4.; vSize = uSize; float wobble = sin(uv.x * 5. + uTime * 2.6) * sin(uv.y * 4. - uTime * 2.) * .12 * e.x * e.y;
     #ifdef PER_GATE
-      vSize = aSize; p = (instanceMatrix * vec4(p, 1.)).xyz;
+      vSize = aSize; ca = aLight; cb = aDeep; p = (instanceMatrix * vec4(p, 1.)).xyz;
     #endif
       p.z += wobble; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
-  fragmentShader: `uniform float uTime; uniform vec3 a, b; varying vec2 vUv, vSize;
+  fragmentShader: `uniform float uTime; varying vec2 vUv, vSize; varying vec3 ca, cb;
     void main(){ vec2 p = vUv; vec2 d = min(p, 1. - p) * vSize; float edge = min(d.x, d.y); float t = uTime * .35;
       float swirl = sin(p.x * 5. + sin(p.y * 6. + t * 3.) * 1.4 + t) + sin(p.y * 7. - p.x * 3. - t * 2.); vec3 irid = .5 + .5 * cos(swirl * 1.7 + vec3(0., 2.1, 4.2));
-      vec3 c = mix(b, a, p.y * .8 + .2) * 1.0 + irid * .09; float glow = smoothstep(.28, .0, edge); c = mix(c, a * 1.3 + .45, glow * .8);
+      vec3 c = mix(cb, ca, p.y * .8 + .2) * 1.0 + irid * .09; float glow = smoothstep(.28, .0, edge); c = mix(c, ca * 1.3 + .45, glow * .8);
       c += smoothstep(.06, .0, abs(p.x * .8 + p.y * .5 - .42)) * .16 + smoothstep(.02, .0, abs(p.x * .8 + p.y * .5 - .54)) * .14;
       gl_FragColor = vec4(c, mix(.86, .97, glow));
       #include <tonemapping_fragment>
@@ -97,51 +98,72 @@ export interface GateDraw {
   labelScale?: number;
 }
 
-interface ToneSet { poles: InstancedMesh; bar: InstancedMesh; sheet: InstancedMesh; size: InstancedBufferAttribute; n: number }
 const LABELS = 24;
+const tint = new Color();
+const ORDER: readonly GateTone[] = ['good', 'bad', 'power', 'weapon'];
+/** The shape of the bar among those of the frames: after one pair of poles per tone. */
+const BAR = ORDER.length;
 
-/** Every gate of a level in a handful of draw calls: poles, bars and films instanced per tone, labels per text. */
+/** Every gate of a level in a handful of draw calls: all poles and bars at once, all films at once, labels per text. */
 export class GateSet {
   readonly group = new Group();
-  private readonly tones = {} as Record<GateTone, ToneSet>;
+  private readonly sheet: InstancedMesh;
+  private readonly size: InstancedBufferAttribute;
+  private readonly light: InstancedBufferAttribute;
+  private readonly deep: InstancedBufferAttribute;
+  private sheets = 0;
+  private readonly count: Record<GateTone, number> = { good: 0, bad: 0, power: 0, weapon: 0 };
   private readonly labels = new Map<string, { mesh: InstancedMesh; n: number; used: number }>();
   private readonly dummy = new Object3D();
   private readonly tilt = new Matrix4().makeRotationX(-0.16);
+  private readonly frames: Batch;
   private frame = 0;
   constructor(rubber: MeshStandardMaterial, private readonly capacity = 40) {
-    for (const tone of ['good', 'bad', 'power', 'weapon'] as const) {
-      const poles = new InstancedMesh(fuse(...pole(tone, HEIGHT, 0)), rubber, capacity * 2);
-      const bar = new InstancedMesh(fuse(tinted(new CylinderGeometry(0.07, 0.07, 1, 8), 0xffffff, place(0, HEIGHT + 0.12, 0, 0, 0, Math.PI / 2))), rubber, capacity);
-      const geo = new PlaneGeometry(1, 1, 14, 8), size = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
-      geo.setAttribute('aSize', size);
-      const sheet = new InstancedMesh(geo, film(tone, true), capacity);
-      sheet.renderOrder = 2;
-      poles.castShadow = true;
-      for (const m of [poles, bar, sheet]) { m.frustumCulled = false; this.group.add(m); }
-      this.tones[tone] = { poles, bar, sheet, size, n: 0 };
-    }
+    const frames = [...ORDER.map((tone) => fuse(...pole(tone, HEIGHT, 0))), fuse(tinted(new CylinderGeometry(0.07, 0.07, 1, 8), 0xffffff, place(0, HEIGHT + 0.12, 0, 0, 0, Math.PI / 2)))];
+    this.frames = new Batch(frames, rubber, capacity * 6, true);
+    this.frames.mesh.receiveShadow = false;
+    this.group.add(this.frames.mesh);
+    const all = capacity * ORDER.length, geo = new PlaneGeometry(1, 1, 14, 8);
+    this.size = new InstancedBufferAttribute(new Float32Array(all * 2), 2);
+    this.light = new InstancedBufferAttribute(new Float32Array(all * 3), 3);
+    this.deep = new InstancedBufferAttribute(new Float32Array(all * 3), 3);
+    geo.setAttribute('aSize', this.size);
+    geo.setAttribute('aLight', this.light);
+    geo.setAttribute('aDeep', this.deep);
+    this.sheet = new InstancedMesh(geo, film('good', true), all);
+    this.sheet.renderOrder = 2;
+    this.sheet.frustumCulled = false;
+    this.group.add(this.sheet);
   }
   begin(): void {
     this.frame++;
-    for (const t of Object.values(this.tones)) t.n = 0;
+    this.frames.begin();
+    this.sheets = 0;
+    for (const tone of ORDER) this.count[tone] = 0;
     for (const l of this.labels.values()) l.n = 0;
   }
-  private set(mesh: InstancedMesh, i: number, o: GateDraw, x: number, y: number, z: number, sx: number, sy: number): void {
+  private set(o: GateDraw, x: number, y: number, z: number, sx: number, sy: number): Matrix4 {
     const d = this.dummy;
     d.position.set(x, y, z); d.scale.set(sx, sy, 1); d.updateMatrix();
     d.matrix.premultiply(this.tilt);
     d.matrix.elements[12]! += o.x; d.matrix.elements[13]! += o.y; d.matrix.elements[14]! += o.z;
-    mesh.setMatrixAt(i, d.matrix);
+    return d.matrix;
   }
   put(o: GateDraw): void {
-    const t = this.tones[o.tone], h = o.grow;
-    if (t.n >= this.capacity || h <= 0.02) return;
-    this.set(t.poles, t.n * 2, o, -o.width / 2, 0, 0, 1, h);
-    this.set(t.poles, t.n * 2 + 1, o, o.width / 2, 0, 0, 1, h);
-    this.set(t.bar, t.n, o, 0, (HEIGHT + 0.12) * (h - 1), 0, o.width, 1);
-    this.set(t.sheet, t.n, o, 0, (HEIGHT / 2 + 0.12) * h, 0, o.width - 0.2, (HEIGHT - 0.1) * h);
-    t.size.array[t.n * 2] = o.width; t.size.array[t.n * 2 + 1] = HEIGHT;
-    t.n++;
+    const h = o.grow;
+    if (this.count[o.tone] >= this.capacity || h <= 0.02) return;
+    const shape = ORDER.indexOf(o.tone);
+    for (const side of [-1, 1]) this.frames.add(shape, this.set(o, side * o.width / 2, 0, 0, 1, h));
+    this.frames.add(BAR, this.set(o, 0, (HEIGHT + 0.12) * (h - 1), 0, o.width, 1));
+    this.sheet.setMatrixAt(this.sheets, this.set(o, 0, (HEIGHT / 2 + 0.12) * h, 0, o.width - 0.2, (HEIGHT - 0.1) * h));
+    this.size.setXY(this.sheets, o.width, HEIGHT);
+    const [light, deep] = TONES[o.tone];
+    for (const [into, hex] of [[this.light, light], [this.deep, deep]] as const) {
+      tint.set(hex);
+      into.setXYZ(this.sheets, tint.r, tint.g, tint.b);
+    }
+    this.sheets++;
+    this.count[o.tone]++;
     let l = this.labels.get(o.key);
     if (!l) {
       const mesh = new InstancedMesh(new PlaneGeometry(2.6, 1.3), labelMaterial(o.paint()), LABELS);
@@ -150,14 +172,14 @@ export class GateSet {
     }
     if (l.n >= LABELS) return;
     const scale = Math.min(1.12, o.width / 2.8) * (o.labelScale ?? 1);
-    this.set(l.mesh, l.n++, o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h);
+    l.mesh.setMatrixAt(l.n++, this.set(o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h));
     l.used = this.frame;
   }
   commit(): void {
-    for (const t of Object.values(this.tones)) {
-      t.poles.count = t.n * 2; t.bar.count = t.n; t.sheet.count = t.n; t.size.needsUpdate = true;
-      for (const m of [t.poles, t.bar, t.sheet]) { m.instanceMatrix.needsUpdate = true; m.visible = t.n > 0; }
-    }
+    this.frames.commit();
+    this.sheet.count = this.sheets;
+    this.sheet.visible = this.sheets > 0;
+    for (const a of [this.sheet.instanceMatrix, this.size, this.light, this.deep]) a.needsUpdate = true;
     for (const [key, l] of this.labels) {
       l.mesh.count = l.n; l.mesh.visible = l.n > 0; l.mesh.instanceMatrix.needsUpdate = true;
       if (this.frame - l.used > 600) this.drop(key);

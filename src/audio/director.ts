@@ -23,6 +23,9 @@ export const LIMITS: Record<EffectName, Limit> = {
   showtime: { voices: 1, gap: 2, length: 2.4 }, whip: { voices: 2, gap: 0.2, length: 0.4 }, unravel: { voices: 2, gap: 0.2, length: 0.5 },
   yarn: { voices: 1, gap: 0.5, length: 0.45 }, shriek: { voices: 1, gap: 0.8, length: 0.45 }, concert: { voices: 1, gap: 1.5, length: 1 },
   lather: { voices: 1, gap: 2, length: 2.2 }, giggle: { voices: 1, gap: 1, length: 0.7 },
+  heave: { voices: 1, gap: 0.5, length: 0.4 }, gulp: { voices: 2, gap: 0.2, length: 0.4 }, pickup: { voices: 1, gap: 0.3, length: 0.35 },
+  cheeks: { voices: 1, gap: 1, length: 0.8 }, flood: { voices: 1, gap: 0.5, length: 1.6 }, rush: { voices: 1, gap: 1, length: 1 },
+  dizzy: { voices: 1, gap: 1, length: 0.9 }, cork: { voices: 1, gap: 1, length: 0.5 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
 /** Across all effects. */
@@ -111,25 +114,40 @@ export class Director {
           this.cue(out, 'pearl', now, this.pearlStep);
           break;
         case Ev.Avalanche: this.cue(out, 'avalanche', now); break;
-        // a: 1 for Pelukraken, who makes noises of his own.
-        case Ev.BossEnter: this.cue(out, e.a ? 'showtime' : 'roar', now); break;
-        case Ev.BossRage: this.cue(out, e.a ? 'concert' : 'roar', now); break;
+        // a: 1 for Pelukraken and 2 for the Clog, who make noises of their own.
+        case Ev.BossEnter: this.cue(out, e.a === 1 ? 'showtime' : 'roar', now); break;
+        case Ev.BossRage: this.cue(out, e.a === 1 ? 'concert' : 'roar', now); break;
+        case Ev.Junk: this.cue(out, 'gulp', now); break;
+        case Ev.JunkBack: this.cue(out, 'pickup', now); break;
         case Ev.Braid: this.cue(out, 'unravel', now); this.cue(out, 'shriek', now + 0.25); break;
         case Ev.BraidBack: this.cue(out, 'toss', now); break;
         case Ev.Tangle: this.cue(out, 'yarn', now); break;
         case Ev.Shake: this.cue(out, 'pop', now); break;
         case Ev.Mess: this.cue(out, 'shriek', now); break;
-        case Ev.BossTell: this.cue(out, 'warn', now); break;
-        case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : e.b === 5 ? 'whip' : 'splash', now); break;
+        case Ev.BossTell: this.cue(out, 'warn', now); if (e.b === 8) this.cue(out, 'cheeks', now + 0.1); break;
+        case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : e.b === 5 ? 'whip' : e.b === 7 ? 'heave' : e.b === 8 ? 'flood' : e.b === 9 ? 'rush' : 'splash', now); break;
         case Ev.BossBlock: if (now - this.lastClonk > 0.35) { this.lastClonk = now; this.cue(out, 'crack', now, 0, 0.5); } break;
-        case Ev.BossBubble: this.cue(out, 'soak', now); break;
+        case Ev.BossBubble:
+          // b: 1 for the Clog's last grip, the pipe groaning for as long as the meter takes to fill.
+          if (e.b === 1) for (let k = 0; k < 3; k++) this.cue(out, 'creak', now + k * 1.2);
+          else this.cue(out, 'soak', now);
+          break;
         case Ev.BossGong: this.cue(out, 'gong', now); break;
         case Ev.BossLid: this.cue(out, 'crack', now); break;
         case Ev.BossTurn: this.cue(out, 'boing', now); break;
-        case Ev.BossOpen: this.cue(out, 'flourish', now); break;
+        case Ev.BossOpen: this.cue(out, e.a ? 'dizzy' : 'flourish', now); break;
         case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
-        case Ev.BossDie: this.cue(out, e.a ? 'lather' : 'roar', now); if (e.a) this.cue(out, 'shriek', now); break;
-        case Ev.BossGone: this.cue(out, 'splash', now); this.cue(out, 'win', now); if (e.a) this.cue(out, 'giggle', now + 0.9); break;
+        case Ev.BossDie:
+          // The Clog gives way like a cork, half a second in.
+          if (e.a === 2) { this.cue(out, 'roar', now); this.cue(out, 'cork', now + 0.5); this.cue(out, 'flood', now + 0.55); break; }
+          this.cue(out, e.a ? 'lather' : 'roar', now); if (e.a) this.cue(out, 'shriek', now);
+          break;
+        case Ev.BossGone:
+          this.cue(out, 'splash', now); this.cue(out, 'win', now);
+          if (e.a === 1) this.cue(out, 'giggle', now + 0.9);
+          // His landing in the boat.
+          if (e.a === 2) this.cue(out, 'splash', now + 1.1);
+          break;
         // The breaker trips and the flock says so; later the party comes back all at once.
         case Ev.Blackout:
           if (e.a) { this.cue(out, 'flourish', now); this.cue(out, 'win', now + 0.1); this.cue(out, 'bigquack', now + 0.3); }

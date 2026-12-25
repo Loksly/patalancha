@@ -45,7 +45,8 @@ export function floatBubble(g: Game, i: number): void {
   for (const j of around(g, x, s, r)) {
     const d = Math.min(t.budget[i]!, e.hp[j]!);
     t.budget[i]! -= d;
-    hitEnemy(g, j, d, Cause.Toy);
+    // Down the sewer a bubble floats a Moho off with everything it was about to let loose.
+    hitEnemy(g, j, d, Cause.Toy, g.level.world === 4);
     if (t.budget[i]! <= 1e-6) return pop();
   }
   if (t.t[i]! >= t.life[i]!) pop();

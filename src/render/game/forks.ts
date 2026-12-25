@@ -1,9 +1,11 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
+  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
   TorusGeometry, Vector3, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
+import { ISLETS3 } from '../../sim/leap';
+import { BRANCH, BRANCH3 } from './track';
 import { place } from '../models';
 import { fuse, tinted } from '../sculpt';
 
@@ -170,7 +172,14 @@ function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, S
 }
 
 interface Neon { face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[] }
-interface Built { fork: ForkItem; boards: Group[]; neon: Neon[]; chosen: number; since: number; lit: number }
+const NOWHERE = new Matrix4().makeScale(0, 0, 0);
+/** With three ways: how far apart the boards hang, how much smaller, and how much narrower each islet. */
+const APART3 = 3.25, BOARD3 = 0.68, ISLE3 = 0.5;
+
+/** Where the board of way `side` hangs, and where it drifts off to with its stretch of channel. */
+const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(side - 1) * APART3, (side - 1) * BRANCH3] : [side ? 3 : -3, side ? 3 + BRANCH : -3 - BRANCH]);
+
+interface Built { fork: ForkItem; boards: Group[]; posts?: InstancedMesh; neon: Neon[]; chosen: number; since: number; lit: number }
 
 export class Forks {
   readonly group = new Group();
@@ -179,22 +188,38 @@ export class Forks {
 
   constructor(private readonly rubber: MeshStandardMaterial) {}
 
-  load(forks: readonly ForkItem[], kitchen = false): void {
+  /** `own` is the islet of a world that has its own. */
+  load(forks: readonly ForkItem[], kitchen = false, own?: () => BufferGeometry): void {
     this.group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== this.rubber) (o.material as MeshBasicMaterial).dispose(); } });
     for (const t of this.textures.splice(0)) t.dispose();
     this.group.clear();
     this.built = forks.map((fork) => {
-      const isle = islet(this.rubber, kitchen);
+      // Two islets are one mesh, and cast no shadow: the channels round them already cost enough.
+      const three = fork.paths.length === 3;
+      const isle = own ? new Mesh(own(), this.rubber) : islet(this.rubber, kitchen);
+      if (own) isle.castShadow = isle.receiveShadow = true;
+      if (three) {
+        const one = isle.geometry;
+        isle.geometry = fuse(...[-ISLETS3, ISLETS3].map((x) => one.clone().applyMatrix4(new Matrix4().makeScale(ISLE3, 0.8, 0.85).setPosition(x, 0, 0))));
+        one.dispose();
+        isle.castShadow = false;
+      }
       isle.position.set(0, 0, -fork.s);
       this.group.add(isle);
       const neon: Neon[] = [];
+      const stick = () => fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45)));
+      // Three posts are drawn at once; each follows its board.
+      const posts = three ? new InstancedMesh(stick(), this.rubber, 3) : undefined;
+      if (posts) {
+        posts.frustumCulled = false;
+        this.group.add(posts);
+      }
       const boards = fork.signs.map((sign, side) => {
         const map = board(sign);
         this.textures.push(map);
         const face = new Mesh(new PlaneGeometry(BOARD, BOARD), new MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, side: DoubleSide, forceSinglePass: true, toneMapped: false }));
         face.position.y = 4;
         face.rotation.x = -0.45;
-        const post = new Mesh(fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45))), this.rubber);
         const g = new Group();
         // One halo behind the board and one spilt on the water under it.
         const tone = new Color(TONE[sign.tone][0]);
@@ -204,12 +229,13 @@ export class Forks {
         spill.position.set(0, 0.12, 1.5);
         spill.rotation.x = -Math.PI / 2;
         neon.push({ face, glows: [halo, spill] });
-        g.add(post, face, halo, spill);
-        g.position.set(side ? 3 : -3, 0, -fork.s + 0.5);
+        if (!posts) g.add(new Mesh(stick(), this.rubber));
+        g.add(face, halo, spill);
+        g.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
         this.group.add(g);
         return g;
       });
-      return { fork, boards, neon, chosen: -1, since: 0, lit: 0 };
+      return { fork, boards, posts, neon, chosen: -1, since: 0, lit: 0 };
     });
   }
 
@@ -217,10 +243,21 @@ export class Forks {
   private readonly spots: Vector3[] = [];
   boards(): readonly Vector3[] {
     this.spots.length = 0;
-    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.5) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
+    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.4) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
     return this.spots;
   }
   private readonly pool = Array.from({ length: 12 }, () => new Vector3());
+
+  /** 0 to 1: how close the flock at `s` is to choosing among three, whose outer boards need the camera in the middle. */
+  crossroads(s: number): number {
+    let most = 0;
+    for (const b of this.built) {
+      if (b.fork.paths.length !== 3) continue;
+      const ahead = b.fork.s - s;
+      most = Math.max(most, Math.min(1, (45 - ahead) / 15, (ahead + 6) / 6));
+    }
+    return Math.max(0, most);
+  }
 
   choose(index: number, path: number): void {
     const b = this.built[index];
@@ -232,6 +269,7 @@ export class Forks {
     for (const b of this.built) {
       const near = b.fork.s - s < 75 && s - b.fork.s < 40;
       for (const child of b.boards) child.visible = near;
+      if (b.posts) b.posts.visible = near;
       if (!near) continue;
       const height = y(b.fork.s);
       if (b.chosen >= 0) b.since += dt;
@@ -246,15 +284,20 @@ export class Forks {
         for (const m of glows) { m.visible = on > 0; m.material.uniforms.uOn!.value = on * 0.75; }
       }
       b.boards.forEach((g, side) => {
-        const taken = b.chosen === side, sign = side ? 1 : -1;
+        const taken = b.chosen === side, ways = b.fork.paths.length, [from, to] = hung(side, ways), small = ways === 3 ? BOARD3 : 1;
         // The board flown under pops away; the other drifts off with its side of the channel.
         const drift = b.chosen >= 0 && !taken ? Math.min(1, b.since / 2) : 0;
-        g.position.x = sign * (3 + drift * drift * (3 - 2 * drift) * 6.6);
+        g.position.x = from + (to - from) * drift * drift * (3 - 2 * drift);
         g.position.y = height + Math.sin(time * 2.4 + side * 2) * 0.08;
-        g.scale.setScalar(taken ? Math.max(0.001, 1 - b.since * 4) : 1);
+        g.scale.setScalar(small * (taken ? Math.max(0.001, 1 - b.since * 4) : 1));
         if (taken && b.since > 0.25) g.visible = false;
+        if (b.posts) {
+          g.updateMatrix();
+          b.posts.setMatrixAt(side, g.visible ? g.matrix : NOWHERE);
+          b.posts.instanceMatrix.needsUpdate = true;
+        }
       });
     }
-    for (const o of this.group.children) if (o instanceof Mesh) o.position.y = y(-o.position.z);
+    for (const o of this.group.children) if (o instanceof Mesh && !(o instanceof InstancedMesh)) o.position.y = y(-o.position.z);
   }
 }

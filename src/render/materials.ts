@@ -58,6 +58,18 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
  * the middle one, and the shadow pass, which only needs an outline, always takes the lowest. Choosing
  * is a matter of which range of indices is drawn, so it costs no draw call.
  */
+/** Writes the sixteen numbers of a placed instance into `a` from `i`. Euler order YXZ. */
+export function writeMatrix(a: { [i: number]: number }, i: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy: number): void {
+  const cx = Math.cos(pitch), sx = Math.sin(pitch), cy = Math.cos(yaw), siny = Math.sin(yaw), cz = Math.cos(roll), sz = Math.sin(roll);
+  a[i] = (cy * cz + siny * sx * sz) * s; a[i + 1] = cx * sz * s; a[i + 2] = (-siny * cz + cy * sx * sz) * s; a[i + 3] = 0;
+  a[i + 4] = (-cy * sz + siny * sx * cz) * sy; a[i + 5] = cx * cz * sy; a[i + 6] = (siny * sz + cy * sx * cz) * sy; a[i + 7] = 0;
+  a[i + 8] = siny * cx * s; a[i + 9] = -sx * s; a[i + 10] = cy * cx * s; a[i + 11] = 0;
+  a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1;
+}
+
+/** Something that can be put at places: a herd, or one shape of a batch. */
+export interface Placed { put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy?: number, flash?: number, shade?: number): void }
+
 export class Herd {
   readonly mesh: InstancedMesh;
   private readonly flash: InstancedBufferAttribute;
@@ -126,13 +138,7 @@ export class Herd {
   /** Yaw/pitch/roll in radians; `sy` squashes or stretches vertically. */
   put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy = s, flash = 0, shade = 1): void {
     if (this.n >= this.capacity) return;
-    const a = this.mesh.instanceMatrix.array as Float32Array, i = this.n * 16;
-    const cx = Math.cos(pitch), sx = Math.sin(pitch), cy = Math.cos(yaw), siny = Math.sin(yaw), cz = Math.cos(roll), sz = Math.sin(roll);
-    // Euler order YXZ.
-    a[i] = (cy * cz + siny * sx * sz) * s; a[i + 1] = cx * sz * s; a[i + 2] = (-siny * cz + cy * sx * sz) * s; a[i + 3] = 0;
-    a[i + 4] = (-cy * sz + siny * sx * cz) * sy; a[i + 5] = cx * cz * sy; a[i + 6] = (siny * sz + cy * sx * cz) * sy; a[i + 7] = 0;
-    a[i + 8] = siny * cx * s; a[i + 9] = -sx * s; a[i + 10] = cy * cx * s; a[i + 11] = 0;
-    a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1;
+    writeMatrix(this.mesh.instanceMatrix.array, this.n * 16, x, y, z, yaw, pitch, roll, s, sy);
     (this.flash.array as Float32Array)[this.n] = flash;
     const c = this.mesh.instanceColor!.array as Float32Array;
     c[this.n * 3] = c[this.n * 3 + 1] = c[this.n * 3 + 2] = shade;

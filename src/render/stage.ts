@@ -12,7 +12,7 @@ import { GpuTimer } from './timer';
 import { bakeCells, waterFocus, waterMaterial, WaterField, type WaterLook } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** Lane floats instead of inflatable edges. */ lanes?: boolean; /** A table lies below instead of the open water. */ table?: boolean; }
+export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** Lane floats instead of inflatable edges. */ lanes?: boolean; /** A copper pipe instead. */ copper?: boolean; /** A table lies below instead of the open water. */ table?: boolean; }
 export const BATHROOM: WorldLook = {
   sky: [0x2f8fe0, 0xbdf1ff], fog: 0x9fe3fb, sun: 0xfff0d2, sunPower: 2.5, ambient: [0xd8f1ff, 0x4a7fd0, 0.85],
   channel: { shallow: 0x2fd0ea, deep: 0x0784d6, glow: 0x9ff4ff, flow: 2.2, scale: 1, halfWidth: 4.7 },
@@ -44,8 +44,8 @@ export function studio(gl: WebGLRenderer, w: WorldLook) {
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.parent));
 
-/** Stretches of channel drawn at once: the trunk, two branches, their landings and what follows. */
-const CHANNELS = 6;
+/** Stretches of channel drawn at once: the trunk, up to three branches, their landings and what follows. */
+const CHANNELS = 7;
 /** Where the flock is in the air, the lip behind it, and how far (0..1) the camera has gone over to the side. */
 export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number; tall: number }
 const ENDLESS: Piece = { x: 0, y: 0, from: -40, to: 1e7, bend: 0, s0: 0, s1: 1e7, sibling: 0 };
@@ -75,7 +75,7 @@ export class Stage {
     this.fill = new HemisphereLight(...world.ambient);
     this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
     const cells = bakeCells(), shapes = channelShapes(world.channel.halfWidth);
-    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim, lanes: world.lanes }, shapes, cells, this.field));
+    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim, lanes: world.lanes, copper: world.copper }, shapes, cells, this.field));
     this.sea = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
     this.scene.add(this.sea, ...this.channels.map((c) => c.group));
   }
@@ -91,7 +91,7 @@ export class Stage {
     this.fill.color.set(w.ambient[0]);
     this.fill.groundColor.set(w.ambient[1]);
     this.fill.intensity = w.ambient[2];
-    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim, lanes: w.lanes });
+    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim, lanes: w.lanes, copper: w.copper });
     this.sea.visible = !w.table;
     if (w.lanes && !this.halos) this.scene.add((this.halos = new LaneHalos(w.channel.halfWidth, w.rim, CHANNELS)).mesh);
     if (this.halos) this.halos.mesh.visible = !!w.lanes;
@@ -131,7 +131,7 @@ export class Stage {
    * with the flock, far enough round to see the water it came over and near enough to behind that
    * steering right still goes right.
    */
-  frame(x: number, y: number, z: number, sway: number, trauma: number, time: number, zoom = 1, leap: LeapShot | null = null, seaY = -9, facing = 0): void {
+  frame(x: number, y: number, z: number, sway: number, trauma: number, time: number, zoom = 1, leap: LeapShot | null = null, seaY = -9, facing = 0, lift = 0): void {
     const portrait = this.camera.aspect < 0.9, k = trauma * trauma, n = (s: number) => Math.sin(time * 41 + s) * Math.sin(time * 27 + s * 2.3);
     this.camera.fov = portrait ? 52 : 40; this.camera.updateProjectionMatrix();
     // Facing a boss the camera comes down, to meet it more nearly eye to eye.
@@ -139,6 +139,7 @@ export class Stage {
     this.camera.position.set(x + sway * 0.35, y + up, z + back);
     this.look.set(x + sway * 0.2, y + facing * (portrait ? 1.5 : 2.7), z - (portrait ? 7 : 8.5));
     this.camera.position.sub(this.look).multiplyScalar(zoom).add(this.look);
+    this.camera.position.y += lift;
     if (leap) {
       const far = (portrait ? 27 : 20) + leap.tall * 4, angle = leap.angle * leap.side;
       this.swing.set(leap.x + Math.sin(angle) * far, leap.y + (portrait ? 10 : 7), leap.z + Math.cos(angle) * far);

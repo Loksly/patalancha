@@ -4,9 +4,7 @@
 
 Los anuncios enseñan un juego que luego no existe. Este sí: ese juego, jugable de verdad, libre, sin anuncios, sin compras y sin conexión.
 
-| Batalla (vertical) | Jefes |
-|---|---|
-| ![](img/lookdev-battle.jpg) | ![](img/lookdev-bosses.jpg) |
+![](img/lookdev-battle.jpg)
 
 ![](img/lookdev-landscape.jpg)
 
@@ -262,23 +260,24 @@ El culpable de todo. Una mole de Mugre **encajada en la boca de una tubería gig
 
 **La idea del combate: devuélvele sus cosas.** Don Tapón enseña a esquivar, Chef Grasa a elegir lado, Pelukraken a volver a donde cayó el golpe, y este, a **usar lo que te tira**.
 
-- **El trasto.** Se arranca uno del cuerpo y lo lanza: sombra en el agua y, a los 0,9 s, cae. Se queda **flotando 5 s** delante de los patos y se le puede disparar. Con daño suficiente **sale rebotado, le da en la boca y le quita un 8 % de su vida** («¡mi lata!»). Cada trasto estorba a su manera:
+- **El trasto.** Se arranca uno del cuerpo y lo lanza: sombra en el agua y, a los 0,9 s, cae. Se queda **flotando 5 s** delante de los patos y se le puede disparar. Con daño suficiente **sale rebotado, le da en la boca y le quita un 8 % de su vida** («¡mi lata!»). Si se hunde sin que nadie se lo devuelva, lo recoge y se lo vuelve a poner. Un aro en el agua cuenta lo que le queda. Cada trasto estorba a su manera:
   - **la lata** rueda despacio hacia la bandada por un carril de 2,6; de frente, tumba patos;
   - **el calcetín** cae estirado y tapa medio canal: para los disparos de ese lado;
   - **el cepillo** gira en su sitio, como los del nivel 9.
-- **Los trastos que lleva encima son su armadura:** mientras tenga, el cuerpo recibe la mitad de daño. Se ve cuántos quedan.
+- **Los trastos que lleva encima son su armadura:** mientras tenga, el cuerpo recibe algo más de la mitad del daño (55 %). Se ve cuántos quedan. La Avalancha le hace daño, pero no devuelve trastos.
 - **La riada.** Hincha los carrillos 0,9 s y suelta un chorro de Pringues por una calle durante 3 s. Con **la boca abierta recibe el doble**, pero el chorro para las gotas que van de frente: hay que darle desde el lado.
-- **Entre golpes** entran puertas y Pringues, como siempre; con menos de 150 patos, las puertas dan 40 más.
+- **Entre golpes** entran puertas y Pringues, como siempre, aunque es tacaño: la buena da poco y la otra empieza muy en rojo. Con menos de 150 patos, dan 40 más.
+- **Se planta más lejos** que los otros jefes, para que quede agua donde caigan sus cosas, y la cámara se aparta un poco. Si el patosaurio tapa un trasto, se vuelve medio transparente.
 
-**Fase 2 (al 55 %): el enfado.** Se le caen los trastos que quedaran y se pone al rojo frambuesa. Ya no hay armadura, y aparece **la embestida:** se suelta de la tubería, la sombra cubre todo el canal menos un hueco de 2,8 (izquierda, centro o derecha) y a los 1,2 s pasa como un tren. Es el momento de la Fila. Al volver a su sitio se queda mareado 2 s, con estrellitas y la boca abierta.
+**Fase 2 (al 55 %): el enfado.** Se le caen los trastos que quedaran, no lanza más y se pone al rojo frambuesa. Ya no hay armadura, y aparece **la embestida:** se suelta de la tubería, la sombra cubre todo el canal menos un hueco de 2,8 (izquierda, centro o derecha) y a los 1,2 s pasa como un tren. Es el momento de la Fila. Al volver a su sitio se queda mareado 2 s, con estrellitas y la boca abierta.
 
-**Fase 3 (al 20 %): ¡Patalancha!** La tubería cruje, el agua empuja por detrás y él se agarra al borde con uñas y dientes, sin atacar. El medidor de la Avalancha **se llena solo en 3 s** y el botón late: la ola lo desatasca de una vez. A quien no la suelte le sirven los disparos, aunque tarda más. El juego se acaba con el gesto que le da nombre.
+**Fase 3 (al 20 %): ¡Patalancha!** La tubería cruje, el agua empuja por detrás y él se agarra al borde con uñas y dientes, sin atacar. El medidor de la Avalancha **se llena solo en 3 s** y el botón late: la ola lo desatasca de una vez. A quien no la suelte le sirven los disparos, aunque tarda más. El juego se acaba con el gesto que le da nombre. En la barra de vida, dos marcas: el enfado y el agarre.
 
 **Final.** Sale disparado como el corcho de una botella, la tubería revienta en un géiser lima que se vuelve agua clara, y detrás aparecen **cientos de patitos perdidos** con sus farolillos. Él cae en un barquito de papel, pequeño y con su lata, y le dan un pato. Se lo queda. Le encanta.
 
 **Después, la vuelta a casa.** El tobogán de este jefe va **hacia arriba**: el géiser devuelve a todos a La Bañera. La primera vez, al acabar, una escena corta que se puede saltar: la bañera de cristal del nivel 1, limpia, con sol, todos los patos dentro y el tuyo en medio. «La bañera está limpia. De momento.» Debajo, los créditos (quién lo ha hecho, las fuentes, el código) y dos botones: *Seguir el viaje* y *El río sin fin*.
 
-**Dificultad.** De 60 a 75 s con un jugador atento. En Chapoteo los trastos flotan 8 s y no hay armadura. El bot torpe, en Normal, gana entre el 25 y el 40 %. Quien devuelve trastos acaba al menos un 25 % antes que quien solo dispara: se mide.
+**Dificultad.** De 60 a 75 s con un jugador atento. En Chapoteo los trastos flotan 8 s, no hay armadura, se agarra ya al 40 % y la ola sale sola 2 s después de llenarse: se gana hasta sin tocar la pantalla. El bot torpe, en Normal, gana entre el 25 y el 40 %. Quien devuelve trastos acaba al menos un 25 % antes que quien solo dispara: se mide.
 
 **Antes de llegar,** el nivel pasa revista: una bifurcación de tres, un géiser y, a elegir, dos armas cualesquiera.
 
@@ -336,13 +335,13 @@ El sitio al que va a parar todo lo que se cuela por un desagüe, y de donde sale
 - **El Moho se viste para este mundo:** cuerpo morado, como el resto de la Mugre, y tres sombreros de seta coral con lunares blancos. En verde no se vería sobre esta agua.
 - **Nada de luces de verdad**, y tiene que costar lo mismo que La Piscina.
 
-**La bifurcación de tres.** Dos islotes y tres bocas: izquierda, centro y derecha. Azul es tranquilo y naranja, valiente, como siempre; la tercera es **morada con un `?`** y no enseña nada. Lo que hay dentro es fijo en cada nivel, raro y siempre divertido: una lluvia de perlas, un arma de nivel 2, un géiser enorme, una horda dormida que se deja reventar. Nunca un castigo, y nunca lo que más patos da. El sitio de cada una cambia de un nivel a otro.
+**La bifurcación de tres.** Dos islotes y tres bocas: izquierda, centro y derecha. Azul es tranquilo y naranja, valiente, como siempre; la tercera es **morada con un `?`** y no enseña nada. Lo que hay dentro es fijo en cada nivel, raro y siempre divertido: una lluvia de perlas, un arma de nivel 2, un géiser enorme, una horda llena de bombas. Nunca un castigo, y nunca lo que más patos da: como mucho, lo mismo que la azul. El sitio de cada una cambia de un nivel a otro.
 
 **Los niveles.** Cada uno enseña una cosa y el 23 las junta:
 
 | N.º | Nombre | La idea | Qué se aprende |
 |---|---|---|---|
-| 19 | **Moho** | cada Moho que cae suelta 3 Pringues | matarlo lejos, o de golpe con una bomba. Si se lo lleva una pompa, no suelta nada |
+| 19 | **Moho** | cada Moho que cae suelta 3 Pringues | matarlo lejos, o de golpe con una bomba. Si se lo lleva una pompa, no suelta nada (solo aquí: en los recorridos ya publicados sí los suelta, y no se tocan) |
 | 20 | **El laberinto de jabón** | paredes de pastillas con huecos que hacen zigzag | elegir por dónde romper: abrir camino cuesta disparos, rodear cuesta tiempo. Los globos pasan por encima |
 | 21 | **La marea** | más de 1.200 bichos en oleadas seguidas, sin hueco entre una y otra | guardar la Avalancha y el arma para la segunda mitad. Nunca más de 700 a la vez en pantalla |
 | 22 | **Del revés** | casi todas las puertas empiezan en rojo | dispararles o disparar a la horda. Convertir una da más que ninguna azul del mundo |
@@ -462,6 +461,8 @@ El viaje es **tu evolución**: juegas, ganas plumas y tu pato avanza por un cami
 Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen falta unas cuantas. Nunca se baja.
 
 **Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Hay siete temas (la gran marea, jardín de bombas, pesos pesados, pasos estrechos, elige tu juguete, noche de baño y cataratas) y 21 recorridos aprobados por rango, sin repetir tema dos veces seguidas y cada tema con su propio final. El que se pierde vuelve a salir hasta superarlo. Un recorrido aprobado no cambia nunca: los enlaces y los fantasmas apuntan a él; lo nuevo va en una versión aparte del generador.
+
+Desde el rango Cristal se alternan con los de **La Piscina**: 14 más por rango, con cuatro temas propios (puertas que se mueven, remolinos, el tubo y el silbato). En los perfiles que ya existían, la alternancia empieza después del recorrido que tenían pendiente, así que a nadie se le cambia. Sus semillas viven en un tramo de números aparte, y cada mundo nuevo tendrá el suyo.
 
 **Niveles.** Lista por mundos con número, nombre, estrellas y caminos hechos, para repetir el que se quiera. Cada mundo tiene dos cofres: con 9 estrellas, perlas; con 15, además un aspecto o una estela. Lo que aún no existe aparece una sola vez: «Próximamente» y la silueta del mundo.
 

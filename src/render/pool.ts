@@ -13,7 +13,9 @@ import { fuse, tinted } from './sculpt';
 const BUBBLES = 48;
 
 /** What differs between a jacuzzi and a pot: the colour of the liquid and how lively it is. */
-interface Brew { middle: string; edge: string; pace: number }
+export interface Brew { middle: string; edge: string; pace: number }
+/** A world's own pool: its liquid and what goes round it, `a` and `b` its half axes. */
+export interface BathDress { brew: Brew; rim: (a: number, b: number) => BufferGeometry }
 const SPA: Brew = { middle: '.16, .86, .72', edge: '.45, .24, .85', pace: 1 };
 const BROTH: Brew = { middle: '.93, .36, .03', edge: '.48, .06, .02', pace: 0.45 };
 
@@ -76,13 +78,13 @@ function potRim(a: number, b: number): BufferGeometry {
 }
 
 /** `w` across and `length` along, centred on its own origin. `pot` for the one in La Cocina. */
-export function poolGroup(w: number, length: number, rubber: MeshStandardMaterial, pot = false): Group {
-  const brew = pot ? BROTH : SPA;
+export function poolGroup(w: number, length: number, rubber: MeshStandardMaterial, pot = false, dress?: BathDress): Group {
+  const brew = dress?.brew ?? (pot ? BROTH : SPA);
   const a = w / 2, b = length / 2, g = new Group();
   const surface = new Mesh(new CircleGeometry(1, 56).rotateX(-Math.PI / 2).scale(a, 1, b), water(w, length, brew));
   surface.position.y = 0.09;
   surface.renderOrder = 1;
-  const rim = new Mesh(pot ? potRim(a, b) : fuse(
+  const rim = new Mesh(dress ? dress.rim(a, b) : pot ? potRim(a, b) : fuse(
     tinted(hoop(a + 0.04, b + 0.04, 0.2, 0.16), 0xffffff),
     tinted(hoop(a + 0.25, b + 0.25, 0.09, 0.08), 0x1b1440),
     tinted(hoop(a - 0.18, b - 0.18, 0.06, 0.13), 0x1b1440),

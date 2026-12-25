@@ -1,7 +1,8 @@
 /** Gates, blocks, hazards, doors, pearls and the finish arch, read from the sim state each frame. */
-import { Group, InstancedMesh, Mesh, type BufferGeometry, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from 'three';
+import { Batch } from '../batch';
 import type { Stock } from '../../sim';
-import type { Block, Game, Gate, Hazard } from '../../sim/state';
+import type { Block, Game, Gate } from '../../sim/state';
 import type { HordeItem } from '../../sim/types';
 import { t } from '../../i18n';
 import { decorGeometry } from '../decor';
@@ -9,7 +10,7 @@ import { POWDER } from '../fx';
 import { GateSet, iconTexture, labelTexture, TONES, type GateDraw, type GateIcon, type GateTone } from '../gate';
 import { Herd } from '../materials';
 import { bathBombGeometry } from '../models';
-import { brushGeometry, doorGeometry, drainGroup, finishGroup, pearlGeometry, toyBoxGeometry } from '../props';
+import { brushGeometry, doorGeometry, drainParts, finishGroup, pearlGeometry, toyBoxGeometry } from '../props';
 import { poolGroup } from '../pool';
 import type { Bath } from '../../sim/jacuzzi';
 import type { Labels } from './labels';
@@ -19,6 +20,8 @@ import type { Offset } from './track';
 export const bombPalette = (s: number): [number, number] => POWDER[Math.floor(s) % POWDER.length]!;
 
 export type Place = (s: number) => Offset;
+/** How many blocks, brushes and drains may be on screen at once. */
+const LOOSE = 128, DRAINS = 24;
 /** A stock that is only there to be seen, and where to put it. */
 export interface Shown { stock: Stock; at: Place }
 
@@ -26,7 +29,13 @@ export class Things {
   readonly group = new Group();
   private readonly gates: GateSet;
   private readonly pearls: Herd;
-  private readonly nodes = new Map<Block | Hazard | HordeItem | Bath, Object3D>();
+  private readonly nodes = new Map<HordeItem | Bath, Object3D>();
+  private readonly drain = drainParts();
+  private readonly swirls = loose(...this.drain.swirl);
+  private readonly arrows = loose(...this.drain.arrows);
+  /** Blocks, brushes and drain rings, each lot drawn at once: the real ones, which cast shadows, and the previewed. */
+  private batches: Batch[] = [];
+  private shapes: BufferGeometry[] = [];
   private finish?: Group;
   private readonly props = new Group();
   /** Seconds since a gate was used or a block was hit. */
@@ -36,11 +45,14 @@ export class Things {
   private readonly seen = new Set<Object3D>();
   /** Set where the lane is not flat: where something `x` across it at `s` really sits. */
   wrap?: (s: number, x: number) => { x: number; y: number } | null;
+  /** The world's own pool, if it has one. */
+  bath?: (w: number, length: number) => Group;
 
   constructor(private readonly rubber: MeshStandardMaterial) {
     this.gates = new GateSet(rubber);
     this.pearls = new Herd(pearlGeometry(), rubber, 160, false);
-    this.group.add(this.gates.group, this.pearls.mesh, this.props);
+    this.swirls.renderOrder = 1;
+    this.group.add(this.gates.group, this.pearls.mesh, this.swirls, this.arrows, this.props);
   }
 
   private shape(key: string, make: () => BufferGeometry): BufferGeometry {
@@ -70,12 +82,31 @@ export class Things {
     this.charged.clear();
     this.kitchen = game.level.world === 2;
     // Built now, so nothing is sculpted in the middle of play.
+    const wanted = new Set<BufferGeometry>();
     for (const stock of [game, ...ghosts]) {
-      for (const b of stock.blocks) this.shapeOf(b);
-      if (stock.hazards.some((h) => h.type === 'brush')) this.shape('brush', brushGeometry);
+      for (const b of stock.blocks) wanted.add(this.shapeOf(b));
+      for (const h of stock.hazards) wanted.add(h.type === 'drain' ? this.drain.ring : this.shape('brush', brushGeometry));
     }
+    this.batch([...wanted]);
     this.finish = finishGroup(this.rubber, t('finish'));
     this.props.add(this.finish);
+  }
+
+  private batch(shapes: BufferGeometry[]): void {
+    for (const b of this.batches) { this.group.remove(b.mesh); b.dispose(); }
+    this.shapes = shapes;
+    this.batches = shapes.length === 0 ? [] : [true, false].map((real) => new Batch(shapes, this.rubber, LOOSE, real));
+    for (const b of this.batches) {
+      b.mesh.receiveShadow = true;
+      this.group.add(b.mesh);
+    }
+  }
+
+  /** Puts one of the shapes among the real or the previewed; a shape not seen at load remakes the batches. */
+  private put(shape: BufferGeometry, real: boolean, x: number, y: number, z: number, yaw: number, roll: number, s: number, sy = s): void {
+    let i = this.shapes.indexOf(shape);
+    if (i < 0) this.batch([...this.shapes, shape]), (i = this.shapes.length - 1);
+    this.batches[real ? 0 : 1]!.part(i).put(x, y, z, yaw, 0, roll, s, sy);
   }
 
   private kitchen = false;
@@ -106,7 +137,7 @@ export class Things {
     return this.shape(`bomb${palette[0]}`, () => bathBombGeometry(...palette, 'game'));
   }
 
-  private node<K extends Block | Hazard | HordeItem | Bath>(key: K, make: () => Object3D): Object3D {
+  private node<K extends HordeItem | Bath>(key: K, make: () => Object3D): Object3D {
     let node = this.nodes.get(key);
     if (!node) {
       this.nodes.set(key, (node = make()));
@@ -145,9 +176,16 @@ export class Things {
     this.gates.begin();
     this.pearls.begin();
     this.seen.clear();
+    for (const b of this.batches) b.begin();
+    this.swirls.count = this.arrows.count = 0;
     this.stock(game, at, s, time, dt, labels, camera, game);
     for (const g of ghosts) this.stock(g.stock, g.at, s, time, dt, labels, camera);
     this.gates.commit();
+    for (const b of this.batches) b.commit();
+    for (const m of [this.swirls, this.arrows]) {
+      m.visible = m.count > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
 
     for (const horde of game.hordes) {
       const item = horde.item;
@@ -207,52 +245,43 @@ export class Things {
     for (const b of stock.blocks) {
       const ahead = b.s - s;
       if (!b.alive || ahead < -10 || ahead > 70) continue;
-      const mesh = this.node(b, () => {
-        const m = new Mesh(this.shapeOf(b), this.rubber);
-        m.receiveShadow = true;
-        // Previews cast no shadow: two draw calls for what is only scenery would be too much.
-        m.castShadow = !!game;
-        return m;
-      });
       const o = at(b.s), i = b.s;
-      mesh.position.set(b.x + o.x, o.y, -b.s);
       const since = this.hit.get(b) ?? 1;
       this.hit.set(b, since + dt);
       const wobble = since < 0.2 ? Math.sin(since * 50) * (0.2 - since) : 0;
       const fuse = b.fuse > 0 ? 0.25 : 0;
+      let y = o.y, yaw = 0, roll = 0, scale = 1 + wobble * 0.7, high = scale;
       if (b.type === 'bomb') {
-        mesh.scale.setScalar(1 + wobble * 0.8 + fuse);
-        mesh.position.y += Math.sin(time * 2.4 + i) * 0.07;
-        mesh.rotation.y = time * 0.5 + i;
+        scale = high = 1 + wobble * 0.8 + fuse;
+        y += Math.sin(time * 2.4 + i) * 0.07;
+        yaw = time * 0.5 + i;
       } else if (b.type === 'soap') {
-        mesh.scale.set(0.37 * (1 + wobble * 0.5), 0.5 * (1 - wobble * 0.6), 0.37 * (1 + wobble * 0.5));
-        mesh.position.y += 0.2 + Math.sin(time * 1.8 + i) * 0.04;
-      } else {
-        mesh.scale.setScalar(1 + wobble * 0.7);
-        mesh.rotation.z = Math.sin(time * 2 + i) * 0.04;
-      }
+        scale = 0.37 * (1 + wobble * 0.5);
+        high = 0.5 * (1 - wobble * 0.6);
+        y += 0.2 + Math.sin(time * 1.8 + i) * 0.04;
+      } else roll = Math.sin(time * 2 + i) * 0.04;
+      this.put(this.shapeOf(b), !!game, b.x + o.x, y, -b.s, yaw, roll, scale, high);
       if (game && ahead < 45) labels.tag(`block${b.s}:${b.x}`, String(Math.ceil(b.hp)), `hp ${b.type}`, b.x + o.x, o.y + (b.type === 'soap' ? 1.3 : 2.15), -b.s, camera, since < 0.2 ? 1.25 - since : 1);
     }
 
     for (const bath of stock.baths) {
       const { w, length } = bath.item, mid = bath.s + length / 2;
       if (mid - s < -length - 6 || bath.s - s > 70) continue;
-      const node = this.node(bath, () => poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
+      const node = this.node(bath, () => this.bath?.(w, length) ?? poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
       node.position.set(bath.x + o.x, o.y, -mid);
     }
 
     for (const h of stock.hazards) {
       if (h.s - s < -10 || h.s - s > 65) continue;
-      const node = this.node(h, () => {
-        if (h.type === 'drain') return drainGroup(this.rubber, h.item.spin, h.r);
-        const m = new Mesh(this.shape('brush', brushGeometry), this.rubber);
-        m.castShadow = true;
-        return m;
-      });
-      const o = at(h.s);
-      node.position.set(h.x + o.x, o.y, -h.s);
-      if (h.type === 'brush') { node.rotation.y = -time * 9; node.position.y += 0.05 + Math.sin(time * 18) * 0.02; }
-      else node.children[1]!.rotation.y = time * 2.5;
+      const o = at(h.s), x = h.x + o.x;
+      if (h.type === 'brush') {
+        this.put(this.shape('brush', brushGeometry), !!game, x, o.y + 0.05 + Math.sin(time * 18) * 0.02, -h.s, -time * 9, 0, 1);
+        continue;
+      }
+      this.put(this.drain.ring, !!game, x, o.y, -h.s, time * 2.5, 0, 1);
+      const spin = h.item.spin;
+      add(this.swirls, spin ?? 1, x, o.y + 0.04, -h.s);
+      if (spin) add(this.arrows, spin, x, o.y + 0.12, -h.s + h.r * 0.75);
     }
 
     for (const p of stock.pearls) {
@@ -262,4 +291,18 @@ export class Things {
       this.pearls.put((wall?.x ?? p.x) + o.x, o.y + (wall?.y ?? 0) + 0.55 + Math.sin(time * 4 + p.s) * 0.12, -p.s, time * 2 + p.s, 0, 0, 1.05);
     }
   }
+}
+
+/** An instanced mesh that is filled afresh each frame. */
+function loose(geometry: BufferGeometry, material: Material): InstancedMesh {
+  const m = new InstancedMesh(geometry, material, DRAINS);
+  m.count = 0;
+  m.frustumCulled = false;
+  return m;
+}
+
+const placed = new Matrix4();
+/** One more instance at a place, mirrored across for a `flip` of -1. */
+function add(m: InstancedMesh, flip: number, x: number, y: number, z: number): void {
+  if (m.count < DRAINS) m.setMatrixAt(m.count++, placed.makeScale(flip, 1, 1).setPosition(x, y, z));
 }

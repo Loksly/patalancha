@@ -7,10 +7,14 @@ import type { ForkItem, LeapItem, LeapKind, Level } from '../../sim/types';
 
 /** How far each branch of a fork ends from the trunk, and over what distance it gets there. */
 export const BRANCH = 6.6, BEND = 18;
+/** With three ways the outer two go further, or the middle one would still be sharing its water with them. */
+export const BRANCH3 = 10.4;
+/** What `Piece.sibling` says when two others share the water, not one. */
+export const THREE = 1000;
 /** The next stretch starts a little past the lip, under where the flock is still falling. */
 const RESUME = 0.6;
-/** A tube reaches all the way down. */
-const resume = (kind: LeapKind): number => (kind === 'tube' ? 0.96 : RESUME);
+/** A tube or a pipe reaches all the way down. */
+const resume = (kind: LeapKind): number => (kind === 'tube' || kind === 'pipes' ? 0.96 : RESUME);
 /** Channel drawn behind the start, and past the end of a level. */
 const BEHIND = -40, PAST = 2.5;
 const NEVER = 1e7;
@@ -35,10 +39,19 @@ const HOP: Partial<Record<LeapKind, number>> = { catapult: 9 };
 const SWAY = 3.2, CALM_SWAY = 1.1;
 /** Sideways bends of a tube at `u` of the way down: out one way, back and out the other. */
 const snake = (u: number, calm: boolean): number => (calm ? CALM_SWAY : SWAY) * Math.sin(u * Math.PI * 2) * smooth(u / 0.18) * smooth((1 - u) / 0.18);
+/** Radius of the corkscrew of Las Tuberías, and with less motion. */
+const LOOP = 3.4, CALM_LOOP = 0.8;
+/** The turn of the corkscrew at `u` of the way through, from 0 to a whole one. */
+const turn = (u: number): number => smooth((u - 0.18) / 0.62) * Math.PI * 2;
+/** How far aside and how high the pipe has its riders at `u`. */
+const loopX = (u: number, calm: boolean): number => (calm ? CALM_LOOP : LOOP) * Math.sin(turn(u));
+const loopY = (u: number, calm: boolean): number => (calm ? CALM_LOOP : LOOP) * (1 - Math.cos(turn(u)));
 export const bendAt = (s: number, bend: number, s0: number, s1: number): number => bend * smooth((s - s0) / BEND) * (1 - smooth((s - (s1 - BEND)) / BEND));
 
 const byS = <T extends { s: number }>(a: T, b: T): number => a.s - b.s;
-const side = (path: number): number => (path ? BRANCH : -BRANCH);
+const side = (path: number, ways: number): number => (ways === 3 ? (path - 1) * BRANCH3 : path ? BRANCH : -BRANCH);
+/** The path a fork is drawn as taken until it is: with three ways, straight on. */
+export const unchosen = (ways: number): number => (ways === 3 ? 1 : 0);
 const leapOf = (items: readonly unknown[]): LeapItem | undefined => (items as LeapItem[]).find((i) => i.t === 'leap');
 
 type Stop = { s: number; fork?: ForkItem; leap?: LeapItem; index: number };
@@ -63,9 +76,9 @@ export class Track {
       if (s <= stop.s) break;
       let leap = stop.leap;
       if (stop.fork) {
-        const path = route[stop.index] ?? 0, length = stop.fork.length;
+        const ways = stop.fork.paths.length, path = route[stop.index] ?? unchosen(ways), length = stop.fork.length;
         leap = leapOf(stop.fork.paths[path]!);
-        x += bendAt(s, side(path), stop.s, leap ? NEVER : stop.s + length);
+        x += bendAt(s, side(path, ways), stop.s, leap ? NEVER : stop.s + length);
       }
       if (!leap) continue;
       const u = clamp((s - leap.s) / LEAP_SPAN[leap.kind]);
@@ -74,6 +87,9 @@ export class Track {
       if (leap.kind === 'tube') {
         x += snake(u, this.calm);
         y += (leap.dy ?? 0) * smooth(u);
+      } else if (leap.kind === 'pipes') {
+        x += loopX(u, this.calm);
+        y += (leap.dy ?? 0) * smooth(u) + loopY(u, this.calm);
       } else y += arc(u, leap.dy ?? 0, HOP[leap.kind]);
     }
     out.x = x;
@@ -81,16 +97,22 @@ export class Track {
     return out;
   }
 
-  /** How far a tube has the lane bent away at `s`: the camera only follows part of it. */
+  /** How far a tube or a pipe has the lane bent away at `s`: the camera only follows part of it. */
   sway(s: number, route: readonly number[]): number {
     const flying = this.flight(s, route);
-    return flying?.leap.kind === 'tube' ? snake(flying.u, this.calm) : 0;
+    return flying?.leap.kind === 'tube' ? snake(flying.u, this.calm) : flying?.leap.kind === 'pipes' ? loopX(flying.u, this.calm) * 1.6 : 0;
+  }
+
+  /** How high the corkscrew has the lane at `s`: the camera stays level and watches it. */
+  heave(s: number, route: readonly number[]): number {
+    const flying = this.flight(s, route);
+    return flying?.leap.kind === 'pipes' ? loopY(flying.u, this.calm) : 0;
   }
 
   /** The leap whose gap contains `s`, if any, and how far across it. */
   flight(s: number, route: readonly number[]): { leap: LeapItem; u: number; index: number } | null {
     for (const stop of this.stops) {
-      const leap = stop.leap ?? leapOf(stop.fork!.paths[route[stop.index] ?? 0]!);
+      const leap = stop.leap ?? leapOf(stop.fork!.paths[route[stop.index] ?? unchosen(stop.fork!.paths.length)]!);
       if (!leap) continue;
       const span = LEAP_SPAN[leap.kind], u = (s - leap.s) / span;
       if (u > 0 && u < 1) return { leap, u, index: stop.index };
@@ -107,19 +129,19 @@ export class Track {
       add({ from, to: stop.s });
       if (stop.fork) {
         const fork = stop.fork, taken = route[stop.index], end = fork.s + fork.length;
-        const leaps = fork.paths.map(leapOf);
+        const leaps = fork.paths.map(leapOf), ways = leaps.length;
         leaps.forEach((leap, path) => {
           const s1 = leap ? NEVER : end, to = leap ? leap.s : end;
-          add({ from: fork.s, to, bend: side(path), s0: fork.s, s1, sibling: side(1 - path) });
+          add({ from: fork.s, to, bend: side(path, ways), s0: fork.s, s1, sibling: ways === 3 ? THREE : side(1 - path, ways) });
           if (!leap) return;
           const span = LEAP_SPAN[leap.kind];
-          lips.push({ s: leap.s, x: x + side(path), y, span, kind: leap.kind });
+          lips.push({ s: leap.s, x: x + side(path, ways), y, span, kind: leap.kind });
           // The way not taken keeps a stretch of its own landing, drifting off behind its waterfall.
-          if (taken !== path) pieces.push({ x: x + side(path) + (leap.dx ?? 0), y: y + (leap.dy ?? 0), from: leap.s + span * resume(leap.kind), to: leap.s + span + 45, bend: 0, s0: 0, s1: NEVER, sibling: 0 });
+          if (taken !== path) pieces.push({ x: x + side(path, ways) + (leap.dx ?? 0), y: y + (leap.dy ?? 0), from: leap.s + span * resume(leap.kind), to: leap.s + span + 45, bend: 0, s0: 0, s1: NEVER, sibling: 0 });
         });
-        const path = taken ?? 0, leap = leaps[path];
+        const path = taken ?? unchosen(ways), leap = leaps[path];
         if (leap) {
-          x += side(path) + (leap.dx ?? 0);
+          x += side(path, ways) + (leap.dx ?? 0);
           y += leap.dy ?? 0;
           from = leap.s + LEAP_SPAN[leap.kind] * resume(leap.kind);
         } else from = end;

@@ -11,6 +11,9 @@ import type { ForkItem } from './types';
 export const LANDING_RADIUS = 4;
 /** How far before the islet it starts to push, and how close to the middle it cares. */
 const PUSH_FROM = 7, ISLET = 1.6;
+/** With three ways there are two islets, this far to each side of the middle, and each smaller. */
+export const ISLETS3 = 1.35;
+const ISLET3 = 0.9;
 
 /** A fork is decided by where the middle of the flock swims past its islet. */
 export function updateForks(g: Game): void {
@@ -20,11 +23,17 @@ export function updateForks(g: Game): void {
   if (ahead > PUSH_FROM) return;
   if (ahead > 0) {
     // The islet noses a flock heading straight at it off to whichever side it leans to, more firmly the closer it gets.
-    const room = ISLET * (1 - ahead / PUSH_FROM);
+    const near = 1 - ahead / PUSH_FROM;
+    if (fork.paths.length === 3) {
+      for (const at of [-ISLETS3, ISLETS3]) if (Math.abs(f.x - at) < ISLET3 * near) f.x = at + (f.x >= at ? ISLET3 : -ISLET3) * near;
+      return;
+    }
+    const room = ISLET * near;
     if (Math.abs(f.x) < room) f.x = f.x >= 0 ? room : -room;
     return;
   }
-  choosePath(g, fork, f.x < 0 ? 0 : Math.min(fork.paths.length - 1, 1));
+  if (fork.paths.length === 3) choosePath(g, fork, f.x < -ISLETS3 ? 0 : f.x > ISLETS3 ? 2 : 1);
+  else choosePath(g, fork, f.x < 0 ? 0 : Math.min(fork.paths.length - 1, 1));
 }
 
 function choosePath(g: Game, fork: ForkItem, path: number): void {

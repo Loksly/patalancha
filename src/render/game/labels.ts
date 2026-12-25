@@ -5,7 +5,7 @@ import { drawWeaponIcon } from '../weapon-icons';
 import { WEAPON_SECONDS, type Arm } from '../../sim/weapons/state';
 
 interface Tag { el: HTMLDivElement; text: string; cls: string; seen: number }
-interface Floater { el: HTMLDivElement; x: number; y: number; z: number; age: number; life: number }
+interface Floater { el: HTMLDivElement; x: number; y: number; z: number; age: number; life: number; big?: string }
 
 const DUCK_ICON = '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="30" cy="44" rx="25" ry="15" fill="#ffd60a"/><circle cx="38" cy="23" r="16" fill="#ffd60a"/><circle cx="43" cy="19" r="3.5" fill="#15131f"/><path d="M50 25h13l-4 8h-10z" fill="#ff6a13"/></svg>';
 
@@ -49,6 +49,12 @@ export class Labels {
   pop(text: string, cls: string, x: number, y: number, z: number, life = 0.9): void {
     if (this.floaters.length > 24) this.floaters.shift()!.el.remove();
     this.floaters.push({ el: this.make(`float ${cls}`, text), x, y, z, age: 0, life });
+  }
+
+  /** A cry that belongs to the whole screen: big, in the middle, and never two of the same at once. */
+  cry(text: string, life: number): void {
+    this.floaters = this.floaters.filter((f) => { if (f.big === text) f.el.remove(); return f.big !== text; });
+    this.floaters.push({ el: this.make('float cry', text), x: 0, y: 0, z: 0, age: 0, life, big: text });
   }
 
   private counter?: { el: HTMLDivElement; value: HTMLElement; text: string; x: number; y: number; on: boolean };
@@ -153,7 +159,8 @@ export class Labels {
       const u = f.age / f.life;
       if (u >= 1) { f.el.remove(); return false; }
       const jump = u < 0.18 ? 0.5 + (u / 0.18) * 0.9 : 1.4 - Math.min(0.4, (u - 0.18) * 2.4);
-      this.place(f.el, f.x, f.y + u * 2.2, f.z, camera, jump);
+      if (f.big) f.el.style.transform = `translate3d(${this.w / 2}px, ${this.h * 0.32}px, 0) translate(-50%, -50%) scale(${jump})`;
+      else this.place(f.el, f.x, f.y + u * 2.2, f.z, camera, jump);
       f.el.style.opacity = String(Math.min(1, (1 - u) * 3));
       return true;
     });

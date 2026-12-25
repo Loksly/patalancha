@@ -12,10 +12,11 @@ export interface Parts {
   world1: typeof import('./world1');
   world2: typeof import('./world2');
   world3: typeof import('./world3');
+  world4: typeof import('./world4');
   river: typeof import('./river');
 }
 export type PartName = keyof Parts;
-export type World = 1 | 2 | 3;
+export type World = 1 | 2 | 3 | 4;
 
 export const parts = createLoader<Parts>({
   menus: () => import('./menus'),
@@ -23,13 +24,14 @@ export const parts = createLoader<Parts>({
   world1: () => import('./world1'),
   world2: () => import('./world2'),
   world3: () => import('./world3'),
+  world4: () => import('./world4'),
   river: () => import('./river'),
 });
 
-export const WORLD_PARTS: Readonly<Record<World, 'world1' | 'world2' | 'world3'>> = { 1: 'world1', 2: 'world2', 3: 'world3' };
+export const WORLD_PARTS: Readonly<Record<World, `world${World}`>> = { 1: 'world1', 2: 'world2', 3: 'world3', 4: 'world4' };
 
 /** The world whose part a level cannot be played without, if any. */
-export const worldNeeded = (level: Level): World | undefined => (level.world === 2 || level.world === 3 ? level.world : level.boss ? 1 : undefined);
+export const worldNeeded = (level: Level): World | undefined => (level.world !== 1 ? level.world : level.boss ? 1 : undefined);
 
 /**
  * What is fetched ahead of need, in the order it is likely to be wanted: a world only once it has a level

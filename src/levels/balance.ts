@@ -1,4 +1,5 @@
 /** The balance invariants of the design, shared by `npm run balance` and the tests. */
+import type { Sign } from '../sim/types';
 import { createBot, createGame, finalScore, step, DT, type BotKind, type Game, type Level } from '../sim';
 import type { Modifiers } from '../sim/modifiers';
 import { TACTICS, tacticModifiers, type TacticId } from '../sim/tactics';
@@ -72,8 +73,11 @@ const FORGIVES: Record<number, number> = { 1: 5, 2: 4, 3: 3 };
 
 /** From the kitchen on, somebody playing at random loses or keeps less than this share of the expert's flock. */
 export const CLUMSY_FROM = 7, CLUMSY_SHARE = 0.6;
-/** The routes worth telling apart: one per side of the forks. */
-export const routes = (level: Level): number[] => (level.items.some((i) => i.t === 'fork') ? [0, 1] : [0]);
+/** The routes worth telling apart: one per way through the forks. */
+export const routes = (level: Level): number[] => {
+  const ways = level.items.flatMap((i) => (i.t === 'fork' ? [i.paths.length] : []));
+  return ways.length ? Array.from({ length: Math.max(...ways) }, (_, i) => i) : [0];
+};
 /** How far apart the two sides of a fork may leave the expert. */
 export const MAX_ROUTE_GAP = 0.35;
 /** Most Grime around a take-off. */
@@ -81,11 +85,13 @@ export const MAX_LIP_CROWD = 250;
 /** From this level on, the third star asks for the brave path, played about this well compared with the expert. */
 export const BRAVE_STARS_FROM = 3, BRAVE_SKILL = 0.92;
 
+/** Share of the poorer of the other two paths that the secret one must at least leave. */
+const SECRET_FLOOR = 0.95;
 /** Random players sent down each side of a fork, and how many wins apart are still a draw. */
 const WANDERERS = 24, DRAW = 2;
 
-/** Index of the brave side of the level's fork, or -1. */
-const braveRoute = (level: Level): number => level.items.flatMap((i) => (i.t === 'fork' ? [i.signs.findIndex((s) => s.tone === 'brave')] : []))[0] ?? -1;
+/** Index of the path of that tone through the level's fork, or -1. */
+const toned = (level: Level, tone: Sign['tone']): number => level.items.flatMap((i) => (i.t === 'fork' ? [i.signs.findIndex((s) => s.tone === tone)] : []))[0] ?? -1;
 
 export function report(level: Level, play = playLevel): { line: string; failures: string[] } {
   const experts = routes(level).map((route) => play(level, 'expert', 1, undefined, route));
@@ -96,9 +102,9 @@ export function report(level: Level, play = playLevel): { line: string; failures
   // Stars have to be within reach whichever way one goes. The third of the later levels is meant to be worked for.
   const least = Math.min(...experts.map((r) => r.ducks));
   const stars = [Math.round(least * 0.45), Math.round(least * (level.id >= 4 ? 0.92 : 0.8))];
-  const brave = level.id >= BRAVE_STARS_FROM ? braveRoute(level) : -1;
+  const brave = level.id >= BRAVE_STARS_FROM ? toned(level, 'brave') : -1;
   if (brave >= 0) {
-    const bold = experts[brave]!.ducks, calm = experts[1 - brave]!.ducks;
+    const bold = experts[brave]!.ducks, calm = experts[toned(level, 'good')]!.ducks;
     // Out of reach of the calm side, within reach of somebody doing nearly as well as the expert.
     stars[1] = Math.round((calm + bold * BRAVE_SKILL) / 2);
     if (level.stars[1] <= calm) failures.push(`${who}: the calm path already gets the third star (${calm} ducks, ${level.stars[1]} asked)`);
@@ -112,10 +118,19 @@ export function report(level: Level, play = playLevel): { line: string; failures
     if (expert.lull > 3) failures.push(`${name}: ${expert.lull.toFixed(1)} s with nothing to do`);
     if (expert.lip > MAX_LIP_CROWD) failures.push(`${name}: a leap takes off with ${expert.lip} Grime around`);
   });
-  const side = braveRoute(level);
   // What the signs promise: the blue side is never the harder one, not even for somebody who plays badly.
-  const wander = side < 0 ? [] : [1 - side, side].map((route) => Array.from({ length: WANDERERS }, (_, i) => play(level, 'clumsy', i + 1, undefined, route)).filter((r) => r.won).length);
-  if (wander[0]! < wander[1]! - DRAW) failures.push(`${who}: the calm path is harder than the brave one (${wander[0]} random wins against ${wander[1]}, of ${WANDERERS})`);
+  const bold = toned(level, 'brave'), blue = toned(level, 'good'), secret = toned(level, 'secret');
+  const won = (route: number): number => Array.from({ length: WANDERERS }, (_, i) => play(level, 'clumsy', i + 1, undefined, route)).filter((r) => r.won).length;
+  const wander = bold < 0 ? [] : [blue, bold, ...(secret < 0 ? [] : [secret])].map(won);
+  // Not on the last level: the fight evens its two sides out and 24 seeds are mostly luck, so its own suite measures it with 48.
+  if (level.id !== 24 && wander.slice(1).some((other) => wander[0]! < other - DRAW)) failures.push(`${who}: the calm path is harder than another (${wander.join(' / ')} random wins, of ${WANDERERS})`);
+  // The question mark is never a punishment, and never where the most ducks are.
+  if (secret >= 0 && experts.every((r) => r.won)) {
+    const mine = experts[secret]!.ducks, others = [experts[blue]!.ducks, experts[bold]!.ducks];
+    if (mine < Math.min(...others) * SECRET_FLOOR) failures.push(`${who}: the secret path leaves ${mine} ducks, less than the others (${others.join(' and ')})`);
+    if (mine >= Math.max(...others)) failures.push(`${who}: the secret path gives the most ducks (${mine})`);
+    if (wander[2]! < wander[0]! - DRAW) failures.push(`${who}: the secret path is a trap (${wander[2]} random wins against ${wander[0]} on the calm one)`);
+  }
   const gap = 1 - least / Math.max(1, ...experts.map((r) => r.ducks));
   if (gap >= MAX_ROUTE_GAP) failures.push(`${who}: the paths end ${(gap * 100).toFixed(0)} % apart`);
   if (level.id >= 3 && idle.won) failures.push(`${who}: standing still wins`);
@@ -131,7 +146,7 @@ export function report(level: Level, play = playLevel): { line: string; failures
     if (Math.abs(s - stars[i]!) > Math.max(3, stars[i]! * 0.1)) failures.push(`${who}: stars[${i}] is ${s}, should be about ${stars[i]}`);
   });
   const fmt = (r: Run) => `${r.won ? 'won ' : 'lost'} ${String(r.ducks).padStart(4)} ducks ${r.seconds.toFixed(0).padStart(3)}s ${(r.reached * 100).toFixed(0).padStart(3)}% peak ${r.peak} tide ${r.tide} lull ${r.lull.toFixed(1)} lip ${r.lip} lost ${r.losses}`;
-  const line = `L${level.id}  ${experts.map((r, i) => `expert${experts.length > 1 ? i + 1 : ''} ${fmt(r)}`).join('\n    ')} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}${wander.length ? `\n    calm path ${wander[0]}/${WANDERERS}, brave path ${wander[1]}/${WANDERERS}` : ''}`;
+  const line = `L${level.id}  ${experts.map((r, i) => `expert${experts.length > 1 ? i + 1 : ''} ${fmt(r)}`).join('\n    ')} → stars ${stars.join('/')}\n    idle   ${fmt(idle)}\n    clumsy ${wins}/5: ${clumsy.map((r) => (r.won ? `won:${r.ducks}` : `lost@${(r.reached * 100).toFixed(0)}%`)).join(' ')}${wander.length ? `\n    calm path ${wander[0]}/${WANDERERS}, brave path ${wander[1]}/${WANDERERS}${wander.length > 2 ? `, secret ${wander[2]}/${WANDERERS}` : ''}` : ''}`;
   return { line, failures };
 }
 
