@@ -346,6 +346,8 @@ export class GameView {
     this.forks.load(this.track.forks, kitchen, this.scenes?.islet);
     this.cascade.load(game);
     this.boss?.load(game);
+    // A boss may have left the big ducks half seen through.
+    this.kings.mesh.material = this.rubber;
     this.rival.restart();
     this.facing = 0;
     this.relay(game);
@@ -547,7 +549,7 @@ export class GameView {
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
         // Pelukraken greets with his face, so his name goes over his head.
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : 1), z + 7, 2.4);
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : game.boss!.id === 'clog' ? 10 : 1), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -568,6 +570,16 @@ export class GameView {
         } else if (e.b === 3) {
           for (const at of game.boss!.marks) for (let k = 0; k < 6; k++) fx.splat(o.x + at + (Math.random() - 0.5), 0.4, z + (Math.random() - 0.5) * 6, GOLD, 0.9);
         } else if (e.b === 1) fx.trauma = Math.min(1, fx.trauma + 0.3);
+        else if (e.b === 9) fx.trauma = Math.min(1, fx.trauma + 0.75);
+        break;
+      case Ev.Junk:
+      case Ev.JunkBack:
+        this.boss?.event?.(e);
+        // His cry at getting one of his own things in the mouth.
+        if (e.type === Ev.Junk) this.cry(game, `clog.mine${e.b as 0 | 1 | 2}`, 1.3);
+        break;
+      case Ev.Patalancha:
+        this.cry(game, 'clog.patalancha', 2.4);
         break;
       case Ev.BossBlock:
         if (this.clonkWait <= 0) {
@@ -760,7 +772,7 @@ export class GameView {
     // It does lean after the flock up the wall, or a narrow screen would lose it.
     const climbed = this.scenes?.wall?.(s, game.flock.x);
     const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER, this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : (this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER) * (1 + (this.boss?.frame?.zoom ?? 0) * this.facing), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing, (this.boss?.frame?.up ?? 0) * this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -778,6 +790,7 @@ export class GameView {
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
     this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion, !!this.aside);
+    this.boss?.bigs?.(this.kings.mesh, game, dt);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
@@ -787,6 +800,12 @@ export class GameView {
     this.labels.end(dt, camera);
     if (render) { this.stage.gl.info.reset(); this.stage.render(-s, dt); }
     else this.stage.update(-s, dt);
+  }
+
+  /** Words over the head of the boss. */
+  private cry(game: Game, key: 'clog.mine0' | 'clog.mine1' | 'clog.mine2' | 'clog.patalancha', seconds: number): void {
+    const boss = game.boss!, o = this.at(boss.s);
+    this.labels.pop(t(key), 'shout boss', o.x + boss.x, o.y + 10, -boss.s + 3, seconds);
   }
 
   /** The camera, the sea and the clock during a leap. */

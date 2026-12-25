@@ -8,6 +8,7 @@
  */
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { place } from './models';
+import { paperBoat } from './sewerDecor';
 import { blend, capsule, ellipsoid, fuse, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
 export type Junk = 'can' | 'sock' | 'brush';
@@ -229,29 +230,6 @@ function star(): BufferGeometry {
   return tinted(new ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }), YELLOW);
 }
 
-/** A folded paper boat, about 5 long, floating with its waterline at y = 0. */
-function boat(): BufferGeometry {
-  const tris: number[] = [], shade: number[] = [];
-  const tri = (a: V, b: V, c: V, v: number) => { tris.push(...a, ...b, ...c, ...a, ...c, ...b); for (let i = 0; i < 6; i++) shade.push(v); };
-  const quad = (a: V, b: V, c: V, d: V, v: number) => { tri(a, b, c, v); tri(a, c, d, v); };
-  const bow: V = [-2.9, 1.35, 0], stern: V = [2.9, 1.35, 0], fl: V = [-1.5, -0.1, 0], fr: V = [1.5, -0.1, 0];
-  quad(bow, fl, [-1.1, 0.95, 1.2], bow, 0.95);
-  for (const k of [1, -1]) {
-    const a: V = [-1.3, 0.95, 1.25 * k], b: V = [1.3, 0.95, 1.25 * k];
-    tri(bow, a, fl, 0.82); quad(fl, a, b, fr, k > 0 ? 0.97 : 0.72); tri(fr, b, stern, 0.7);
-    // The peak of the fold stands behind whoever sits in it.
-    tri([-1.3, 0.95, -0.75], [1.3, 0.95, -0.75], [0, 3.1, -0.85], k > 0 ? 0.9 : 0.8);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(tris), 3));
-  const colors = new Float32Array(tris.length), c = new Color();
-  shade.forEach((v, i) => c.set(0xf4f8ff).multiplyScalar(v).toArray(colors, i * 3));
-  g.setAttribute('color', new BufferAttribute(colors, 3));
-  g.computeVertexNormals();
-  g.setIndex([...Array(tris.length / 3).keys()]);
-  return g;
-}
-
 export function clogPiece(piece: ClogPiece): BufferGeometry {
   if (piece.startsWith('mouth:')) return mouth(piece.slice(6) as Mouth);
   switch (piece as Exclude<ClogPiece, `mouth:${Mouth}`>) {
@@ -273,6 +251,6 @@ export function clogPiece(piece: ClogPiece): BufferGeometry {
     case 'pipe': return pipe();
     case 'crown': return crown();
     case 'star': return star();
-    case 'boat': return boat();
+    case 'boat': return paperBoat(true);
   }
 }

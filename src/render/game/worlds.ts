@@ -2,9 +2,10 @@
  * What a world brings on stage beyond what every level needs: its own surroundings and its boss. Each
  * world's share is a part of its own (see `parts/`), put on stage before its first level is played.
  */
-import type { BufferGeometry, Color, Group, IUniform, MeshStandardMaterial, Vector3 } from 'three';
+import type { BufferGeometry, Color, Group, IUniform, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { Herd } from '../materials';
 import type { WorldLook } from '../stage';
+import type { GameEvent } from '../../sim/events';
 import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
 import type { Fx } from '../fx';
@@ -21,6 +22,12 @@ export interface BossStage {
   update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean, endless: boolean): void;
   /** The show goes on for a moment after the fight is over. */
   depart(): void;
+  /** How much farther back (a share) and higher the camera stands facing this one. */
+  readonly frame?: { zoom: number; up: number };
+  /** For whoever has something of its own to do when something happens. */
+  event?(e: GameEvent): void;
+  /** The flock's big ducks, for one that would have them out of the way now and then. */
+  bigs?(mesh: Mesh, game: Game, dt: number): void;
 }
 
 /** Where something `x` across the lane sits where the lane is not flat. */

@@ -2,13 +2,14 @@
 import { BufferGeometry, Color } from 'three';
 import { K_MOLD } from '../sim/pools';
 import { Herd } from '../render/materials';
-import { Lumps } from '../render/game/lumps';
+import '../render/shapes/clog';
+import { ClogShow } from '../render/game/clogShow';
 import { SEWER, Sewer } from '../render/game/sewer';
 import { stoneIslet } from '../render/sewerDecor';
 import type { WorldPart } from '../render/game/worlds';
 
 export const part: WorldPart = {
-  boss: () => new Lumps(),
+  boss: (forge) => new ClogShow(forge),
   scenery: (rubber, forge) => {
     const sewer = new Sewer(rubber, forge);
     // Green would not show on this water: here the Moho is violet, like the rest, under coral hats.

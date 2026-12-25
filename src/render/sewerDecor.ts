@@ -123,9 +123,10 @@ function fold(color: number, a: Point, b: Point, c: Point): BufferGeometry {
 
 /**
  * A folded paper boat: a long hull with its prow and stern turned up, a crease down the middle and the
- * pointed fold standing amidships, which is what says "paper" from above. The deck is at 0.6.
+ * pointed fold standing amidships, which is what says "paper" from above. The deck is at 0.6. `bare`,
+ * it has nothing in the middle, for somebody to sit there, and no lantern.
  */
-export function paperBoat(): BufferGeometry {
+export function paperBoat(bare = false): BufferGeometry {
   const white = 0xe8e2f8, shade = 0xa99ad0, deep = 0x7c6cab;
   const bow: Point = [3.1, 1.75, 0], stern: Point = [-3.1, 1.75, 0], keel: Point = [0, 0.45, 0];
   const parts: BufferGeometry[] = [];
@@ -135,9 +136,9 @@ export function paperBoat(): BufferGeometry {
     parts.push(fold(white, stern, rail, back), fold(shade, back, rail, front), fold(white, front, rail, bow));
     parts.push(fold(side > 0 ? shade : deep, bow, rail, keel), fold(side > 0 ? deep : shade, keel, rail, stern));
   }
-  for (const side of [-1, 1]) parts.push(fold(side > 0 ? white : shade, [-0.45, 0.5, side * 0.75], [1.15, 0.5, side * 0.75], [0.35, 2.3, 0]));
+  if (!bare) for (const side of [-1, 1]) parts.push(fold(side > 0 ? white : shade, [-0.45, 0.5, side * 0.75], [1.15, 0.5, side * 0.75], [0.35, 2.3, 0]));
   parts.push(tinted(tube([[-3.1, 1.75, 0], [-1.4, 0.55, 0], [0, 0.48, 0], [1.4, 0.55, 0], [3.1, 1.75, 0]], 0.07, 20, 5), deep));
-  return fuse(...parts, ...lanternPole(0.6, BOAT_LANTERN_X));
+  return fuse(...parts, ...(bare ? [] : lanternPole(0.6, BOAT_LANTERN_X)));
 }
 
 /** A ledge of brick on a corbel, high on a post, for a lost duck to wait on. Its top is at 7. */

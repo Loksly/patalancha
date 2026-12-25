@@ -68,6 +68,8 @@ export class Telegraph {
       if (!boss || !m.mesh.visible) return;
       m.fill.value = Math.min(1, boss.time / ((boss.move === 'charge' ? CHARGE_TELL : DURATIONS.tell) * 0.92));
       m.round.value = round ? 1 : 0;
+      // On the water only: it is big enough to stand in its own warning.
+      (m.mesh.material as ShaderMaterial).depthTest = true;
       // The three kinds come down at their own distances; the sim puts them there.
       const wide = round ? JUNK_HALF.brush * 2.4 : zone![1], deep = round ? wide : long;
       m.size.value = [wide, deep];
