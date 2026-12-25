@@ -2,8 +2,9 @@
 import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT, WHISTLE_EVERY, WHISTLE_PUSH, WHISTLE_REACH, WHISTLE_SPLIT, WHISTLE_CROWD } from './constants';
 import { detonate, enemyRadius, explode } from './combat';
 import { Cause, Ev } from './events';
+import { spawnGrime } from './grime';
 import { addDucks, addRole, damageBody, removeDucks, roleCount } from './flock';
-import { K_BRUTE, K_FLUFF, KIND_HP, KIND_SPEED, KINDS } from './pools';
+import { K_BRUTE, K_FLUFF, KIND_SPEED, KINDS } from './pools';
 import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
 import { Rng } from './rng';
 import type { HordeItem, Op, UpgradeId } from './types';
@@ -18,8 +19,9 @@ export function spawn(g: Game): void {
   while (g.cursor < g.pending.length && g.pending[g.cursor]!.s - g.flock.s < SPAWN_AHEAD) {
     const item = g.pending[g.cursor++]!;
     if (item.t === 'brute') {
-      const i = e.spawn(K_BRUTE, item.x, item.s, Math.round(item.hp * scale), 0, -1);
+      const i = e.spawn(K_BRUTE, item.x, item.s, Math.round(item.hp * scale * g.mods.bigLife), 0, -1);
       if (i >= 0) { g.brutes.push(i); e.hold[i] = item.hold ? 1 : 0; }
+      else g.dropped++;
     } else if (item.t === 'horde') spawnHorde(g, item, scale);
   }
 }
@@ -31,7 +33,7 @@ function spawnHorde(g: Game, item: HordeItem, scale: number): void {
   const seed = g.seeds.get(item);
   hordeLayout(item, scale, seed === undefined ? g.rng : new Rng(seed), (kind, x, s, phase) => {
     const edge = edgeAt(g.narrows, s);
-    g.enemies.spawn(kind, Math.max(-edge, Math.min(edge, x)), s, KIND_HP[kind]!, phase, door);
+    spawnGrime(g, kind, Math.max(-edge, Math.min(edge, x)), s, phase, door);
   });
 }
 

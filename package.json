@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "river": "node scripts/river.mjs",
     "balance": "node scripts/balance.mjs",
     "courses": "node scripts/courses.mjs",
     "waves": "node scripts/waves.mjs",

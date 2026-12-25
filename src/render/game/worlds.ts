@@ -25,7 +25,7 @@ export interface BossStage {
 export interface Wall { x: number; y: number; roll: number }
 
 /** What a frame looks like from where it is drawn: the flock's interpolated distance, where the lane runs, the shape of the screen. */
-export interface Eye { s: number; portrait: boolean; calm: boolean }
+export interface Eye { s: number; portrait: boolean; calm: boolean; /** The channel goes on past the finish, and the surroundings with it. */ endless: boolean }
 
 export interface WorldScenery {
   readonly groups: Group[];

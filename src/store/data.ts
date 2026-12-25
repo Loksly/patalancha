@@ -7,6 +7,7 @@ import { CHEST_IDS, type ChestId } from '../progress/chests';
 import { FEATHERS } from '../progress/feathers';
 import { award } from '../progress/book';
 import { LEVELS } from '../levels';
+import { cleanRiver, noRiver, type River } from './river';
 import { cleanGhosts, cleanRecording, type Recording } from '../ghost/recording';
 import { isDay, MAX_DAYS } from '../progress/daily';
 
@@ -66,6 +67,8 @@ export interface Profile {
   wave: { date: string; run: Recording } | null;
   /** Days whose wave was beaten, oldest first. */
   days: string[];
+  /** The endless river: the record and the run left half way. */
+  river: River;
 }
 
 /** Running totals and best feats, for the badges. */
@@ -92,7 +95,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
-  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0, wave: null, days: [],
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0, wave: null, days: [], river: noRiver(),
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -191,6 +194,7 @@ function profile(v: unknown): Profile | null {
     rides: int(v.rides, 0, MAX_NUMBER, 0),
     wave: waveBest(v.wave),
     days: Array.isArray(v.days) ? [...new Set(v.days.filter(isDay))].sort().slice(-MAX_DAYS) : [],
+    river: cleanRiver(v.river),
   };
 }
 

@@ -207,7 +207,7 @@ Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de
 | 1 Bañera | **Don Tapón** | *Cadenazo*: barre medio canal. *Sumidero*: remolino que arrastra (toca Fila) | la anilla, tras el cadenazo (daño ×2, 2 s) | dos remolinos a la vez |
 | 2 Cocina | **Chef Grasa** | *Tapa*: bloquea los disparos del lado que cubre. *Aceitazo*: manchas que resbalan. *Tenedor*: pincha una columna | el lado sin tapa | se parte en dos mitades que se alternan |
 | 3 Piscina | **Pelukraken** | *Trenzazo*: aplasta un carril de 3. *Enredo*: un ovillo que frena la bandada 2 s | la trenza clavada (deshacerla quita un 12 % de su vida) | dos trenzas: seguidas, o a la vez con pasillo en medio |
-| 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
+| 4 Alcantarilla | **El Gran Atasco** | *Trasto*: lata, calcetín o cepillo, que se le puede devolver. *Riada* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfada y se desatasca con una Avalancha |
 
 #### Chef Grasa (nivel 12)
 
@@ -255,6 +255,32 @@ Un ovillo sale a veces justo antes, nunca durante.
 
 **Antes de llegar,** el nivel repasa el mundo: puertas que se mueven, un remolino que empuja, un estrechamiento corto y, justo antes, elegir entre manguera y torpedos.
 
+#### El Gran Atasco (nivel 24)
+
+El culpable de todo. Una mole de Mugre **encajada en la boca de una tubería gigante**, con todo lo que se ha perdido por un desagüe pegado encima: latas, calcetines sin pareja, cepillos de dientes, tapones, un reloj de buzo, un patito de cuerda. No es malo: es un **coleccionista que no suelta nada**. «Lo que cae aquí es mío.» Cejas de estropajo, corona hecha con una lata y una boca enorme.
+
+**La idea del combate: devuélvele sus cosas.** Don Tapón enseña a esquivar, Chef Grasa a elegir lado, Pelukraken a volver a donde cayó el golpe, y este, a **usar lo que te tira**.
+
+- **El trasto.** Se arranca uno del cuerpo y lo lanza: sombra en el agua y, a los 0,9 s, cae. Se queda **flotando 5 s** delante de los patos y se le puede disparar. Con daño suficiente **sale rebotado, le da en la boca y le quita un 8 % de su vida** («¡mi lata!»). Cada trasto estorba a su manera:
+  - **la lata** rueda despacio hacia la bandada por un carril de 2,6; de frente, tumba patos;
+  - **el calcetín** cae estirado y tapa medio canal: para los disparos de ese lado;
+  - **el cepillo** gira en su sitio, como los del nivel 9.
+- **Los trastos que lleva encima son su armadura:** mientras tenga, el cuerpo recibe la mitad de daño. Se ve cuántos quedan.
+- **La riada.** Hincha los carrillos 0,9 s y suelta un chorro de Pringues por una calle durante 3 s. Con **la boca abierta recibe el doble**, pero el chorro para las gotas que van de frente: hay que darle desde el lado.
+- **Entre golpes** entran puertas y Pringues, como siempre; con menos de 150 patos, las puertas dan 40 más.
+
+**Fase 2 (al 55 %): el enfado.** Se le caen los trastos que quedaran y se pone al rojo frambuesa. Ya no hay armadura, y aparece **la embestida:** se suelta de la tubería, la sombra cubre todo el canal menos un hueco de 2,8 (izquierda, centro o derecha) y a los 1,2 s pasa como un tren. Es el momento de la Fila. Al volver a su sitio se queda mareado 2 s, con estrellitas y la boca abierta.
+
+**Fase 3 (al 20 %): ¡Patalancha!** La tubería cruje, el agua empuja por detrás y él se agarra al borde con uñas y dientes, sin atacar. El medidor de la Avalancha **se llena solo en 3 s** y el botón late: la ola lo desatasca de una vez. A quien no la suelte le sirven los disparos, aunque tarda más. El juego se acaba con el gesto que le da nombre.
+
+**Final.** Sale disparado como el corcho de una botella, la tubería revienta en un géiser lima que se vuelve agua clara, y detrás aparecen **cientos de patitos perdidos** con sus farolillos. Él cae en un barquito de papel, pequeño y con su lata, y le dan un pato. Se lo queda. Le encanta.
+
+**Después, la vuelta a casa.** El tobogán de este jefe va **hacia arriba**: el géiser devuelve a todos a La Bañera. La primera vez, al acabar, una escena corta que se puede saltar: la bañera de cristal del nivel 1, limpia, con sol, todos los patos dentro y el tuyo en medio. «La bañera está limpia. De momento.» Debajo, los créditos (quién lo ha hecho, las fuentes, el código) y dos botones: *Seguir el viaje* y *El río sin fin*.
+
+**Dificultad.** De 60 a 75 s con un jugador atento. En Chapoteo los trastos flotan 8 s y no hay armadura. El bot torpe, en Normal, gana entre el 25 y el 40 %. Quien devuelve trastos acaba al menos un 25 % antes que quien solo dispara: se mide.
+
+**Antes de llegar,** el nivel pasa revista: una bifurcación de tres, un géiser y, a elegir, dos armas cualesquiera.
+
 ## 4. Mundos, niveles y modos
 
 Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su decorado. Mismo código, ambiente muy distinto.
@@ -264,7 +290,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 1 | **La Bañera** | mañana luminosa | turquesa / flotador blanco y rojo | jabones, botes, esponjas, flotadores, montes de espuma |
 | 2 | **La Cocina** | atardecer cálido de cobre | verde menta jabonosa / limón y blanco | torres de platos, tazas, limones, estropajos, cucharones |
 | 3 | **La Piscina** | noche de neón | azul eléctrico que brilla / cian y magenta emisivos | flamencos y rosquillas hinchables, palmeras, guirnaldas de luces |
-| 4 | **La Alcantarilla** | caramelo tóxico, nunca feo | lima fosforito / morado y negro | tuberías con chorros, setas que brillan, patitos perdidos, ojos que parpadean |
+| 4 | **La Alcantarilla** | caramelo tóxico, nunca feo | esmeralda oscura, y lima que brilla fuera / tubo de cobre | tuberías con chorros, setas que brillan, patitos perdidos, ojos que parpadean |
 
 **6 niveles por mundo = 24.** Cada nivel presenta una idea y el siguiente la combina:
 
@@ -278,7 +304,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 6 | **Don Tapón** | | 18 | **Pelukraken** |
 | 7 | Costras: las gotas no bastan | | 19 | Moho |
 | 8 | puertas cargables | | 20 | laberinto de jabón |
-| 9 | cepillos; segunda táctica | | 21 | hordas de más de 700 |
+| 9 | cepillos; segunda táctica | | 21 | la marea: más de 1.200 seguidos |
 | 10 | bombero | | 22 | puertas malas que hay que convertir |
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
@@ -295,6 +321,32 @@ De noche, en la fiesta de un hotel. El canal cruza una piscina enorme y todo lo 
 - **Pieza grande del cambio de canal: El Tubo** (§2.8), de plástico translúcido con anillos de neón que se encienden al paso.
 - **Nada de luces de verdad:** todo es color que brilla. Tiene que costar lo mismo que La Cocina.
 - **Destellos:** ninguno pasa de tres por segundo, y con «menos movimiento» no late nada.
+
+#### La Alcantarilla
+
+El sitio al que va a parar todo lo que se cuela por un desagüe, y de donde sale la Mugre. Tendría que dar repelús y resulta que es precioso: una **catedral de ladrillo morado** con tuberías de cobre como tubos de órgano, setas que alumbran y cascadas de un verde imposible. Es una tienda de caramelos a oscuras. Nada de desperdicios, bichos ni nada que huela.
+
+- **Agua:** el canal, **esmeralda oscura y limpia**, porque sobre lima no se verían los patos. El lima fosforito es para lo de fuera: el mar, los chorros, la espuma y los brillos. Prueba obligada: en una captura en gris, patos, Mugre, puertas y agua se distinguen.
+- **Bordes:** tubo de cobre con abrazaderas y, de vez en cuando, una válvula roja que gira al pasar.
+- **Decorado:** arcos que se pierden en la niebla, tuberías que escupen chorros lima, setas grandes que se encienden cuando se acerca la bandada, ojos que parpadean en la boca de los tubos y se esconden, barquitos de papel, y arriba una rejilla por la que entra un rayo de sol.
+- **Los patitos perdidos.** En repisas y barquitos hay patos sueltos, con un farolillo: son los que se fueron por el desagüe en todos los baños del mundo. Saludan al pasar. Son decorado, no se recogen: **quien los devuelve a casa es quien gana al jefe.**
+- **Pieza grande del cambio de canal: Las Tuberías** (§2.8). El canal acaba en un remolino de cobre; los patos entran girando, se los ve pasar disparados por un tubo de cristal que hace un rizo en el aire, y salen por la boca de enfrente a chorro, de tres en tres: *pop, pop, pop*. A los lados se ven pasar otras bocas tapadas. Como en todos los saltos, se controla y hay perlas.
+- **El jacuzzi de aquí es un géiser:** borbotea, y cuando los patos llevan un segundo dentro los levanta un palmo en una columna de espuma. Mismas reglas.
+- **El Moho se viste para este mundo:** cuerpo morado, como el resto de la Mugre, y tres sombreros de seta coral con lunares blancos. En verde no se vería sobre esta agua.
+- **Nada de luces de verdad**, y tiene que costar lo mismo que La Piscina.
+
+**La bifurcación de tres.** Dos islotes y tres bocas: izquierda, centro y derecha. Azul es tranquilo y naranja, valiente, como siempre; la tercera es **morada con un `?`** y no enseña nada. Lo que hay dentro es fijo en cada nivel, raro y siempre divertido: una lluvia de perlas, un arma de nivel 2, un géiser enorme, una horda dormida que se deja reventar. Nunca un castigo, y nunca lo que más patos da. El sitio de cada una cambia de un nivel a otro.
+
+**Los niveles.** Cada uno enseña una cosa y el 23 las junta:
+
+| N.º | Nombre | La idea | Qué se aprende |
+|---|---|---|---|
+| 19 | **Moho** | cada Moho que cae suelta 3 Pringues | matarlo lejos, o de golpe con una bomba. Si se lo lleva una pompa, no suelta nada |
+| 20 | **El laberinto de jabón** | paredes de pastillas con huecos que hacen zigzag | elegir por dónde romper: abrir camino cuesta disparos, rodear cuesta tiempo. Los globos pasan por encima |
+| 21 | **La marea** | más de 1.200 bichos en oleadas seguidas, sin hueco entre una y otra | guardar la Avalancha y el arma para la segunda mitad. Nunca más de 700 a la vez en pantalla |
+| 22 | **Del revés** | casi todas las puertas empiezan en rojo | dispararles o disparar a la horda. Convertir una da más que ninguna azul del mundo |
+| 23 | **Todo a la vez** | bifurcación de tres, bombero, silbato, puertas que se mueven, remolinos y dos Grandullones | lo aprendido en 22 niveles. Es el más difícil sin jefe |
+| 24 | **El Gran Atasco** | | |
 
 ### 4.1 Fantasmas y retos
 
@@ -334,14 +386,14 @@ Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es
 
 ¿Cuántos patos puedes poner a salvo antes de que la Mugre te pare? Es el modo de récord: una sola partida, cada vez más difícil, que siempre acaba.
 
-- **Tramos y esclusas.** El río es una cadena de tramos de unos 45 s. Al final de cada uno hay una **esclusa**: los patos que llegan **se quedan a salvo** en la orilla y suman al marcador, y sale un grupo nuevo de voluntarios, los que pida el tramo siguiente (de 20 a 30). Así cada tramo vuelve a empezar con pocos y a crecer, que es lo divertido.
+- **Tramos y esclusas.** El río es una cadena de tramos de unos 45 s. Al final de cada uno hay una **esclusa**: los patos que llegan **se quedan a salvo** en la orilla y suman al marcador, y sale un grupo nuevo de voluntarios, los que pida el tramo siguiente (de 30 al principio a 20 más adelante). Así cada tramo vuelve a empezar con pocos y a crecer, que es lo divertido.
 - **Lo salvado no se pierde nunca.** Si la bandada cae, se pierden solo los de ese tramo. El récord son los **patos a salvo**; al lado, los tramos superados.
-- **Una mejora por esclusa.** Antes de salir, dos puertas doradas a elegir: cadencia, alcance, daño, atravesar u oficio. **Duran todo el río y se acumulan**: cada partida acaba con una bandada distinta. Nunca salen dos iguales, ni una que ya no pueda subir más.
+- **Una mejora por esclusa.** Antes de salir, se elige entre dos botones dorados: cadencia, alcance, daño, atravesar u oficio. Son botones y no puertas en el agua para poder leerlos con calma y sin puntería. **Duran todo el río y se acumulan**: cada partida acaba con una bandada distinta. Nunca salen dos iguales, ni una que ya no pueda subir más.
 - **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido; después, siempre los de Leyenda. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
 - **La Mugre se endurece desde el tercer tramo:** no salen más bichos (el móvil no podría con ellos), sino que **cada uno aguanta más**. Se ve: pasa de violeta a granate y de ahí a casi negra con brillo dorado, y la esclusa avisa.
 - **Medida con los robots** (con mejoras elegidas al azar): el torpe cae hacia el cuarto tramo; el experto, entre el 12 y el 20, y ninguno pasa del 30. En Chapoteo la bandada nunca se acaba, así que allí el río tiene un final: el tramo 10, con fiesta.
 - **La esclusa.** Es el respiro: 4 s sin peligro. Las compuertas se cierran detrás, los patos salvados saltan a la orilla y saludan mientras el marcador sube, el agua se levanta con espuma y las compuertas de delante se abren a **otro paisaje**. Esa espuma tapa el cambio de tramo: no se puede ver un parón.
-- **Tu marca.** Al pasar el récord propio, una boya con tu pato pita y lo dice, una vez.
+- **Tu marca.** Al pasar el récord propio, una boya con tu pato sale en la esclusa, pita y lo dice, una vez.
 - **Se puede dejar a medias.** Al cruzar una esclusa se guarda el río. Si se cierra el juego o llaman por teléfono, el botón dice «Seguir el río · tramo 6». Solo uno por perfil, y sin caducidad.
 - **Premio.** Las perlas recogidas y 15 plumas por tramo superado, al acabar; si se empieza otro río con uno a medias, se paga antes el viejo. Cuentan para las insignias que miran la partida (Escoba, Patosaurio, Dominó…), no para las de ganar. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
 - Se abre al vencer a Don Tapón. No lleva fantasma, ni reto por enlace, ni estrellas.

@@ -17,6 +17,7 @@ import { slideFor } from './levels/slide';
 import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
 import type { SlideShow } from './render/slide/show';
 import type { SlideHud } from './ui/slideHud';
+import type { RiverTrip } from './river/trip';
 import { ALL_PARTS, EVERY_PART, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
 import { recover } from './pwa/recover';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
@@ -33,7 +34,7 @@ import type { Dare } from './ui/screens/kit';
 const rush = (run: Slide): number => (run.phase === 'air' ? 1 : run.phase !== 'slide' ? 0 : 0.25 + 0.55 * Math.min(1, run.s / 90));
 
 const SHOWCASE: Level = { id: 0, world: 1, start: 46, length: 1e7, seed: 3, stars: [1, 2], items: [] };
-type Mode = 'menu' | 'play' | 'pause' | 'result';
+type Mode = 'menu' | 'play' | 'pause' | 'result' | 'lock';
 
 /** Reading the property itself can throw where storage is blocked. */
 const storage = (): Storage | null => { try { return localStorage; } catch { return null; } };
@@ -44,6 +45,8 @@ export class App {
   /** The slide being ridden, if the run in the water is one. */
   private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number };
   private slideHud?: SlideHud;
+  /** Set once the river has been entered. */
+  private trip?: RiverTrip;
   private bot?: Bot;
   private tracker = new RunTracker();
   private recorder = new Recorder();
@@ -101,6 +104,8 @@ export class App {
         ride: () => this.ridden(),
         surf: () => this.surf(),
         resume: () => this.resume(),
+        river: (fresh) => this.river(fresh),
+        riding: () => !!this.trip?.active,
         retry: () => this.retry(),
         accept: () => { if (this.incoming) this.play(this.incoming.level, this.incoming); },
         menu: () => this.menu(),
@@ -279,16 +284,18 @@ export class App {
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
 
-  private load(level: number | Level, against?: Dare, wave?: string): void {
+  /** `built` is a game made elsewhere, as the stretches of the river are. */
+  private load(level: number | Level, against?: Dare, wave?: string, built?: Game): void {
     const p = this.store.profile, showcase = level === SHOWCASE;
     // A challenge is played as it was sent: same difficulty and same tactics, one's own or not. The wave
     // of the day imposes its own too.
     // Anything loaded here takes the slide off.
     this.ride = undefined;
+    if (!built) this.trip?.leave();
     const imposed = against ? { difficulty: against.run.d, tactics: tacticsOf(against.run.t ?? 0) }
       : wave ? { difficulty: 'normal' as const, tactics: waveOf(wave).tactics } : undefined;
     this.tactics = showcase ? [] : imposed?.tactics ?? p.tactics.slice(0, tacticSlots(p.unlocked));
-    this.game = createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
+    this.game = built ?? createGame(typeof level === 'number' ? levelById(level) ?? LEVELS[0]! : level,
       { difficulty: showcase ? 'normal' : imposed?.difficulty ?? p.difficulty, modifiers: tacticModifiers(this.tactics) });
     // A level load is where settings can change unnoticed.
     this.quality.calm();
@@ -304,7 +311,7 @@ export class App {
     const today = wave && p.wave?.date === wave ? p.wave.run : undefined;
     this.rival = against ? { id: 'link', own: false, run: against.run, stale: against.stale }
       : wave ? today && { id: 'wave', own: true, run: today, stale: today.h !== levelPrint(this.game.level) }
-      : showcase ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
+      : showcase || built ? undefined : chosenRival(rivals(this.store.data, this.game.level, LEVELS.includes(this.game.level)), this.picks.get(this.game.level.id));
     // A changed level leaves only the number to beat: there is no path to follow.
     this.view.rival.race(this.rival && !this.rival.stale ? this.rival.run : null);
     this.told.clear();
@@ -479,7 +486,24 @@ export class App {
     this.setMode('play');
   }
 
+  /** Into the river, after waiting for both worlds: any stretch may be of either. */
+  river(fresh: boolean): void {
+    if (!this.view) return;
+    const visit = this.screens.wait();
+    void Promise.all([this.stage(1), this.stage(2), this.need('river')]).then((ok) => {
+      if (visit !== this.screens.visit) return;
+      if (!ok.every(Boolean)) return this.screens.idle();
+      (document.activeElement as HTMLElement | null)?.blur();
+      this.trip ??= new (parts.get('river')!.RiverTrip)({
+        store: this.store, view: () => this.view, screens: this.screens, sound: this.sound, say: (text) => this.say(text),
+        setMode: (mode) => this.setMode(mode), put: (game) => this.load(game.level, undefined, undefined, game),
+      });
+      this.trip.begin(fresh);
+    });
+  }
+
   private finish(): void {
+    if (this.trip?.active) return this.trip.finished(this.game, this.tracker.run);
     const g = this.game, won = g.phase === 'won', id = g.level.id, p = this.store.profile;
     const first = !Object.keys(p.stars).length;
     const closed = !!this.against && LEVELS.includes(g.level) && id > p.unlocked;
@@ -531,7 +555,7 @@ export class App {
 
   /** What the band should be playing, and the splashes of the closing bath. */
   private score(dt: number): void {
-    const g = this.game, playing = this.mode === 'play' || this.mode === 'pause';
+    const g = this.game, playing = this.mode === 'play' || this.mode === 'pause' || this.mode === 'lock';
     this.sound.wind(this.mode === 'play' && this.ride ? rush(this.ride.run) : 0);
     if (this.ride) { this.sound.scene(2, playing ? 2 : 1, this.mode === 'pause'); return; }
     if (this.mode === 'play' && g.phase === 'play') {
@@ -566,6 +590,11 @@ export class App {
       return;
     }
     if (this.mode === 'pause') { this.view.draw(this.game, 1, 0, render); return; }
+    if (this.mode === 'lock') {
+      this.trip!.frame(dt);
+      this.view.draw(this.game, 1, dt, render);
+      return;
+    }
     let alpha = 1;
     if (this.mode === 'play' && this.game.phase === 'play') {
       // Hit-stop and slow motion change how many steps run, never the step.
@@ -584,7 +613,8 @@ export class App {
     this.skip.hidden = !(this.view.cascading && !this.view.cascadeDone);
     if (phase === 'won') {
       this.hud.show(false);
-      if (this.view.cascadeDone && (this.endWait += dt) > 0.5) this.finish();
+      if (this.trip?.active) { if ((this.endWait += dt) > 0.3) this.finish(); }
+      else if (this.view.cascadeDone && (this.endWait += dt) > 0.5) this.finish();
     } else if (phase === 'lost' && (this.endWait += dt) > 1.1) this.finish();
   }
 

@@ -7,6 +7,7 @@ import { Cause, Ev } from './events';
 import { bossInWay, hitBoss } from './boss/hit';
 import { BOSS_RADIUS } from './boss/state';
 import { damageBody } from './flock';
+import { spawnGrime } from './grime';
 import { inAnyBath } from './jacuzzi';
 import { K_BRUTE, K_CRUST, K_GUNK, K_MOLD, KIND_HP, KIND_RADIUS } from './pools';
 import { avalancheNeed, type Block, type Game } from './state';
@@ -35,8 +36,11 @@ export function hitEnemy(g: Game, i: number, damage: number, cause: Cause): void
   const removed = Math.min(d, e.hp[i]!);
   e.hp[i]! -= d;
   e.flash[i] = 1;
-  g.score += removed * 10 * g.combo;
-  gainCharge(g, removed);
+  // Points and Avalanche are paid for what was felled, not for how hard it was: a tough one is worth
+  // the same as ever.
+  const worth = removed * (kind === K_BRUTE ? 1 / g.mods.bigLife : KIND_HP[kind]! / e.max[i]!);
+  g.score += worth * 10 * g.combo;
+  gainCharge(g, worth);
   if (e.hp[i]! > 1e-6) return;
   const x = e.x[i]!, s = e.s[i]!, max = e.max[i]!;
   e.remove(i);
@@ -47,7 +51,7 @@ export function hitEnemy(g: Game, i: number, damage: number, cause: Cause): void
   if (kind === K_MOLD) {
     for (let k = 0; k < 3; k++) {
       const a = k * 2.1;
-      const j = e.spawn(K_GUNK, Math.max(-EDGE, Math.min(EDGE, x + Math.cos(a) * 0.55)), s + Math.sin(a) * 0.55 + 0.3, KIND_HP[K_GUNK], g.rng.next() * 6.28, -1);
+      const j = spawnGrime(g, K_GUNK, Math.max(-EDGE, Math.min(EDGE, x + Math.cos(a) * 0.55)), s + Math.sin(a) * 0.55 + 0.3, g.rng.next() * 6.28, -1);
       if (j >= 0) e.awake[j] = 1;
     }
   }
@@ -271,11 +275,19 @@ export function contact(g: Game): void {
       const reach = r + KIND_RADIUS[e.kind[j]!]! * 0.8, dx = e.x[j]! - x, ds = e.s[j]! - s;
       if (dx * dx + ds * ds > reach * reach) continue;
       if (e.kind[j] === K_GUNK) {
-        // Gunk pops against any duck, but only every third one knocks it over.
-        hitEnemy(g, j, e.hp[j]!, Cause.Contact);
-        if (f.invuln > 0 || ++b.grime[i]! < GUNK_PER_DUCK) continue;
-        b.grime[i] = 0;
-        damageBody(g, i, 1, Cause.Contact);
+        // Gunk pops against any duck, but only every third one knocks it over. A tough one counts for as
+        // many as the life it has, and keeps what this duck cannot take for the next.
+        if (f.invuln > 0) {
+          hitEnemy(g, j, e.hp[j]!, Cause.Contact);
+          continue;
+        }
+        const taken = Math.min(e.hp[j]!, GUNK_PER_DUCK * b.hp[i]! - b.grime[i]!);
+        hitEnemy(g, j, taken, Cause.Contact);
+        b.grime[i]! += Math.ceil(taken);
+        const knocks = Math.floor(b.grime[i]! / GUNK_PER_DUCK);
+        if (!knocks) continue;
+        b.grime[i]! -= knocks * GUNK_PER_DUCK;
+        damageBody(g, i, knocks, Cause.Contact);
       } else {
         const bite = Math.min(Math.ceil(e.hp[j]!), b.hp[i]!);
         const dealt = f.invuln > 0 ? e.hp[j]! : damageBody(g, i, bite, Cause.Contact);

@@ -34,7 +34,7 @@ describe('parts that come later', () => {
   });
 
   it('fetches ahead only the worlds that have levels in the list', () => {
-    expect(ALL_PARTS).toEqual(['menus', 'slide', 'world1', 'world2']);
+    expect(ALL_PARTS).toEqual(['menus', 'slide', 'world1', 'world2', 'river']);
   });
 
   it('level 1 needs nothing beyond the first download', () => {

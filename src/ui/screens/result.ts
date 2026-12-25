@@ -12,7 +12,7 @@ export function pause(ctx: Ctx): View {
     cls: 'pause', back: ctx.actions.resume,
     nodes: [h('h2', {}, t('pause')),
       main(button(t('resume'), 'primary big', ctx.actions.resume)),
-      button(t('retry'), 'big', ctx.actions.retry),
+      ...(ctx.actions.riding() ? [] : [button(t('retry'), 'big', ctx.actions.retry)]),
       button(t('menu'), 'big', ctx.actions.menu)],
   };
 }

@@ -18,8 +18,8 @@ export const part: WorldPart = {
       groups: [table.group, spoons.group, air],
       show: (on) => { table.group.visible = spoons.group.visible = air.visible = on; },
       lips: (lips) => spoons.set(lips),
-      update: (game, time, seaY, at, arriving, fx) => {
-        table.update(game.flock.s, game.level.length - 4, seaY, (s) => at(s).x, arriving);
+      update: (game, time, seaY, at, arriving, fx, { endless }) => {
+        table.update(game.flock.s, endless ? Infinity : game.level.length - 4, seaY, (s) => at(s).x, arriving);
         spoons.update(game.flock.s, game.load, time, seaY);
         lobs.draw(game, time, at, fx);
       },

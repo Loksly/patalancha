@@ -5,14 +5,20 @@ import type { Medal } from '../../progress';
 import type { Portraits } from '../../render/portraits';
 import type { Level } from '../../sim/types';
 import type { SkinId, Store, TrailId } from '../../store';
+import type { Door } from '../../store/river';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide' | 'drain' | 'wave';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide' | 'drain' | 'wave' | 'river' | 'lock' | 'riverEnd';
 
 export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** Set when the run was the wave of the day. */ wave?: { prize: boolean }; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; /** Whoever is not a profile of this device. */ name?: string; ducks: number; score: number; stale: boolean }; /** A won run that can be sent as a challenge; `back` when it answers one. */ send?: { target: Target; run: Recording; back: boolean } }
 
 export interface SlideData { rings: number; of: number; best: number; pearls: number; ducks: number; from: number; to: number; medals: Medal[] }
+
+/** A lock reached: what is safe and the two doors to choose between. */
+export interface LockData { stretch: number; safe: number; doors: Door[]; harder: boolean; pick: (door: Door) => void }
+
+export interface RiverEndData { safe: number; stretches: number; pearls: number; feathers: number; record: boolean; arrived: boolean; picks: readonly Door[]; from: number; to: number; medals: Medal[] }
 
 /** A challenge received, as its card shows it. */
 export interface Dare { level: Level; run: Recording; nick: string; stale: boolean }
@@ -32,6 +38,10 @@ export interface AppActions {
   /** Play the challenge received. */
   accept: () => void;
   menu: () => void;
+  /** Into the river: the one left half way, or a new one, which closes and pays it. */
+  river: (fresh: boolean) => void;
+  /** Whether what is paused is a stretch of the river, which cannot be run again from there. */
+  riding: () => boolean;
   /** A setting or the active profile changed. */
   apply: () => void;
   /** What the wardrobe shows on the duck; null leaves it. */

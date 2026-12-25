@@ -3,8 +3,14 @@ import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGe
 
 export const clock: IUniform<number> = { value: 0 };
 
+/**
+ * How the Grime is dressed for its toughness, by the life each one is born with: the violet of always,
+ * then raspberry, then nearly black with a golden edge. More of the same look would be cheating.
+ */
+export const toneOf = (life: number): 0 | 1 | 2 => (life < 2.5 ? 0 : life < 10 ? 1 : 2);
+
 /** Glossy moulded rubber: PBR plus a coloured rim and a bit of light bleeding through the plastic. */
-export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: number; metalness?: number } = {}): MeshStandardMaterial {
+export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: number; metalness?: number; /** A uniform of `toneOf`, for the Grime. */ tone?: IUniform<number> } = {}): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: o.roughness ?? 0.26, metalness: o.metalness ?? 0 });
   const rim = (o.rim ?? 0.6).toFixed(3), bleed = (o.bleed ?? 0.26).toFixed(3);
   m.onBeforeCompile = (s) => {
@@ -27,8 +33,21 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
         outgoingLight += diffuseColor.rgb * (pow(1.0 - facing, 3.0) * ${rim} + ${bleed});
         outgoingLight = mix(outgoingLight, vec3(2.2), vFlash);
         #include <opaque_fragment>`);
+    if (!o.tone) return;
+    // Repainted by brightness, so the models keep their shading; the whites of the eyes are left to see,
+    // and turn to gold on the darkest.
+    s.uniforms.uTone = o.tone;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTone;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float lum = dot(diffuseColor.rgb, vec3(.299, .587, .114)), eye = smoothstep(.8, .93, lum);
+        if (uTone > 1.5) diffuseColor.rgb = mix(vec3(.03, .018, .04) * (.5 + 2.2 * lum), vec3(1., .6, .05), eye);
+        else if (uTone > .5) diffuseColor.rgb = mix(vec3(.46, .013, .2) * (.4 + 2.2 * lum), diffuseColor.rgb, eye);`)
+      .replace('#include <opaque_fragment>', `
+        if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 2.6) * 1.1;
+        #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `toy-${rim}-${bleed}`;
+  m.customProgramCacheKey = () => `toy-${rim}-${bleed}${o.tone ? '-tone' : ''}`;
   return m;
 }
 

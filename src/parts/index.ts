@@ -12,6 +12,7 @@ export interface Parts {
   world1: typeof import('./world1');
   world2: typeof import('./world2');
   world3: typeof import('./world3');
+  river: typeof import('./river');
 }
 export type PartName = keyof Parts;
 export type World = 1 | 2 | 3;
@@ -22,6 +23,7 @@ export const parts = createLoader<Parts>({
   world1: () => import('./world1'),
   world2: () => import('./world2'),
   world3: () => import('./world3'),
+  river: () => import('./river'),
 });
 
 export const WORLD_PARTS: Readonly<Record<World, 'world1' | 'world2' | 'world3'>> = { 1: 'world1', 2: 'world2', 3: 'world3' };
@@ -33,5 +35,5 @@ export const worldNeeded = (level: Level): World | undefined => (level.world ===
  * What is fetched ahead of need, in the order it is likely to be wanted: a world only once it has a level
  * in the list. Development jumps to levels that are not, and loads EVERY_PART.
  */
-export const ALL_PARTS: readonly PartName[] = ['menus', 'slide', ...new Set(LEVELS.flatMap((l) => { const world = worldNeeded(l); return world ? [WORLD_PARTS[world]] : []; }))];
-export const EVERY_PART: readonly PartName[] = ['menus', 'slide', ...Object.values(WORLD_PARTS)];
+export const ALL_PARTS: readonly PartName[] = ['menus', 'slide', ...new Set(LEVELS.flatMap((l) => { const world = worldNeeded(l); return world ? [WORLD_PARTS[world]] : []; })), 'river'];
+export const EVERY_PART: readonly PartName[] = ['menus', 'slide', ...Object.values(WORLD_PARTS), 'river'];
