@@ -40,7 +40,7 @@ import { WEAPONS } from '../../sim/weapons/state';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xe9e4fa), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
 /** The splats of a tougher Grime, by its tone. */
-const TONE_SPLAT = [null, new Color(0xb3173f), new Color(0x5a4210)] as const;
+const TONE_SPLAT = [null, new Color(0xffa8d4), new Color(0x5a4210)] as const;
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff), VIOLET = new Color(0xc98aff);
 /** How long a fireduck's throwing gesture lasts. */
 const THROW_SECONDS = 0.45;
@@ -64,6 +64,8 @@ export interface AsideScene {
 export interface Aside {
   readonly group: Group;
   readonly hidesFlock: boolean;
+  /** How far to move the picture up and to the left, as shares of the screen, to clear a panel. */
+  readonly shift: { x: number; y: number };
   draw(scene: AsideScene): void;
   labels(scene: AsideScene): void;
 }
@@ -697,13 +699,14 @@ export class GameView {
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
+    else this.clear();
     camera.updateMatrixWorld();
     if (this.cascade.active) this.cascade.aim(camera);
 
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
-    if (this.scenery.group.visible) this.scenery.update(s, time, game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx);
+    if (this.scenery.group.visible) this.scenery.update(s, time, this.aside ? Infinity : game.level.length - 4, this.seaY, (at) => this.at(at).x);
+    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, !!this.aside);
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
@@ -972,6 +975,14 @@ export class GameView {
     }
     const dye = wakeColor(trail, this.frameCount >> 3, t);
     if (dye && this.frameCount % 4 === 0) this.stage.field.dye(Math.cos(t * 2) * 1.4, -s + Math.sin(t * 2) * 1.4, 0.8, dye, 0.5);
+  }
+
+  private shifted = false;
+  private clear(): void {
+    const { x = 0, y = 0 } = this.aside?.shift ?? {}, camera = this.stage.camera, w = this.width, h = this.height;
+    if (x || y) camera.setViewOffset(w, h, x * w, y * h, w, h);
+    else if (this.shifted) camera.clearViewOffset();
+    this.shifted = !!(x || y);
   }
 
   /** Camera on the wardrobe duck, shifted to the part of the screen the drawer leaves free. */
