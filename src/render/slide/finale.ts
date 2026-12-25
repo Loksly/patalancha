@@ -4,8 +4,8 @@
  * over the rim, looks about and ducks out of sight.
  */
 import {
-  BackSide, BoxGeometry, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3,
+  BoxGeometry, BufferGeometry, Color, DirectionalLight, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { clock, toyMaterial } from '../materials';
 import type { Stage } from '../stage';
@@ -16,22 +16,39 @@ const DUCKLINGS = 90, BUBBLES = 40, DEPTH = TUB.height * 0.66, GOLDEN = 2.399963
 const PEEK = 7, FIRST = 2.2;
 const smooth = (v: number): number => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
 
-/** A bathroom in the morning, seen all round: white tiles below, a window's worth of sky above. */
-const room = () => new ShaderMaterial({
-  side: BackSide, depthWrite: false, uniforms: { uTime: clock },
-  vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+/** Where the floor meets the wall, behind the tub. */
+const FLOOR = -1.25, BACK = -6;
+
+/** A bathroom in the morning: tiles of `size` over a plane, `a` and `b` turn about, in lighter grout. */
+const tiles = (size: number, a: number, b: number) => new ShaderMaterial({
+  uniforms: { uSize: { value: size }, uA: { value: new Color(a) }, uB: { value: new Color(b) }, uGrout: { value: new Color(0xf2fdff) } },
+  vertexShader: 'varying vec2 at; void main(){ vec4 w = modelMatrix * vec4(position, 1.); at = vec2(w.x, abs(normal.y) > .5 ? w.z : w.y); gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `
-    uniform float uTime; varying vec3 d;
+    uniform float uSize; uniform vec3 uA, uB, uGrout; varying vec2 at;
     void main(){
-      vec2 at = vec2(atan(d.x, -d.z) * 14., asin(d.y) * 14.);
-      vec2 tile = fract(at), edge = min(tile, 1. - tile);
-      vec3 c = mix(vec3(.30, .74, .86), vec3(.58, .88, .93), smoothstep(-.6, .5, d.y));
-      c = mix(vec3(.82, .97, 1.), c, smoothstep(.02, .06, min(edge.x, edge.y)));
-      // The sun through the window, and its shafts turning slowly.
-      vec2 sun = vec2(d.x + .2, d.y + .08);
-      float far = length(sun), ray = .5 + .5 * sin(atan(sun.y, sun.x) * 11. + uTime * .25);
-      c += vec3(1., .82, .4) * (smoothstep(.34, .0, far) * .8 + ray * smoothstep(.9, .1, far) * .16);
+      vec2 p = at / uSize + .5, cell = floor(p), tile = fract(p), edge = min(tile, 1. - tile);
+      vec3 c = mix(uA, uB, mod(cell.x + cell.y, 2.));
+      // A gleam across each tile.
+      c += .06 * smoothstep(.25, .0, abs(tile.x + tile.y - 1.45));
+      c = mix(uGrout, c, smoothstep(.025, .05, min(edge.x, edge.y)));
       gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }`,
+});
+
+/** The sun through a window out of sight: warm shafts from the top left corner of the picture, turning slowly. */
+const sunlight = () => new ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false, uniforms: { uTime: clock },
+  vertexShader: 'varying vec2 at; void main(){ at = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `
+    uniform float uTime; varying vec2 at;
+    void main(){
+      vec2 from = at - vec2(-1.08, 1.08);
+      float far = length(from), a = atan(-from.y, from.x);
+      float shaft = smoothstep(.16, .02, abs(a - .72 - .03 * sin(uTime * .23))) + .6 * smoothstep(.09, .01, abs(a - 1.07 - .02 * sin(uTime * .31)))
+        + .5 * smoothstep(.07, .01, abs(a - .42));
+      float light = shaft * smoothstep(3., .2, far) * .34 + smoothstep(1.05, 0., far) * .7;
+      gl_FragColor = vec4(1., .86, .5, light);
       #include <colorspace_fragment>
     }`,
 });
@@ -78,12 +95,15 @@ export class Finale {
       this.eyes.push(eye);
       this.purple.add(eye);
     }
-    const sky = new Mesh(new SphereGeometry(120, 32, 20), room());
-    const counter = new Mesh(new BoxGeometry(60, 1, 30), new MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.25 }));
-    counter.position.y = -1.3;
+    const wall = new Mesh(new PlaneGeometry(200, 120).translate(0, 60 + FLOOR, BACK), tiles(2.6, 0x66c3dd, 0x78cde4));
+    const floor = new Mesh(new PlaneGeometry(200, 80).rotateX(-Math.PI / 2).translate(0, FLOOR, BACK + 40), tiles(2.2, 0x9fd3e0, 0xd6f1f5));
+    const skirting = new Mesh(new BoxGeometry(200, 0.9, 0.4).translate(0, FLOOR + 0.45, BACK + 0.2), new MeshStandardMaterial({ color: 0x1d6f9e, roughness: 0.25 }));
+    const light = new Mesh(new PlaneGeometry(2, 2), sunlight());
+    light.frustumCulled = false;
+    light.renderOrder = 10;
     const sun = new DirectionalLight(0xfff0c8, 2.2);
     sun.position.set(-9, 16, 12);
-    this.scene.add(sky, counter, this.tub.group, this.flock, this.mine, this.float, this.bubbles, this.purple, sun, new HemisphereLight(0xffffff, 0x7fc8e0, 1.3));
+    this.scene.add(wall, floor, skirting, light, this.tub.group, this.flock, this.mine, this.float, this.bubbles, this.purple, sun, new HemisphereLight(0xffffff, 0x7fc8e0, 1.3));
   }
 
   /** What it is made of, to be sculpted elsewhere: the tub, the ducklings and the player's duck. */
@@ -141,9 +161,12 @@ export class Finale {
     const camera = this.camera, f = this.free, aspect = width / height;
     camera.aspect = aspect;
     // Far enough for the whole tub, rim, sun on the duck and all, to fit what is left free.
-    const tall = Math.tan((camera.fov * Math.PI) / 360), far = Math.max((TUB.width / 2 + 1.7) / (tall * aspect * f.w), (aspect > 1 ? 6.2 : 5) / (tall * f.h));
-    camera.position.set(0, 3.4 + far * 0.68, far * 0.73);
-    camera.lookAt(0, 3.3, 0);
+    // Upright, the screen has height to spare: the tub is brought nearer and seen more from above.
+    const wide = aspect > 1;
+    const tall = Math.tan((camera.fov * Math.PI) / 360), far = Math.max((TUB.width / 2 + (wide ? 1.7 : 1.4)) / (tall * aspect * f.w), (wide ? 6.2 : 5) / (tall * f.h));
+    camera.position.set(0, 3.4 + far * (wide ? 0.6 : 0.7), far * (wide ? 0.8 : 0.71));
+    // The taller the screen, the lower the tub sits in it, down towards the words.
+    camera.lookAt(0, 3.3 + (wide ? 0 : Math.max(0, 0.6 - aspect) * 6.7), 0);
     camera.setViewOffset(width, height, (0.5 - (f.x + f.w / 2)) * width, (0.5 - (f.y + f.h / 2)) * height, width, height);
     this.stage.timer.begin();
     this.stage.gl.info.reset();
