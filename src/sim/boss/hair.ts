@@ -7,7 +7,8 @@ import { gainCharge } from '../combat';
 import { DT, EDGE } from '../constants';
 import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
-import { K_FLUFF, KIND_HP } from '../pools';
+import { spawnGrime } from '../grime';
+import { K_FLUFF } from '../pools';
 import type { Game } from '../state';
 import { hordeLayout } from '../world';
 import { enter, sendGifts } from './moves';
@@ -77,7 +78,7 @@ export function hairMove(g: Game, b: Boss): void {
 /** Tufts of loose hair swim off his head at the flock: Pelusas, as quick as ever. */
 function shed(g: Game, b: Boss, n: number): void {
   hordeLayout({ t: 'horde', s: b.s - 1, x: 0, w: 7.5, n, kind: 'fluff' }, 1, g.rng, (_kind, x, at, phase) => {
-    const i = g.enemies.spawn(K_FLUFF, x, at, KIND_HP[K_FLUFF], phase, -1);
+    const i = spawnGrime(g, K_FLUFF, x, at, phase, -1);
     if (i >= 0) g.enemies.awake[i] = 1;
   });
 }
