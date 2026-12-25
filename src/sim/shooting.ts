@@ -4,6 +4,7 @@
  */
 import { BALL_DROPS, BODY_RADIUS, BULLET_RANGE, DAMAGE, DT, FIRE_RATE } from './constants';
 import type { Game } from './state';
+import { TANGLE_FIRE } from './boss/hair';
 import { FILE } from './types';
 import { wield } from './weapons';
 
@@ -36,7 +37,7 @@ export function shoot(g: Game): void {
   let dry = f.n;
   for (let i = 0; i < b.count && f.soak; i++) if (b.bath[i]) dry -= b.hp[i]!;
   if (dry <= 0) return;
-  const wanted = fireRate(dry) * f.rate * g.mods.fireRate;
+  const wanted = fireRate(dry) * f.rate * g.mods.fireRate * (g.boss && g.boss.tangled > 0 ? TANGLE_FIRE : 1);
   // A weapon takes the place of the droplets, with the same punch behind it.
   if (g.weapon.id) return wield(g, wanted * (DAMAGE + f.damage));
   // Beyond what reads well on screen, droplets grow instead of multiplying.
