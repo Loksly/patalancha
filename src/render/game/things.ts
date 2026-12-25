@@ -1,5 +1,5 @@
 /** Gates, blocks, hazards, doors, pearls and the finish arch, read from the sim state each frame. */
-import { Group, Mesh, type BufferGeometry, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from 'three';
+import { Group, InstancedMesh, Mesh, type BufferGeometry, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from 'three';
 import type { Stock } from '../../sim';
 import type { Block, Game, Gate, Hazard } from '../../sim/state';
 import type { HordeItem } from '../../sim/types';
@@ -47,7 +47,19 @@ export class Things {
     return g;
   }
 
+  /** Frees from the GPU what was made for `gone` alone; the shapes kept for reuse stay. */
+  private release(gone: Object3D): void {
+    const kept = new Set(this.geometry.values());
+    gone.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      if (!kept.has(o.geometry)) o.geometry.dispose();
+      if (o instanceof InstancedMesh) o.dispose();
+      (o.material as Partial<MeshBasicMaterial>).map?.dispose();
+    });
+  }
+
   load(game: Game, ghosts: readonly Stock[]): void {
+    this.release(this.props);
     this.props.clear();
     this.nodes.clear();
     this.gates.clear();
@@ -144,7 +156,7 @@ export class Things {
     for (const g of ghosts) {
       for (const item of g.stock.pending) if (item.t === 'horde' && item.door) this.door(item, g.at, 0).visible = item.s - s < 70 && item.s - s > -10;
     }
-    for (const [key, node] of this.nodes) if (!this.seen.has(node)) { this.props.remove(node); this.nodes.delete(key); }
+    for (const [key, node] of this.nodes) if (!this.seen.has(node)) { this.release(node); this.props.remove(node); this.nodes.delete(key); }
 
     this.pearls.commit();
     this.pearls.mesh.visible = this.pearls.mesh.count > 0;
