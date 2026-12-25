@@ -499,7 +499,9 @@ export class SlideShow {
     const { def, phase } = this.slide, camera = this.camera;
     const portrait = camera.aspect < 0.9;
     let shut = 0, fork = 0, gate = 0;
-    for (const t of def.tubes) shut = Math.max(shut, Math.min(1, (s - t.s + 7) / 7, (t.s + t.length - s + 2) / 7));
+    // The camera stays low until it is out itself, not only the flock: it used to rise through the roof.
+    const trail = portrait ? 11.4 : 9.4;
+    for (const t of def.tubes) shut = Math.max(shut, Math.min(1, (s - t.s + 7) / 7, (t.s + t.length - (s - trail) + 2) / 7));
     // Two seconds before a split the camera climbs and falls back, to show both mouths whole.
     for (const p of def.splits) {
       const k = Math.min(clamp((s - (p.s - 30)) / 9), clamp((p.s + 6 - s) / 9));
