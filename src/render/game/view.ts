@@ -11,7 +11,7 @@ import type { World } from '../../parts';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
-import { clock, Herd, toyMaterial } from '../materials';
+import { clock, Herd, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
@@ -39,6 +39,8 @@ import { Weapons } from './weapons';
 import { WEAPONS } from '../../sim/weapons/state';
 
 const GRIME_COLOR = [new Color(0xc24bff), new Color(0xe9e4fa), new Color(0xc9803f), new Color(0x57d98a), new Color(0xc24bff)];
+/** The splats of a tougher Grime, by its tone. */
+const TONE_SPLAT = [null, new Color(0xb3173f), new Color(0x5a4210)] as const;
 const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new Color(1, 1, 1), PINK = new Color(0xff9ee0), BLUE = new Color(0x4fd0ff), VIOLET = new Color(0xc98aff);
 /** How long a fireduck's throwing gesture lasts. */
 const THROW_SECONDS = 0.45;
@@ -59,6 +61,8 @@ export class GameView {
   private readonly fx: Fx;
   private readonly labels: Labels;
   private readonly rubber = toyMaterial();
+  private readonly tone = { value: 0 };
+  private readonly grimy = toyMaterial({ tone: this.tone });
   private readonly ducks: Herd;
   private readonly mates: Herd;
   /** The patosaurios. */
@@ -144,9 +148,9 @@ export class GameView {
     this.stage.gl.info.autoReset = false;
     this.labels = new Labels(overlay);
     this.fx = new Fx(this.stage.field, quality === 'low' ? 0.5 : 1);
-    const herd = (g: BufferGeometry, cap: number, shadows = true) => new Herd(g, this.rubber, cap, shadows);
+    const herd = (g: BufferGeometry, cap: number, shadows = true, material = this.rubber) => new Herd(g, material, cap, shadows);
     // What the menu does not show is sculpted afterwards.
-    const later = (recipe: Recipe, cap: number, shadows = true) => this.forge.later(herd(new BufferGeometry(), cap, shadows), recipe);
+    const later = (recipe: Recipe, cap: number, shadows = true, material = this.rubber) => this.forge.later(herd(new BufferGeometry(), cap, shadows, material), recipe);
     this.ducks = herd(duckGeometry('classic'), 460);
     this.skin = mate;
     this.mates = herd(this.duck(mate), 140);
@@ -154,9 +158,9 @@ export class GameView {
     this.kings = later(['patosaurio', mate], 100);
     this.sleepers = [later(['sleeper', 'classic'], 200), later(['sleeper', mate], 80)];
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
-    this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900));
-    this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false));
-    this.brutes = later(['grime', 'gunk', 'hero'], 6);
+    this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900, true, this.grimy));
+    this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false, this.grimy));
+    this.brutes = later(['grime', 'gunk', 'hero'], 6, true, this.grimy);
     this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
     this.lighten(this.ducks, 'mid', ['duck', 'classic', 'mid']);
     this.lighten(this.ducks, 'low', ['duck', 'classic', 'far']);
@@ -261,6 +265,7 @@ export class GameView {
     this.told = false;
     this.hush = 0;
     this.game = game;
+    this.tone.value = toneOf(game.mods.grimeLife);
     this.track = new Track(game.level);
     const kitchen = game.level.world === 2;
     this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
@@ -362,7 +367,7 @@ export class GameView {
     fx.lift = y;
     switch (e.type) {
       case Ev.Kill: {
-        const kind = e.id, color = GRIME_COLOR[kind]!, cause = e.b as Cause;
+        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
         if (kind === K_BRUTE) {
           for (let k = 0; k < 5; k++) fx.bathBomb(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 2.2, [0xc24bff, 0xff7ae0]);
           for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6, y);
