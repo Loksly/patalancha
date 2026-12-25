@@ -498,23 +498,28 @@ export class SlideShow {
   private shoot(s: number, x: number, dt: number): void {
     const { def, phase } = this.slide, camera = this.camera;
     const portrait = camera.aspect < 0.9;
-    let shut = 0, fork = 0, gate = 0;
-    for (const t of def.tubes) shut = Math.max(shut, Math.min(1, (s - t.s + 7) / 7, (t.s + t.length - s + 2) / 7));
-    // Two seconds before a split the camera climbs and falls back, to show both mouths whole.
+    let shut = 0, fork = 0, gate = 0, roofed = false;
+    // The camera stays low until it is out itself, not only the flock: it used to rise through the roof.
+    const trail = portrait ? 11.4 : 9.4;
+    for (const t of def.tubes) shut = Math.max(shut, Math.min(1, (s - t.s + 7) / 7, (t.s + t.length - (s - trail)) / 7 + 1));
+    // Two seconds before a split the camera climbs and falls back, to show both mouths whole. With a tube
+    // just before, it would go through the roof and lose sight of the flock: there it only turns.
+    const stand = portrait ? 22 : 16;
     for (const p of def.splits) {
       const k = Math.min(clamp((s - (p.s - 30)) / 9), clamp((p.s + 6 - s) / 9));
-      if (k > fork) { fork = k; gate = p.s; }
+      if (k > fork) { fork = k; gate = p.s; roofed = def.tubes.some((t) => t.s < gate && t.s + t.length > gate - stand); }
     }
     fork = fork * fork * (3 - 2 * fork);
-    const up = ((portrait ? 9.6 : 6.2) * (1 - shut) + (portrait ? 6.6 : 5) * shut) * (1 - fork) + (portrait ? 13 : 8.4) * fork;
+    const climb = roofed ? 0 : fork * (1 - clamp(shut));
+    const up = ((portrait ? 9.6 : 6.2) * (1 - shut) + (portrait ? 6.6 : 5) * shut) * (1 - climb) + (portrait ? 13 : 8.4) * climb;
     const back = (portrait ? 13 : 11) - shut * 1.6;
     camera.fov = portrait ? 66 : 54;
     // Behind along the course itself, so bends come into view as they will be swum.
     this.side += (x - this.side) * Math.min(1, dt * 6);
     let from = s - back;
-    if (fork) from += (Math.min(from, gate - (portrait ? 22 : 16)) - from) * fork;
+    if (climb) from += (Math.min(from, gate - stand) - from) * climb;
     this.course.frame(from, this.f);
-    camera.position.copy(this.f.at).addScaledVector(this.f.up, up).addScaledVector(this.f.right, this.side * (0.8 - shut * 0.3) * (1 - fork));
+    camera.position.copy(this.f.at).addScaledVector(this.f.up, up).addScaledVector(this.f.right, this.side * (0.8 - shut * 0.3) * (1 - climb));
     this.course.frame(Math.min(s + 6, def.lip), this.g);
     this.w.copy(this.g.at).addScaledVector(this.g.up, 0.4).addScaledVector(this.g.right, this.side * 0.45);
     if (fork) {
@@ -524,7 +529,9 @@ export class SlideShow {
     camera.up.set(0, 1, 0).lerp(this.f.up, this.calm ? 0 : 0.75 * (1 - fork)).normalize();
 
     if (fork) this.frameGate(gate, fork);
-    this.hold(s, x, fork);
+    // From low down the flock is nearer, and would be cut by the edge if it were let go as far.
+    this.hold(s, x, roofed ? fork * 0.6 : fork);
+    this.materials.roof.uniforms.uGone!.value = phase === 'slide' ? 0 : clamp(phase === 'air' ? this.flown(s) / 0.04 : 1);
 
     if (phase !== 'slide') {
       // Over the lip the camera goes with them, close, and down as they fall; then it draws back with the splash.
