@@ -98,7 +98,7 @@ export class Channel {
     u.uSibling.value = p.sibling;
     this.group.position.set(p.x, p.y, this.group.position.z);
     // A branch casts none, as it has always been; nor does a stretch beyond the reach of the shadow map need to pay for the pass.
-    this.rims.castShadow = !p.bend && p.from < s + 24;
+    this.rims.castShadow = !p.bend && !p.sibling && p.from < s + 24;
   }
 
   /** The shadow of a rim is cut like the rim: whole, it runs on past the end as long stripes on the sea. */

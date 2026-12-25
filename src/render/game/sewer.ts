@@ -416,6 +416,11 @@ export class Sewer {
       }
     };
 
+    // Round a fork the channels are the picture, and the draw calls go to them.
+    const forked = (s: number): boolean => game.level.items.some((i) => i.t === 'fork' && s > i.s - 40 && s < i.s + i.length + 30);
+    // A tall screen has what stands beside a fork pushed out of its sight, but would still pay for drawing it.
+    const unseen = (s: number): boolean => portrait && forked(s);
+
     // The vault: brick piers, every other one with an arch over to its twin, and something alive on top.
     along(SPAN_BAY, 0, (s, side, k, x) => {
       const px = x + side * 13.4;
@@ -425,6 +430,7 @@ export class Sewer {
         const left = at(s).x - 13.4 - room(s, -1), span = px - left;
         this.arches.put(left + span / 2, seaY + 12.6, -s, 0, 0, 0, span / 26, 0.72 + hash(k, 3) * 0.1);
       }
+      else if (unseen(s)) return;
       else if ((k + (side > 0 ? 1 : 0)) % 2) {
         this.tufts.put(px, seaY + PIER, -s, hash(k, side) * 6, 0, 0, 1.25, 1.25, 0, 0.75);
         glow(px, seaY + PIER + 1.2, -s + 0.6, 2.4, CORAL, 0.3, 0.95);
@@ -437,6 +443,7 @@ export class Sewer {
     });
     // Pipes that spit, with somebody looking out who ducks back in when the flock gets close.
     along(34, 17, (s, side, k, x) => {
+      if (forked(s)) return;
       const size = 0.95 + hash(k, side) * 0.12, yaw = -side * 0.55, px = x + side * 11.4, py = seaY + 9 * size;
       this.pipes.put(px, seaY, -s, yaw, 0, 0, size);
       const mx = px + Math.sin(yaw) * 0.85 * size, mz = -s + Math.cos(yaw) * 0.85 * size;
@@ -452,6 +459,7 @@ export class Sewer {
     });
     // Mushrooms that light up as the flock draws near, and spill their colour on the lime around.
     along(33, 6, (s, side, k, x) => {
+      if (unseen(s)) return;
       const size = 0.72 + hash(k, side + 5) * 0.3, mx = x + side * (9.6 + hash(k + 3, side) * 2.2);
       const lit = clamp01((34 - (s - near)) / 10), yaw = hash(k, side + 2) * 1.4 - 0.7 + (side > 0 ? Math.PI * 0.85 : 0);
       this.stems.put(mx, seaY, -s, yaw, 0, 0, size);
@@ -462,6 +470,7 @@ export class Sewer {
     });
     // The lost ducks, each huddle with its lantern: on a ledge or on a paper boat, waving.
     along(29, 20, (s, side, k, x) => {
+      if (unseen(s)) return;
       const boat = (k + (side > 0 ? 1 : 0)) % 2 === 0, px = x + side * (boat ? 8.6 : 7.6);
       const bob = calm ? 0 : Math.sin(time * 1.6 + k * 2 + side), wave = calm || s - near > 26 ? 0 : Math.sin(time * 7 + k) * 0.28;
       const z = -s - 7, y = boat ? seaY + 1 + bob * 0.12 : seaY + 7;
@@ -481,7 +490,7 @@ export class Sewer {
     });
 
     this.daylight(game, near, at, glow);
-    this.edges(game, near, end, until, at, time, calm);
+    this.edges(game, near, end, until, at, time, calm, forked);
     for (const h of this.all) { h.commit(); h.mesh.visible = h.mesh.count > 0; }
     this.geyser(game, at, fx, calm);
   }
@@ -504,7 +513,7 @@ export class Sewer {
   }
 
   /** Clamps and red wheels on the copper edge, wherever the channel is in one piece. */
-  private edges(game: Game, near: number, end: number, until: number, at: (s: number) => { x: number; y: number }, time: number, calm: boolean): void {
+  private edges(game: Game, near: number, end: number, until: number, at: (s: number) => { x: number; y: number }, time: number, calm: boolean, forked: (s: number) => boolean): void {
     const broken = (s: number): boolean => game.level.items.some((i) =>
       (i.t === 'fork' && s > i.s - 4 && s < i.s + i.length + 4) || (i.t === 'leap' && s > i.s - 2 && s < i.s + 34));
     const last = Math.min(until + 4, near + end);
@@ -515,7 +524,7 @@ export class Sewer {
     }
     for (let k = Math.floor((near - 12) / 27); k * 27 < last; k++) {
       const s = k * 27 + 14, side = k % 2 ? 1 : -1;
-      if (s < 0 || s > last || broken(s)) continue;
+      if (s < 0 || s > last || broken(s) || forked(s)) continue;
       const o = at(s), turn = calm ? 0.5 : clamp01((14 - (s - near)) / 18) * 6 + time * 0.3;
       this.valves.put(o.x + side * 5.85, o.y + 0.35, -s, turn * side, 0, 0, 1);
     }

@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, step, type Level } from '../src/sim';
 import { createBot } from '../src/sim/bots';
+import { hitEnemy } from '../src/sim/combat';
+import { Cause } from '../src/sim/events';
 import { ISLETS3 } from '../src/sim/leap';
 import { routes } from '../src/levels/balance';
 import { L, add, fork3, gate, horde, pipes, sign } from '../src/levels/helpers';
@@ -66,5 +68,20 @@ describe('Las Tuberías', () => {
   it('tells the camera how far the loop has carried the lane', () => {
     expect(track.heave(120, [1])).toBe(0);
     expect(track.heave(139, [1])).toBeGreaterThan(3);
+  });
+});
+
+describe('a Moho in a bubble', () => {
+  const release = (world: 3 | 4): number => {
+    const g = createGame({ ...level, world, items: [horde(80, 0, 1, 1, 'mold')] });
+    step(g, { x: 0, formation: -1, avalanche: false });
+    while (!g.enemies.count && g.flock.s < 60) step(g, { x: 0, formation: -1, avalanche: false });
+    const mold = g.enemies.alive.findIndex((a) => a === 1);
+    hitEnemy(g, mold, 99, Cause.Toy, world === 4);
+    return g.enemies.count;
+  };
+
+  it('lets nothing loose down here, and three Pringues as ever elsewhere', () => {
+    expect([release(3), release(4)]).toEqual([3, 0]);
   });
 });

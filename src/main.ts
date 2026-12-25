@@ -27,7 +27,7 @@ async function start(): Promise<void> {
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
     // The pool's levels are not in the list yet.
     const pool = ['13', '14', '15', '16', '17'].includes(name!) ? (await import('./levels/world3'))[`LEVEL_${name as '13' | '14' | '15' | '16' | '17'}`] : null;
-    const sewer = name === '19' ? (await import('./levels/world4')).LEVEL_19 : null;
+    const sewer = (await import('./levels/world4')).WORLD4.find((l) => String(l.id) === name) ?? null;
     const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : pool ?? sewer ?? Number(name);
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
     const slide = q.get('slide')?.split('.').map(Number);

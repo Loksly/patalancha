@@ -193,14 +193,18 @@ export class Forks {
     for (const t of this.textures.splice(0)) t.dispose();
     this.group.clear();
     this.built = forks.map((fork) => {
+      // Two islets are one mesh, and cast no shadow: the channels round them already cost enough.
       const three = fork.paths.length === 3;
-      for (const x of three ? [-ISLETS3, ISLETS3] : [0]) {
-        const isle = own ? new Mesh(own(), this.rubber) : islet(this.rubber, kitchen);
-        if (own) isle.castShadow = isle.receiveShadow = true;
-        isle.position.set(x, 0, -fork.s);
-        if (three) isle.scale.set(ISLE3, 0.8, 0.85);
-        this.group.add(isle);
+      const isle = own ? new Mesh(own(), this.rubber) : islet(this.rubber, kitchen);
+      if (own) isle.castShadow = isle.receiveShadow = true;
+      if (three) {
+        const one = isle.geometry;
+        isle.geometry = fuse(...[-ISLETS3, ISLETS3].map((x) => one.clone().applyMatrix4(new Matrix4().makeScale(ISLE3, 0.8, 0.85).setPosition(x, 0, 0))));
+        one.dispose();
+        isle.castShadow = false;
       }
+      isle.position.set(0, 0, -fork.s);
+      this.group.add(isle);
       const neon: Neon[] = [];
       const boards = fork.signs.map((sign, side) => {
         const map = board(sign);
@@ -218,7 +222,8 @@ export class Forks {
         spill.position.set(0, 0.12, 1.5);
         spill.rotation.x = -Math.PI / 2;
         neon.push({ face, glows: [halo, spill] });
-        g.add(post, face, halo, spill);
+        // Small boards hang on their own: three posts would be three more draw calls.
+        g.add(...(fork.paths.length === 3 ? [] : [post]), face, halo, spill);
         g.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
         this.group.add(g);
         return g;

@@ -22,7 +22,8 @@ export function gainCharge(g: Game, removed: number): void {
   g.charge = Math.min(avalancheNeed(g), g.charge + removed);
 }
 
-export function hitEnemy(g: Game, i: number, damage: number, cause: Cause): void {
+/** `whole`: carried off rather than broken, so a mold lets nothing loose. */
+export function hitEnemy(g: Game, i: number, damage: number, cause: Cause, whole = false): void {
   const e = g.enemies;
   if (!e.alive[i]) return;
   const kind = e.kind[i]!;
@@ -48,7 +49,7 @@ export function hitEnemy(g: Game, i: number, damage: number, cause: Cause): void
   g.combo = Math.min(5, g.combo + 0.1);
   g.comboTime = 1.5;
   g.events.push(Ev.Kill, x, s, max, cause, kind);
-  if (kind === K_MOLD) {
+  if (kind === K_MOLD && !whole) {
     for (let k = 0; k < 3; k++) {
       const a = k * 2.1;
       const j = spawnGrime(g, K_GUNK, Math.max(-EDGE, Math.min(EDGE, x + Math.cos(a) * 0.55)), s + Math.sin(a) * 0.55 + 0.3, g.rng.next() * 6.28, -1);

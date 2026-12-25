@@ -144,7 +144,6 @@ export class Pipes {
         const s = lip.s + d, o = at(s), pool = this.pools[n * 2 + end]!;
         pool.position.set(o.x, o.y + 0.1, -s);
         pool.scale.set(4.4, 1, 3.2);
-        pool.visible = true;
       }
       for (let k = 0; k < CAPPED; k++) {
         const s = lip.s + (k + 0.5) * (lip.span / CAPPED), o = at(s), aside = k % 2 ? 1 : -1;
@@ -153,7 +152,7 @@ export class Pipes {
     });
     for (const [mesh, count] of [[this.collars, collars], [this.caps, stubs]] as const) {
       mesh.count = count;
-      mesh.visible = count > 0;
+      mesh.visible = false;
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -161,6 +160,13 @@ export class Pipes {
   update(s: number, time: number): void {
     this.glass.uniforms.uFlow!.value = time;
     this.whirl.uniforms.uTime!.value = time;
-    for (const set of this.sets) if (set.lip) set.mesh.visible = set.lip.s - s < 80 && s - set.lip.s < set.lip.span + 20;
+    let any = false;
+    this.sets.forEach((set, n) => {
+      const near = !!set.lip && set.lip.s - s < 65 && s - set.lip.s < set.lip.span + 2;
+      set.mesh.visible = this.pools[n * 2]!.visible = this.pools[n * 2 + 1]!.visible = near;
+      any ||= near;
+    });
+    // Nothing of the pipes is drawn, or paid for, until one is close.
+    this.collars.visible = this.caps.visible = any;
   }
 }

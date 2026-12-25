@@ -20,7 +20,10 @@ export const bombPalette = (s: number): [number, number] => POWDER[Math.floor(s)
 
 export type Place = (s: number) => Offset;
 /** A stock that is only there to be seen, and where to put it. */
-export interface Shown { stock: Stock; at: Place }
+export interface Shown { stock: Stock; at: Place
+  /** Preview gates, pearls and Grime only. */
+  slim?: boolean;
+}
 
 export class Things {
   readonly group = new Group();
@@ -148,7 +151,7 @@ export class Things {
     this.pearls.begin();
     this.seen.clear();
     this.stock(game, at, s, time, dt, labels, camera, game);
-    for (const g of ghosts) this.stock(g.stock, g.at, s, time, dt, labels, camera);
+    for (const g of ghosts) this.stock(g.stock, g.at, s, time, dt, labels, camera, undefined, g.slim);
     this.gates.commit();
 
     for (const horde of game.hordes) {
@@ -189,7 +192,7 @@ export class Things {
   }
 
   /** `game` is given for the real stock only: it alone is used up, hit and labelled. */
-  private stock(stock: Stock, at: Place, s: number, time: number, dt: number, labels: Labels, camera: PerspectiveCamera, game?: Game): void {
+  private stock(stock: Stock, at: Place, s: number, time: number, dt: number, labels: Labels, camera: PerspectiveCamera, game?: Game, slim = false): void {
     for (const gate of stock.gates) {
       const ahead = gate.s - s;
       if (ahead < -9 || ahead > 62) continue;
@@ -206,7 +209,7 @@ export class Things {
       if (game && gate.item.charge && !gate.used && ahead < 40) labels.tag(`charge${gate.item.s}:${gate.item.x}`, '▲', 'charge', gate.x + o.x, o.y + 2.75 + Math.sin(time * 6) * 0.12, -gate.s, camera);
     }
 
-    for (const b of stock.blocks) {
+    for (const b of slim ? [] : stock.blocks) {
       const ahead = b.s - s;
       if (!b.alive || ahead < -10 || ahead > 70) continue;
       const mesh = this.node(b, () => {
@@ -243,7 +246,7 @@ export class Things {
       node.position.set(bath.x + o.x, o.y, -mid);
     }
 
-    for (const h of stock.hazards) {
+    for (const h of slim ? [] : stock.hazards) {
       if (h.s - s < -10 || h.s - s > 65) continue;
       const node = this.node(h, () => {
         if (h.type === 'drain') return drainGroup(this.rubber, h.item.spin, h.r);
