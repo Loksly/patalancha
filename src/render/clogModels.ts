@@ -238,8 +238,9 @@ function boat(): BufferGeometry {
   quad(bow, fl, [-1.1, 0.95, 1.2], bow, 0.95);
   for (const k of [1, -1]) {
     const a: V = [-1.3, 0.95, 1.25 * k], b: V = [1.3, 0.95, 1.25 * k];
-    tri(bow, a, fl, 0.93); quad(fl, a, b, fr, k > 0 ? 1 : 0.82); tri(fr, b, stern, 0.86);
-    tri([-1.25, 0.95, 0.25 * k], [1.25, 0.95, 0.25 * k], [0, 2.75, 0], k > 0 ? 0.9 : 0.8);
+    tri(bow, a, fl, 0.82); quad(fl, a, b, fr, k > 0 ? 0.97 : 0.72); tri(fr, b, stern, 0.7);
+    // The peak of the fold stands behind whoever sits in it.
+    tri([-1.3, 0.95, -0.75], [1.3, 0.95, -0.75], [0, 3.1, -0.85], k > 0 ? 0.9 : 0.8);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(tris), 3));

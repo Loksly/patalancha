@@ -4,7 +4,7 @@
  */
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Euler, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Material,
+  MeshStandardMaterial, Euler, Quaternion, RingGeometry, SphereGeometry, Vector3, type Material,
 } from 'three';
 import { EYE, MOUTH, PIPE, type ClogPiece, type Junk, type Mouth } from '../clogModels';
 import { toyMaterial } from '../materials';
@@ -76,6 +76,7 @@ export class Puppet {
   private readonly home = new Group();
   private readonly he = new Group();
   private readonly skin = toyMaterial({ roughness: 0.16, rim: 0.85, bleed: 0.2 });
+  private readonly dent = new MeshStandardMaterial({ roughness: 0.3 });
   private readonly plain = toyMaterial();
   private readonly metal = toyMaterial({ roughness: 0.25, metalness: 0.35, rim: 0.4 });
   private readonly pipe: Mesh;
@@ -108,7 +109,7 @@ export class Puppet {
     this.lost = new InstancedMesh(undefined, this.plain, LOST);
     this.lost.frustumCulled = false;
     duck((g) => { this.lost.geometry = g; });
-    this.lanterns = new InstancedMesh(new SphereGeometry(0.17, 8, 6), new MeshBasicMaterial({ color: 0xffd76a }), LOST);
+    this.lanterns = new InstancedMesh(new SphereGeometry(0.34, 8, 6), new MeshBasicMaterial({ color: 0xffd76a }), LOST);
     this.lanterns.frustumCulled = false;
     this.group.add(this.lost, this.lanterns);
     this.lost.visible = this.lanterns.visible = false;
@@ -131,8 +132,9 @@ export class Puppet {
       m.position.set(0, MOUTH.y, MOUTH.z);
       this.mouths.set(kind, m);
     }
-    const hollow = new TorusGeometry(0.62, 0.2, 8, 20);
-    this.hollows = new InstancedMesh(hollow, new MeshStandardMaterial({ color: 0x2a0b42, roughness: 0.4 }), WORN.length);
+    // A dent in the rubber where something was: the same skin, in its own shade.
+    const hollow = new SphereGeometry(0.72, 16, 10).scale(1, 0.85, 0.2);
+    this.hollows = new InstancedMesh(hollow, this.dent, WORN.length);
     this.hollows.frustumCulled = false;
     this.he.add(this.hollows);
     this.worn = WORN.map((w) => {
@@ -166,7 +168,7 @@ export class Puppet {
 
     // The geyser that blows him out: a column with a brighter heart and drops flung round it.
     const water = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: AdditiveBlending });
-    this.column = new Mesh(new CylinderGeometry(3.4, 1.9, 1, 24, 1, true).translate(0, 0.5, 0), water(0x9dff3c, 0.55));
+    this.column = new Mesh(new CylinderGeometry(3.0, 1.9, 1, 24, 1, true).translate(0, 0.5, 0), water(0x9dff3c, 0.55));
     this.core = new Mesh(new CylinderGeometry(1.7, 1.1, 1, 18, 1, true).translate(0, 0.5, 0), water(0xd8fbff, 0.6));
     this.spray = new InstancedMesh(new SphereGeometry(0.34, 8, 6), new MeshBasicMaterial({ color: 0xffffff }), 70);
     this.spray.frustumCulled = false;
@@ -195,13 +197,14 @@ export class Puppet {
   /** `time` only moves what never holds still; with less motion, hand in zero. */
   set(look: Look, time: number): void {
     this.skin.color.setHex(look.rage ? RASPBERRY : EGGPLANT);
+    this.dent.color.copy(this.skin.color).multiplyScalar(0.45);
     this.pipe.visible = !!look.pipe;
     this.he.position.set(look.x, look.up, look.out);
     this.he.rotation.set(look.tilt, 0, look.lean);
     this.he.scale.set(look.size / Math.sqrt(look.squash), look.size * look.squash, look.size);
 
     this.face(look, time);
-    this.hold(look.hands);
+    this.hold(look);
 
     const gone = WORN.length - look.worn;
     // In the boat all he has left is one tin, and he hugs it.
@@ -225,8 +228,9 @@ export class Puppet {
 
     this.boat.visible = !!look.boat;
     if (look.boat) {
-      this.boat.position.set(look.x, look.up - 0.35, look.out);
-      this.boat.scale.setScalar(1.15);
+      // It floats on the water; he sits high enough in it for the hull to show under him.
+      this.boat.position.set(look.x, 0.05, look.out);
+      this.boat.scale.set(1.3, 1.45, 1.5);
     }
     this.blow(look.geyser ?? 0, look.clear ?? 0, time);
   }
@@ -248,27 +252,27 @@ export class Puppet {
       stand(this.lids, i, x, EYE.y, EYE.z + 0.02, hang, 0, -k * look.frown * 0.55, s);
       stand(this.lashes, i, x, EYE.y - 0.1, EYE.z + 0.12, 0, 0, 0, 1, eyes === 'happy' ? 1 : -0.55, 1);
       stand(this.brows, i, k * 1.35, 5.35 + look.lift, 2.3, 0, k * 0.2, k * look.frown * 0.75, 1.05);
-      stand(this.cheeks, i, k * 2.05, 2.55, 1.5, 0, 0, 0, look.puff);
+      stand(this.cheeks, i, k * 2.05, 2.55, 2.05, 0, 0, 0, look.puff * 1.15);
     }
     this.cheeks.visible = look.puff > 0;
     for (const [kind, m] of this.mouths) m.visible = kind === look.mouth;
   }
 
   /** Both mitts, where the pose wants them. */
-  private hold(hands: Hands): void {
+  private hold({ hands, out, up, size, boat }: Look): void {
     const [left, right] = this.hands;
     const put = (m: Mesh, x: number, y: number, z: number, ry = 0, rz = 0, s = 1) => {
       m.position.set(x, y, z);
       m.rotation.set(0, ry, rz);
       m.scale.setScalar(s);
     };
-    // They hold the pipe, not him: undo what his body does so the grip stays on the rim.
-    const rim = PIPE.z + PIPE.tube + 0.15;
+    // Resting or clinging they hold the pipe, not him: however far he is pushed, the grip stays on the rim.
+    const rim = boat ? 0.4 : (PIPE.z + PIPE.tube + 0.15 - out) / size;
     put(left, -4.95, 2.55, rim);
     put(right, 4.95, 2.55, rim);
     if (hands === 'pluck') put(left, -3.9, 4.9, 2.6, 0.4, -0.7);
     if (hands === 'throw') put(left, -4.6, 5.7, 2.6, 0.7, -1.25, 1.15);
-    if (hands === 'cling') { put(left, -5.0, 3.6, 1.0, -0.2, -0.35, 1.3); put(right, 5.0, 3.6, 1.0, 0.2, 0.35, 1.3); }
+    if (hands === 'cling') { const y = 3.6 - up; put(left, -5.0, y, rim + 0.4, -0.2, -0.35, 1.3); put(right, 5.0, y, rim + 0.4, 0.2, 0.35, 1.3); }
     if (hands === 'charge') { put(left, -5.1, 3.0, 2.2, 0.75, 0.3, 1.2); put(right, 5.1, 3.0, 2.2, -0.75, -0.3, 1.2); }
     if (hands === 'up') { put(left, -4.7, 5.3, 1.0, 0.2, -1.15, 1.1); put(right, 4.7, 5.3, 1.0, -0.2, 1.15, 1.1); }
   }
@@ -276,7 +280,7 @@ export class Puppet {
   private blow(height: number, clear: number, time: number): void {
     this.geyser.visible = height > 0;
     if (!height) return;
-    this.geyser.position.set(0, -0.5, -1.2);
+    this.geyser.position.set(0, -0.5, -2.8);
     this.column.scale.set(1, 15 * height, 1);
     this.core.scale.set(1, 17 * height, 1);
     (this.column.material as MeshBasicMaterial).color.setHex(0x9dff3c).lerp(tint.setHex(0x59c8ff), clear);
@@ -295,7 +299,7 @@ export class Puppet {
     for (let i = 0; i < LOST; i++) {
       const d = ducks[i];
       stand(this.lost, i, d?.x ?? 0, d?.y ?? 0, d?.z ?? 0, 0, d?.yaw ?? 0, 0, d?.size ?? 0);
-      stand(this.lanterns, i, d?.x ?? 0, (d?.y ?? 0) + (d?.size ?? 0) * 1.9, d?.z ?? 0, 0, 0, 0, d?.lantern ? d.size : 0);
+      stand(this.lanterns, i, d?.x ?? 0, (d?.y ?? 0) + (d?.size ?? 0) * 2.3, d?.z ?? 0, 0, 0, 0, d?.lantern ? d.size : 0);
     }
   }
 
