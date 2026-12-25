@@ -13,6 +13,9 @@ import { WEAPON_SECONDS, type WeaponId } from './weapons/state';
 export type BotKind = 'expert' | 'clumsy' | 'idle';
 export type Bot = (g: Game) => Input;
 
+/** Where to swim to take path `route` of a fork with `ways` of them. */
+const mouth = (route: number | undefined, ways: number): number => (ways === 3 ? [-2.6, 0, 2.6][route ?? 0]! : route ? 2.2 : -2.2);
+
 /** `route` is the path taken at every fork. Without one, the expert goes left and the clumsy one wherever it happens to be. */
 export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
   const rng = new Rng(seed);
@@ -29,7 +32,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
       clumsyChef(g, input, rng);
       clumsyHair(g, input, rng);
       const fork = route === undefined ? undefined : g.forks[g.choices.length];
-      if (fork && fork.s - g.flock.s < 24) input.x = route ? 2.2 : -2.2;
+      if (fork && fork.s - g.flock.s < 24) input.x = mouth(route, fork.paths.length);
       return input;
     };
   }
@@ -43,7 +46,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
       if (score > bestScore) { bestScore = score; best = x; }
     }
     const fork = g.forks[g.choices.length];
-    input.x = fork && fork.s - g.flock.s < 24 ? (route ? 2.2 : -2.2) : best;
+    input.x = fork && fork.s - g.flock.s < 24 ? mouth(route, fork.paths.length) : best;
     // A sweep drawn on the water: nothing matters more than being on the other side.
     const boss = g.boss;
     if (boss && boss.move === 'chain' && (boss.mood === 'tell' || (boss.mood === 'strike' && boss.time < 0.1))) input.x = -boss.side * 3.6;

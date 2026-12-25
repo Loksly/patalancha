@@ -3,7 +3,7 @@
  * off: purple brick, copper pipes, mushrooms, paper boats and the ducks who were lost down a plughole.
  */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, LatheGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, ExtrudeGeometry, LatheGeometry, RingGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry,
   Vector2, Vector3,
 } from 'three';
 import { place } from './models';
@@ -209,4 +209,27 @@ export function froth(): BufferGeometry {
 /** A spout of the geyser: the same unit of height, ending in a head of froth that falls outwards. */
 export function spout(): BufferGeometry {
   return new LatheGeometry([[1.3, 0], [0.7, 0.35], [0.62, 0.72], [0.9, 0.86], [1.9, 0.9], [2.1, 0.97], [1.3, 1.05], [0.01, 1.08]].map(([x, y]) => new Vector2(x, y)), 18);
+}
+
+/**
+ * The islet of a fork down here: a prow of purple stone edged in copper, with mushrooms along its back.
+ * Its point faces whoever arrives, at the origin, and it runs 10 units on.
+ */
+export function stoneIslet(): BufferGeometry {
+  const slab = (w: number, from: number, to: number, depth: number): BufferGeometry => {
+    const shape = new Shape(), mid = from + (to - from) * 0.6;
+    shape.moveTo(0, from);
+    shape.bezierCurveTo(w * 0.5, from + 1.2, w, mid - 2.4, w, mid);
+    shape.bezierCurveTo(w, to - 1, w * 0.55, to, 0, to);
+    shape.bezierCurveTo(-w * 0.55, to, -w, to - 1, -w, mid);
+    shape.bezierCurveTo(-w, mid - 2.4, -w * 0.5, from + 1.2, 0, from);
+    // Drawn in (x, forward) and laid flat: forward becomes -z.
+    return new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2, curveSegments: 16 }).rotateX(-FLAT);
+  };
+  const parts = [
+    tinted(slab(1.55, 0, 10.4, 0.3), COPPER, place(0, -0.1, 0)),
+    tinted(slab(1.28, 0.6, 9.9, 0.3), 0x5e3478, place(0, 0.2, 0)),
+  ];
+  for (const [z, size] of [[-4, 0.8], [-6.4, 1], [-8.6, 0.6]] as const) parts.push(tuft().scale(size, size, size).translate(0, 0.6, z));
+  return fuse(...parts);
 }

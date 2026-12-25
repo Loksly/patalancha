@@ -44,8 +44,8 @@ export function studio(gl: WebGLRenderer, w: WorldLook) {
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.parent));
 
-/** Stretches of channel drawn at once: the trunk, two branches, their landings and what follows. */
-const CHANNELS = 6;
+/** Stretches of channel drawn at once: the trunk, up to three branches, their landings and what follows. */
+const CHANNELS = 7;
 /** Where the flock is in the air, the lip behind it, and how far (0..1) the camera has gone over to the side. */
 export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number; tall: number }
 const ENDLESS: Piece = { x: 0, y: 0, from: -40, to: 1e7, bend: 0, s0: 0, s1: 1e7, sibling: 0 };

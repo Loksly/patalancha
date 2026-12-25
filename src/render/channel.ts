@@ -1,7 +1,7 @@
 /** One stretch of inflatable channel: water and two rims, cut to a range of `s` and bent along a fork. */
 import { AdditiveBlending, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BEND, type Piece } from './game/track';
+import { BEND, BRANCH3, type Piece } from './game/track';
 import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
 
 export interface ChannelUniforms {
@@ -29,8 +29,19 @@ export const channelUniforms = (): ChannelUniforms => ({
 /** GLSL shared by the water and the rims. `s` is -z. */
 export const CHANNEL_GLSL = `
   uniform float uStart, uEnd, uBase, uSibling; uniform vec4 uBend;
-  float bendX(float s){ return uBend.x * smoothstep(0., 1., (s - uBend.y) / uBend.w) * (1. - smoothstep(0., 1., (s - (uBend.z - uBend.w)) / uBend.w)); }
-  float otherX(float s){ return uSibling != 0. && s > uBend.y && s < uBend.z ? uBase - bendX(s) : 1e6; }${PINCH_GLSL}`;
+  float bendT(float s){ return smoothstep(0., 1., (s - uBend.y) / uBend.w) * (1. - smoothstep(0., 1., (s - (uBend.z - uBend.w)) / uBend.w)); }
+  float bendX(float s){ return uBend.x * bendT(s); }
+  // How far 'x' is from the middle of the nearest other branch that shares the water: one in a fork of two, two in a fork of three.
+  float otherGap(float x, float s){
+    if (uSibling == 0. || s <= uBend.y || s >= uBend.z) return 1e6;
+    if (uSibling < 500.) return abs(x - uBase + bendX(s));
+    float gap = 1e6;
+    for (int k = -1; k < 2; k++) {
+      float way = float(k) * ${BRANCH3.toFixed(2)};
+      if (abs(way - uBend.x) > 1.) gap = min(gap, abs(x - uBase - way * bendT(s)));
+    }
+    return gap;
+  }${PINCH_GLSL}`;
 
 /** Bends a vertex and leaves its world position in `vW`. */
 export const CHANNEL_VERTEX = `#include <begin_vertex>
@@ -39,7 +50,7 @@ export const CHANNEL_VERTEX = `#include <begin_vertex>
   vW = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
 /** A rim stops where its stretch does, and where it would run over the other branch. */
-const trim = (half: string) => `if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} - .15) discard;`;
+const trim = (half: string) => `if (vW.z < uEnd || vW.z > uStart || otherGap(vW.x, -vW.z) < ${half} - .15) discard;`;
 
 export interface ChannelLook { water: WaterLook; rim: [number, number]; /** The rims are lanes of cork floats that light up as they are reached. */ lanes?: boolean; /** The rims are a copper pipe. */ copper?: boolean }
 
@@ -170,7 +181,7 @@ export class LaneHalos {
           vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec4 vSpan, vBend; varying vec3 vW; uniform vec3 cA, cB; uniform float uFront;${perStretch('v')}
         void main(){
-          if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} + 1.1) discard;
+          if (vW.z < uEnd || vW.z > uStart || otherGap(vW.x, -vW.z) < ${half} + 1.1) discard;
           float section = floor(-vW.z / 6.3), on = clamp((uFront + 14. - section * 6.3) / 3., 0., 1.);
           vec3 tone = mod(section, 2.) < 1. ? cA : cB;
           float d = abs(vW.x - uBase - bendX(-vW.z)) + pinched(-vW.z);

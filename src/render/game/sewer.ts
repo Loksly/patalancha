@@ -10,11 +10,13 @@ import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
 import type { Fx } from '../fx';
 import { Herd, toyMaterial } from '../materials';
+import { Pipes } from './pipes';
 import { poolGroup, type BathDress } from '../pool';
 import {
   arch, BOAT_LANTERN_X, caps, clamp as clampGeometry, eyes, froth, geyserRim, halo, jet, LANTERN_X, lanternGlass, ledge, paperBoat, pier, pipeElbow, spout as spoutGeometry, stems, tuft, valve,
 } from '../sewerDecor';
 import type { WorldLook } from '../stage';
+import { bendAt, BRANCH, BRANCH3, unchosen } from './track';
 
 export const SEWER: WorldLook = {
   sky: [0x140728, 0x4a2670], fog: 0x2a1446, sun: 0xfff0e4, sunPower: 2.4, ambient: [0xe8dcff, 0x3a2a66, 0.95],
@@ -242,6 +244,7 @@ export class Sewer {
   private readonly wall = vault(this.time);
   /** The wall at our back, for when the camera turns round to watch the arrival. */
   private readonly behind = vault(this.time).rotateY(Math.PI);
+  readonly pipework: Pipes;
   private readonly columns: Mesh[];
   /** Froth that shoots up past the flock at the rim, and the flock's shadow, which stays on the water. */
   private readonly spouts: Mesh[];
@@ -300,6 +303,8 @@ export class Sewer {
     this.shadow = new Mesh(new CircleGeometry(1, 32).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x021410, transparent: true, depthWrite: false }));
     this.shadow.renderOrder = 1.5;
     for (const m of [...this.columns, ...this.spouts, this.shadow]) m.visible = false;
+    this.pipework = new Pipes(rubber);
+    this.group.add(this.pipework.group);
     this.group.add(this.wall, this.behind, this.water, this.shaft, this.shadow, ...this.spouts, ...this.columns, ...this.all.map((h) => h.mesh));
   }
 
@@ -357,6 +362,7 @@ export class Sewer {
     // With less motion the water, the eyes and the waving hold still.
     const t = calm ? 0 : time, end = far(portrait), x0 = at(near).x;
     this.time.value = t;
+    this.pipework.update(near, t);
     this.centre.value = x0;
     this.water.position.set(x0, seaY, -near - (end - 24) / 2);
     this.water.scale.z = arriving ? end * 2 : end + 24;
@@ -366,13 +372,26 @@ export class Sewer {
     this.behind.visible = arriving;
     for (const h of this.all) h.begin();
 
+    /** How much further out the decor of `side` has to stand at `s` to leave the branches of a fork their water. */
+    const room = (s: number, side: -1 | 1): number => {
+      let more = 0, fork = 0;
+      for (const i of game.level.items) {
+        if (i.t !== 'fork') continue;
+        const ways = i.paths.length, taken = game.choices[fork++] ?? unchosen(ways), far = ways === 3 ? BRANCH3 : BRANCH;
+        const mine = ways === 3 ? (taken - 1) * BRANCH3 : taken ? BRANCH : -BRANCH;
+        // Seen from the path taken, the others lie to one side or to both.
+        more += Math.abs(bendAt(s, side * far - mine, i.s - 8, i.s + i.length + 8));
+      }
+      return more;
+    };
+
     /** Calls `put` for every `step` of the way that shows, on each side. */
     const along = (step: number, shift: number, put: (s: number, side: -1 | 1, k: number, x: number) => void): void => {
       for (let k = Math.floor((near - 22) / step); k < (near + end) / step; k++) {
         for (const side of [-1, 1] as const) {
           const s = k * step + (side > 0 ? shift : 0) + hash(k, side + step) * step * (step === SPAN_BAY ? 0 : 0.2);
           if (s > until || s > near + end - 4) continue;
-          put(s, side, k, at(s).x);
+          put(s, side, k, at(s).x + side * room(s, side));
         }
       }
     };
@@ -401,7 +420,11 @@ export class Sewer {
     along(SPAN_BAY, 0, (s, side, k, x) => {
       const px = x + side * 13.4;
       this.piers.put(px, seaY, -s, 0, 0, 0, 1);
-      if (side > 0 && k % 2 === 0) this.arches.put(x, seaY + 12.6, -s, 0, 0, 0, 1.03, 0.72 + hash(k, 3) * 0.1);
+      if (side > 0 && k % 2 === 0) {
+        // Its feet on the two piers, however far apart a fork has pushed them.
+        const left = at(s).x - 13.4 - room(s, -1), span = px - left;
+        this.arches.put(left + span / 2, seaY + 12.6, -s, 0, 0, 0, span / 26, 0.72 + hash(k, 3) * 0.1);
+      }
       else if ((k + (side > 0 ? 1 : 0)) % 2) {
         this.tufts.put(px, seaY + PIER, -s, hash(k, side) * 6, 0, 0, 1.25, 1.25, 0, 0.75);
         glow(px, seaY + PIER + 1.2, -s + 0.6, 2.4, CORAL, 0.3, 0.95);

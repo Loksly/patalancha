@@ -2,7 +2,7 @@
  * What a world brings on stage beyond what every level needs: its own surroundings and its boss. Each
  * world's share is a part of its own (see `parts/`), put on stage before its first level is played.
  */
-import type { Color, Group, MeshStandardMaterial, Vector3 } from 'three';
+import type { BufferGeometry, Color, Group, MeshStandardMaterial, Vector3 } from 'three';
 import type { Herd } from '../materials';
 import type { WorldLook } from '../stage';
 import type { Game } from '../../sim/state';
@@ -42,6 +42,8 @@ export interface WorldScenery {
   /** The pool of this world, and how far off the water it holds the ducks in it. */
   readonly bath?: (w: number, length: number) => Group;
   readonly soakLift?: { readonly value: number };
+  /** Its own islet at the mouth of a fork. */
+  readonly islet?: () => BufferGeometry;
   /** Null where the lane is flat. The result is only good until the next call. */
   wall?: (s: number, x: number) => Wall | null;
 }

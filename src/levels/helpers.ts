@@ -34,9 +34,14 @@ export const waterfall = (s: number, extra: Partial<LeapItem> = {}): LeapItem =>
 /** A gate that starts in the red and climbs by one for every `per` droplets it soaks up, to `max` at most. */
 export const chargeGate = (s: number, x: number, from: number, max: number, per = 4, extra: Partial<GateItem> = {}): GateItem =>
   gate(s, x, add(from), { charge: { per, max }, ...extra });
+/** Las Tuberías: in by a whirlpool, out by another mouth further down. */
+export const pipes = (s: number, extra: Partial<LeapItem> = {}): LeapItem => ({ t: 'leap', s, kind: 'pipes', pearls: 12, dy: -4, ...extra });
 export const catapult = (s: number, extra: Partial<LeapItem> = {}): LeapItem => ({ t: 'leap', s, kind: 'catapult', pearls: 10, dy: -2, ...extra });
 /** A pool in the half of the channel on the side of `x`. */
 export const jacuzzi = (s: number, x: number, length = 12, w = 4.6): JacuzziItem => ({ t: 'jacuzzi', s, x, w, length });
 export const sign = (tone: Sign['tone'], ...icons: Sign['icons']): Sign => ({ tone, icons });
 export const fork = (s: number, length: number, a: [Sign, Item[]], b: [Sign, Item[]]): ForkItem =>
   ({ t: 'fork', s, length, signs: [a[0], b[0]], paths: [a[1], b[1]] });
+/** Three ways, left to right: two islets and, in one of the mouths, the purple question mark. */
+export const fork3 = (s: number, length: number, ...ways: [Sign, Item[]][]): ForkItem =>
+  ({ t: 'fork', s, length, signs: ways.map((w) => w[0]), paths: ways.map((w) => w[1]) });

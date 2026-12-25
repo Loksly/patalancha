@@ -185,7 +185,7 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
         float edge = 99.;
         #ifdef CHANNEL
           // Where two branches share the water, both shade it as the union of the two.
-          edge = max(uHalf - abs(vW.x - uBase - bendX(-vW.z)), uHalf - abs(vW.x - otherX(-vW.z)));
+          edge = max(uHalf - abs(vW.x - uBase - bendX(-vW.z)), uHalf - otherGap(vW.x, -vW.z));
         #endif
         float body = uHalf > 0. ? smoothstep(0., uHalf * .8, edge) : .5 + warp.x * 2.2;
         diffuseColor.rgb = mix(uShallow, uDeep, clamp(body, 0., 1.));

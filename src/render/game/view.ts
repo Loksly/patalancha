@@ -5,6 +5,7 @@ import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/const
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
+import type { LeapKind } from '../../sim/types';
 import { LEAP_LOAD } from '../../sim/spans';
 import type { BossStage, WorldPart, WorldScenery } from './worlds';
 import type { World } from '../../parts';
@@ -47,6 +48,10 @@ const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new
 const THROW_SECONDS = 0.45;
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
 const DUCK_SCALE = [0.6, 2.9];
+/** Leaps ridden inside something: watched from behind, with nobody thrown off a lip. */
+const enclosed = (kind: LeapKind): boolean => kind === 'tube' || kind === 'pipes';
+/** Las Tuberías, in shares of the way: spinning in, gone down the last stretch, and popping out in three lots. */
+const SPUN = 0.2, GONE = 0.81, FIRST_POP = 0.84, POP_GAP = 0.05, POP = 0.035;
 /** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
@@ -121,6 +126,7 @@ export class GameView {
   private readonly debris = new Debris();
   private readonly forge = new Forge();
   private readonly forks: Forks;
+  private popped = 0;
   private readonly falls = new Falls();
   private readonly crown = new Crown();
   private readonly lens: Lens;
@@ -317,7 +323,7 @@ export class GameView {
     }
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
-    this.forks.load(this.track.forks, kitchen);
+    this.forks.load(this.track.forks, kitchen, this.scenes?.islet);
     this.cascade.load(game);
     this.boss?.load(game);
     this.rival.restart();
@@ -721,7 +727,7 @@ export class GameView {
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    this.ride(game, s, this.at(s).y, dt);
+    this.ride(game, s, this.at(s).y - this.track!.heave(s, game.choices) * 0.75, dt);
     // In a tube the camera follows the bends from a distance, or it would be seasickness.
     // It does lean after the flock up the wall, or a narrow screen would lose it.
     const climbed = this.scenes?.wall?.(s, game.flock.x);
@@ -759,8 +765,8 @@ export class GameView {
   private ride(game: Game, s: number, y: number, dt: number): void {
     const air = game.air, shot = this.shot;
     let amount = 0;
-    // A tube is watched from behind all the way down.
-    if (air && air.item.kind !== 'tube') {
+    // A tube or a pipe is watched from behind all the way through.
+    if (air && !enclosed(air.item.kind)) {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
       // While the spoon bends the camera is already on its way round, to watch it happen.
@@ -826,6 +832,8 @@ export class GameView {
     let captain = -1, lead = -Infinity;
     for (let i = 0; i < b.count; i++) if (!b.tier[i] && !b.role[i] && b.os[i]! > lead) { lead = b.os[i]!; captain = i; }
     const air = game.air, kings = b.tier.subarray(0, b.count).includes(1);
+    const through = air?.item.kind === 'pipes' ? (game.flock.s - air.from) / (air.to - air.from) : -1;
+    this.popping(game, through);
     for (let i = 0; i < b.count; i++) {
       const tier = b.tier[i]!, id = b.id[i]!, role = b.role[i]!;
       const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
@@ -844,7 +852,7 @@ export class GameView {
       let o = this.at(bs), lift = o.y, drift = o.x;
       const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
       if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
-      if (air && air.item.kind !== 'tube' && bs > air.from) {
+      if (air && !enclosed(air.item.kind) && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
@@ -887,6 +895,20 @@ export class GameView {
         jump += swing * 0.6;
         size *= 1 + swing * 0.3;
       }
+      // Down the pipes: round and round on the way in, and out of the far mouth a third at a time.
+      let whirled = 0, raised = 0;
+      if (through >= 0) {
+        if (through < SPUN) {
+          const turn = smooth(through / SPUN) * Math.PI * 2, aside = x - f.x;
+          whirled = aside * (Math.cos(turn) - 1);
+          raised = Math.abs(aside) * Math.sin(turn / 2) * 1.2;
+          roll += turn;
+        } else if (through > GONE) {
+          const out = (through - FIRST_POP - (id % 3) * POP_GAP) / POP;
+          if (out < 0) continue;
+          size *= 1 + Math.sin(Math.min(1, out) * Math.PI) * 0.6;
+        }
+      }
       // In the jacuzzi: eyes shut, head back, bobbing up and down with the bubbles.
       const soaking = b.bath[i] === 1;
       let float = 0;
@@ -906,13 +928,25 @@ export class GameView {
         const whole = this.at(game.flock.s).x;
         drift = whole + (drift - whole) * 0.25;
       }
-      const px = (wall?.x ?? x) + drift + spread, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1);
+      const px = (wall?.x ?? x) + drift + spread + whirled, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1) + raised;
       // The specialists swim further out when a patosaurio would stand between them and the player.
       herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
+  }
+
+  /** "Pop!" as each lot comes out of the far mouth of the pipes. */
+  private popping(game: Game, through: number): void {
+    const lots = through < FIRST_POP ? 0 : Math.min(3, Math.floor((through - FIRST_POP) / POP_GAP) + 1);
+    if (lots > this.popped) {
+      const x = game.flock.x + (lots - 2) * 2, at = this.at(game.flock.s), y = at.y + 2.2 + (lots % 2), z = -game.flock.s - 0.5;
+      this.labels.pop(t('pop'), 'quack', at.x + x, y, z, 0.6);
+      this.fx.lift = 0;
+      this.fx.spray(at.x + x, at.y + 0.6, z, 24);
+    }
+    this.popped = lots;
   }
 
   /** Ducklings spiralling together and, once, the splash the patosaurio comes out of. */

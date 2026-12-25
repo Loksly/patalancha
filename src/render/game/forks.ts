@@ -1,9 +1,11 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
+  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
   TorusGeometry, Vector3, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
+import { ISLETS3 } from '../../sim/leap';
+import { BRANCH, BRANCH3 } from './track';
 import { place } from '../models';
 import { fuse, tinted } from '../sculpt';
 
@@ -170,6 +172,12 @@ function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, S
 }
 
 interface Neon { face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[] }
+/** With three ways: how far apart the boards hang, how much smaller, and how much narrower each islet. */
+const APART3 = 3.25, BOARD3 = 0.68, ISLE3 = 0.5;
+
+/** Where the board of way `side` hangs, and where it drifts off to with its stretch of channel. */
+const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(side - 1) * APART3, (side - 1) * BRANCH3] : [side ? 3 : -3, side ? 3 + BRANCH : -3 - BRANCH]);
+
 interface Built { fork: ForkItem; boards: Group[]; neon: Neon[]; chosen: number; since: number; lit: number }
 
 export class Forks {
@@ -179,14 +187,20 @@ export class Forks {
 
   constructor(private readonly rubber: MeshStandardMaterial) {}
 
-  load(forks: readonly ForkItem[], kitchen = false): void {
+  /** `own` is the islet of a world that has its own. */
+  load(forks: readonly ForkItem[], kitchen = false, own?: () => BufferGeometry): void {
     this.group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== this.rubber) (o.material as MeshBasicMaterial).dispose(); } });
     for (const t of this.textures.splice(0)) t.dispose();
     this.group.clear();
     this.built = forks.map((fork) => {
-      const isle = islet(this.rubber, kitchen);
-      isle.position.set(0, 0, -fork.s);
-      this.group.add(isle);
+      const three = fork.paths.length === 3;
+      for (const x of three ? [-ISLETS3, ISLETS3] : [0]) {
+        const isle = own ? new Mesh(own(), this.rubber) : islet(this.rubber, kitchen);
+        if (own) isle.castShadow = isle.receiveShadow = true;
+        isle.position.set(x, 0, -fork.s);
+        if (three) isle.scale.set(ISLE3, 0.8, 0.85);
+        this.group.add(isle);
+      }
       const neon: Neon[] = [];
       const boards = fork.signs.map((sign, side) => {
         const map = board(sign);
@@ -205,7 +219,7 @@ export class Forks {
         spill.rotation.x = -Math.PI / 2;
         neon.push({ face, glows: [halo, spill] });
         g.add(post, face, halo, spill);
-        g.position.set(side ? 3 : -3, 0, -fork.s + 0.5);
+        g.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
         this.group.add(g);
         return g;
       });
@@ -217,7 +231,7 @@ export class Forks {
   private readonly spots: Vector3[] = [];
   boards(): readonly Vector3[] {
     this.spots.length = 0;
-    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.5) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
+    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.4) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
     return this.spots;
   }
   private readonly pool = Array.from({ length: 12 }, () => new Vector3());
@@ -246,12 +260,12 @@ export class Forks {
         for (const m of glows) { m.visible = on > 0; m.material.uniforms.uOn!.value = on * 0.75; }
       }
       b.boards.forEach((g, side) => {
-        const taken = b.chosen === side, sign = side ? 1 : -1;
+        const taken = b.chosen === side, ways = b.fork.paths.length, [from, to] = hung(side, ways), small = ways === 3 ? BOARD3 : 1;
         // The board flown under pops away; the other drifts off with its side of the channel.
         const drift = b.chosen >= 0 && !taken ? Math.min(1, b.since / 2) : 0;
-        g.position.x = sign * (3 + drift * drift * (3 - 2 * drift) * 6.6);
+        g.position.x = from + (to - from) * drift * drift * (3 - 2 * drift);
         g.position.y = height + Math.sin(time * 2.4 + side * 2) * 0.08;
-        g.scale.setScalar(taken ? Math.max(0.001, 1 - b.since * 4) : 1);
+        g.scale.setScalar(small * (taken ? Math.max(0.001, 1 - b.since * 4) : 1));
         if (taken && b.since > 0.25) g.visible = false;
       });
     }
