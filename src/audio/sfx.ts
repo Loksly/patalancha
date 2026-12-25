@@ -177,6 +177,14 @@ const siren: Effect = (rig, out, p) => {
   tone(rig, out, { at: p.at + 0.06, from: 330, to: 1250, glide: 0.55, peak: 0.11 * p.level, attack: 0.08, decay: 0.55 });
 };
 
+/** The lifeguard's whistle: two short soft pips with a rattle in them. */
+const tweet: Effect = (rig, out, p) => {
+  for (const [at, long] of [[0, 0.07], [0.11, 0.14]] as const) {
+    tone(rig, out, { at: p.at + at, from: 2350, to: 2420, peak: 0.055 * p.level, attack: 0.012, decay: long });
+    tone(rig, out, { at: p.at + at, from: 2510, to: 2560, peak: 0.028 * p.level, attack: 0.012, decay: long });
+  }
+};
+
 /** A water balloon leaving: a rubbery boing. */
 const toss: Effect = (rig, out, p) => tone(rig, out, { at: p.at, from: 180 * wobble(p, 0.1), to: 420, glide: 0.09, peak: 0.2 * p.level, attack: 0.008, decay: 0.12 });
 
@@ -206,7 +214,7 @@ const plin: Effect = (rig, out, p) => {
 
 export const EFFECTS = {
   plin, gong,
-  hose, blow, toss, soak, squeak, bloop, windup, siren,
+  hose, blow, toss, soak, squeak, bloop, windup, siren, tweet,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),

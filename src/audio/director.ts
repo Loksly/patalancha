@@ -18,7 +18,7 @@ export const LIMITS: Record<EffectName, Limit> = {
   toss: { voices: 2, gap: 0.18, length: 0.15 }, soak: { voices: 2, gap: 0.16, length: 0.25 },
   squeak: { voices: 2, gap: 0.14, length: 0.11 },
   siren: { voices: 2, gap: 0.3, length: 0.65 }, bloop: { voices: 2, gap: 0.16, length: 0.14 }, windup: { voices: 2, gap: 0.2, length: 0.12 },
-  roar: { voices: 1, gap: 0.8, length: 1.2 },
+  roar: { voices: 1, gap: 0.8, length: 1.2 }, tweet: { voices: 1, gap: 0.5, length: 0.3 },
   gong: { voices: 2, gap: 0.3, length: 1.6 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
@@ -94,6 +94,7 @@ export class Director {
         // e.b: 0 a balloon, 3 a bubble, 4 a torpedo.
         case Ev.Burst: this.cue(out, e.b === 0 ? 'soak' : 'pop', now, 0, e.b === 3 ? 0.5 : 1); break;
         case Ev.Lob: this.cue(out, 'siren', now); break;
+        case Ev.Whistle: this.cue(out, 'tweet', now); break;
         case Ev.Fork: this.cue(out, 'flourish', now); break;
         case Ev.Leap: this.cue(out, e.b ? 'creak' : 'fall', now); break;
         case Ev.Fling: this.cue(out, 'boing', now); this.cue(out, 'fall', now + 0.15); break;
