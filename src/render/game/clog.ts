@@ -296,6 +296,8 @@ export class Puppet {
   /** The ducklings that were stuck behind him, each with its lantern; `gift` is the one he is handed. */
   strays(ducks: readonly { x: number; y: number; z: number; yaw: number; size: number; lantern?: boolean }[]): void {
     this.lost.visible = this.lanterns.visible = ducks.length > 0;
+    // Only as many as there are: an empty slot still costs its triangles.
+    this.lost.count = this.lanterns.count = Math.min(LOST, ducks.length);
     for (let i = 0; i < LOST; i++) {
       const d = ducks[i];
       stand(this.lost, i, d?.x ?? 0, d?.y ?? 0, d?.z ?? 0, 0, d?.yaw ?? 0, 0, d?.size ?? 0);

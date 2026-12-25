@@ -20,7 +20,7 @@ const WHITE = 0xffffff, INK = 0x1c0826, LIP = 0xe79ae8, TONGUE = 0xff8fc4, TOOTH
 const SILVER = 0xd5dced, LIME = 0xa6f23a, TURQUOISE = 0x17d6d0, YELLOW = 0xffd21e, ORANGE = 0xff8a2a, COPPER = 0xd9843f, COPPER_DARK = 0x8a4a2c;
 type V = [number, number, number];
 
-const ball = (r: number, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, seg = 16) =>
+const ball = (r: number, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, seg = 12) =>
   tinted(new SphereGeometry(r, seg, Math.max(6, seg - 4)), color, place(x, y, z, 0, 0, 0, sx, sy, sz));
 /** A rounded cord along a path. */
 function cord(path: V[], radius: number, color: number, seg = 5): BufferGeometry {
@@ -43,7 +43,7 @@ function body(): BufferGeometry {
     sphere(-3.9, 0.7, 1.2, 1.05), sphere(4.0, 0.6, 1.1, 1.0),
     capsule([-2.5, 1.2, 2.1], [-2.7, 0, 2.9], 0.62, 0.4), capsule([2.2, 1.1, 2.2], [2.3, 0, 3.0], 0.55, 0.34), capsule([0.3, 0.9, 2.4], [0.4, -0.1, 3.1], 0.5, 0.3),
   ];
-  return sculpt(blend(0.7, ...lumps), { bounds: [-5.8, -0.6, -3.4, 5.8, 6.9, 3.8], cell: 0.25, color: gloss, ao: 0.55, aoDistance: 0.55 });
+  return sculpt(blend(0.7, ...lumps), { bounds: [-5.8, -0.6, -3.4, 5.8, 6.9, 3.8], cell: 0.29, color: gloss, ao: 0.55, aoDistance: 0.55 });
 }
 
 /** A mitt with its arm, holding on round the rim: modelled for the left, mirrored for the right. */
@@ -53,7 +53,7 @@ function hand(k: -1 | 1): BufferGeometry {
     capsule([k * 0.75, y * 1.08, 0.3], [k * 1.05, y * 1.1, -0.45], 0.33, 0.27)));
   const mitt = blend(0.22, ellipsoid(0, 0, 0.05, 0.8, 1.15, 0.62), ...fingers, capsule([-k * 0.1, 0.9, 0.2], [k * 0.45, 1.45, 0.35], 0.36, 0.3));
   const arm = capsule([0, -0.1, 0], [-k * 2.1, -0.45, -0.5], 0.55, 0.85);
-  return sculpt(blend(0.35, mitt, arm), { bounds: [-2.9, -1.8, -1.6, 2.9, 2, 1.2], cell: 0.17, color: gloss, ao: 0.55, aoDistance: 0.3 });
+  return sculpt(blend(0.35, mitt, arm), { bounds: [-2.9, -1.8, -1.6, 2.9, 2, 1.2], cell: 0.2, color: gloss, ao: 0.55, aoDistance: 0.3 });
 }
 
 /** A brow of scouring pad: yellow sponge, green scourer on top, rough all over. Turned about its middle. */
@@ -61,7 +61,7 @@ function brow(): BufferGeometry {
   const bar = blend(0.2, roundBox(0, -0.04, 0, 1.0, 0.24, 0.3, 0.16), roundBox(0, 0.25, 0, 0.98, 0.14, 0.3, 0.1));
   const rough: Sdf = (x, y, z) => bar(x, y, z) - 0.045 * Math.sin(x * 17) * Math.sin(y * 19 + x * 3) * Math.sin(z * 15 + 1);
   const sponge = new Color(YELLOW), scourer = new Color(0x2f9e58);
-  return sculpt(rough, { bounds: [-1.3, -0.45, -0.5, 1.3, 0.6, 0.5], cell: 0.085, color: (_x, y, _z, out) => out.copy(y > 0.16 ? scourer : sponge), ao: 0.4, aoDistance: 0.12 });
+  return sculpt(rough, { bounds: [-1.3, -0.45, -0.5, 1.3, 0.6, 0.5], cell: 0.11, color: (_x, y, _z, out) => out.copy(y > 0.16 ? scourer : sponge), ao: 0.4, aoDistance: 0.12 });
 }
 
 export const EYE = { x: 1.3, y: 4.3, z: 1.95, r: 0.8 };
@@ -83,7 +83,7 @@ function mouth(kind: Mouth): BufferGeometry {
   );
   if (kind === 'wide') return fuse(
     ball(1.55, INK, 0, -0.15, -0.6, 1.25, 1.05, 0.5, 32),
-    tinted(new TorusGeometry(1.62, 0.24, 10, 40), LIP, place(0, -0.15, 0.05, 0, 0, 0, 1.2, 1.0, 1)),
+    tinted(new TorusGeometry(1.62, 0.24, 8, 32), LIP, place(0, -0.15, 0.05, 0, 0, 0, 1.2, 1.0, 1)),
     ball(1.0, TONGUE, 0, -1.05, 0.0, 1.25, 0.5, 0.45, 22),
     ...teeth([-0.6, 0.6], 1.12, 0.2, 1.15),
   );
@@ -93,7 +93,7 @@ function mouth(kind: Mouth): BufferGeometry {
   );
   if (kind === 'roar') return fuse(
     ball(1.3, INK, 0, -0.15, -0.35, 1.35, 0.8, 0.45, 28),
-    tinted(new TorusGeometry(1.3, 0.2, 10, 36), LIP, place(0, -0.15, 0.12, 0, 0, 0, 1.33, 0.8, 1)),
+    tinted(new TorusGeometry(1.3, 0.2, 8, 30), LIP, place(0, -0.15, 0.12, 0, 0, 0, 1.33, 0.8, 1)),
     ...teeth([-1.0, -0.34, 0.34, 1.0], 0.55, 0.22, 0.85), ...teeth([-0.66, 0, 0.66], -0.9, 0.22, 0.75),
   );
   if (kind === 'wobble') return fuse(
@@ -118,7 +118,7 @@ function can(): BufferGeometry {
   };
   const steel = new Color(SILVER), label = new Color(TURQUOISE), sun = new Color(YELLOW), white = new Color(WHITE);
   return sculpt(tin, {
-    bounds: [-1.6, -1.35, -1.35, 1.6, 1.35, 1.35], cell: 0.11, ao: 0.35, aoDistance: 0.12,
+    bounds: [-1.6, -1.35, -1.35, 1.6, 1.35, 1.35], cell: 0.16, ao: 0.35, aoDistance: 0.12,
     color: (x, y, z, out) => {
       if (Math.abs(x) > 0.92) return void out.copy(steel);
       const r = Math.hypot(x, Math.atan2(y, z) * 1.1 - 0.8);
@@ -134,7 +134,7 @@ function sock(): BufferGeometry {
   const shape = blend(0.3, leg, foot, cuff);
   const orange = new Color(ORANGE), white = new Color(0xfff4e4), heel = new Color(YELLOW);
   return sculpt(shape, {
-    bounds: [-2.7, -0.95, -1.3, 2.55, 0.95, 1.65], cell: 0.12, ao: 0.4, aoDistance: 0.15,
+    bounds: [-2.7, -0.95, -1.3, 2.55, 0.95, 1.65], cell: 0.165, ao: 0.4, aoDistance: 0.15,
     color: (x, _y, z, out) => {
       if (x < -1.7) return void out.copy(white);
       if (Math.hypot(x - 1.0, z + 0.85) < 0.62 || Math.hypot(x - 1.85, z - 0.95) < 0.55) return void out.copy(heel);
@@ -146,7 +146,7 @@ function sock(): BufferGeometry {
 /** A toothbrush lying along x, bristles up: it has to read from above, spinning. */
 function brush(): BufferGeometry {
   const handle = blend(0.25, capsule([-1.75, 0, 0], [0.2, 0, 0], 0.34, 0.24), roundBox(1.05, 0, 0, 0.82, 0.24, 0.42, 0.2));
-  const stick = sculpt(handle, { bounds: [-2.2, -0.45, -0.6, 2.05, 0.45, 0.6], cell: 0.1, color: 0xff4fb4, ao: 0.3, aoDistance: 0.1 });
+  const stick = sculpt(handle, { bounds: [-2.2, -0.45, -0.6, 2.05, 0.45, 0.6], cell: 0.13, color: 0xff4fb4, ao: 0.3, aoDistance: 0.1 });
   const tufts: BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) for (const z of [-0.2, 0.2]) tufts.push(
     tinted(new CylinderGeometry(0.17, 0.15, 0.68, 8), i % 2 ? WHITE : TURQUOISE, place(0.45 + i * 0.3, 0.5, z)),
@@ -186,9 +186,9 @@ function pipe(): BufferGeometry {
   });
   const barrel = new CylinderGeometry(PIPE.r + 0.25, PIPE.r + 0.25, 7, 36, 1, true);
   return fuse(
-    tinted(new TorusGeometry(PIPE.r, PIPE.tube, 12, 56), COPPER),
-    tinted(new TorusGeometry(PIPE.r + 0.2, 0.35, 8, 56), COPPER_DARK, place(0, 0, -1)),
-    tinted(new TorusGeometry(PIPE.r + 0.25, 0.5, 8, 56), COPPER, place(0, 0, -4.6)),
+    tinted(new TorusGeometry(PIPE.r, PIPE.tube, 10, 44), COPPER),
+    tinted(new TorusGeometry(PIPE.r + 0.2, 0.35, 6, 44), COPPER_DARK, place(0, 0, -1)),
+    tinted(new TorusGeometry(PIPE.r + 0.25, 0.5, 6, 44), COPPER, place(0, 0, -4.6)),
     tinted(barrel, COPPER_DARK, place(0, 0, -3.6, Math.PI / 2)),
     tinted(new CircleGeometry(PIPE.r, 40), 0x1b0d24, place(0, 0, -2.2)),
     ...rivets,
