@@ -1,5 +1,6 @@
 // Usage: npm run build && npm run smoke — the built game in a real browser, at a phone's size and a desktop's:
-// the menu, playing, a level that needs a later download, and playing again with no network. Only the DOM is
+// the menu, playing, a level that needs a later download, and playing again with no network, the river
+// included. Only the DOM is
 // read, as a player would. CHROME=<path> picks another browser.
 //
 // A build machine has no graphics card, and drawing the game in software takes minutes. So the draw calls
@@ -105,6 +106,21 @@ async function run(browser, { name, width, height, touch }) {
     await context.setOffline(true);
     await page.reload();
     await playLevel7();
+
+    step = 'the river, with no network';
+    const river = async () => {
+      await menu();
+      await press('.screen.home button[data-key="river"]');
+      await press('.screen.river button[data-key="play"]');
+      await swimming();
+    };
+    await page.reload();
+    await river();
+
+    step = 'the river taken up again after a reload, with no network';
+    await page.reload();
+    await page.waitForSelector('.screen.home button[data-key="river"]:has-text("Seguir el río")');
+    await river();
 
     if (problems.length) throw new Error('see below');
     console.log(`ok   ${name} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
