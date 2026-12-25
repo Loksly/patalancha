@@ -5,6 +5,7 @@ import {
   award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, slidesDue, RunTracker, thresholds, tierFor,
   type Outcome,
 } from '../src/progress';
+import { beenHome, HOME_BOSS, homeDue } from '../src/progress/slides';
 import { pathCounts } from '../src/progress/badges';
 import { createBot, createGame, step } from '../src/sim';
 import { KEY, newProfile, Store, validate, type Profile, type StorageLike } from '../src/store';
@@ -180,6 +181,25 @@ describe('what comes next', () => {
     }
     if (slidesDue(p, LEVELS).length) book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
     expect(upNext(validate({ v: 3, active: p.id, profiles: [p] })!.profiles[0]!)).toMatchObject({ kind: 'level', level: { id: 13 } });
+  });
+});
+
+describe('the way home', () => {
+  const last = { ...LEVELS.find((l) => l.boss)!, id: HOME_BOSS };
+  const all = [...LEVELS.filter((l) => l.id !== HOME_BOSS), last];
+  const done = (): Profile => ({ ...fresh(), stars: { 6: 1, [HOME_BOSS]: 1 } });
+
+  it('is owed after the last boss, and may be watched again once ridden', () => {
+    const p = done();
+    expect([homeDue(p, all), beenHome(p, all)]).toEqual([true, false]);
+    book(p, won(0, 0, { kind: 'slide', rings: 1 }), all);
+    expect([homeDue(p, all), beenHome(p, all)]).toEqual([false, true]);
+  });
+
+  it('never shows while that level is not built', () => {
+    const before = LEVELS.filter((l) => l.id !== HOME_BOSS);
+    const p = { ...done(), slid: [`boss${HOME_BOSS}`] };
+    expect([homeDue(done(), before), beenHome(p, before)]).toEqual([false, false]);
   });
 });
 

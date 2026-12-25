@@ -9,7 +9,7 @@ import type { Door } from '../../store/river';
 import { t } from '../../i18n';
 import { h } from '../dom';
 
-export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide' | 'drain' | 'wave' | 'river' | 'lock' | 'riverEnd';
+export type ScreenName = 'who' | 'home' | 'journey' | 'levels' | 'prep' | 'wardrobe' | 'records' | 'showcase' | 'settings' | 'about' | 'pause' | 'result' | 'challenge' | 'slide' | 'drain' | 'wave' | 'river' | 'lock' | 'riverEnd' | 'finale';
 
 export interface ResultData { level: number; won: boolean; stars: number; score: number; pearls: number; ducks: number; record: boolean; from: number; to: number; medals: Medal[]; /** Set when the run was the wave of the day. */ wave?: { prize: boolean }; /** The ghost raced, if any. */ rival?: { id: string; own: boolean; /** Whoever is not a profile of this device. */ name?: string; ducks: number; score: number; stale: boolean }; /** A won run that can be sent as a challenge; `back` when it answers one. */ send?: { target: Target; run: Recording; back: boolean } }
 
@@ -31,6 +31,11 @@ export interface AppActions {
   play: (level: Level) => void;
   /** Take the slide that is due. */
   ride: () => void;
+  /** The scene behind the last page, framed clear of what `words` and `head` cover; null puts it away. */
+  showFinale: (words: HTMLElement | null, head?: HTMLElement) => void;
+  leaveFinale: (to: 'journey' | 'river') => void;
+  /** See the end again. */
+  finale: () => void;
   /** Play today's wave. */
   surf: () => void;
   resume: () => void;

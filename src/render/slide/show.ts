@@ -15,7 +15,8 @@ import type { Stage } from '../stage';
 import type { Labels } from '../game/labels';
 import { Course, DROP, frame, RADIUS } from './course';
 import { hoops, jets, poolRim, ringGeometry, rims, roofs, splits, trough, type Jets } from './geometry';
-import { jetMaterial, poolMaterial, roofMaterial, seaMaterial, skyMaterial, troughMaterial, windMaterial } from './shaders';
+import { HomeRide } from './home';
+import { homeward, jetMaterial, poolMaterial, roofMaterial, seaMaterial, SKY_LOW, skyMaterial, troughMaterial, windMaterial } from './shaders';
 
 /** Ducks drawn at most: any more and they are a heap of balls, not a flock. */
 const DUCKS = 32, BITS = 700, WIND = 36, CLOUDS = 70;
@@ -24,6 +25,7 @@ const POOL = 13, DUCK = 0.56, GOLDEN = 2.399963;
 const BROAD = 1.75, LONG = 2.7, TRAIL = 2;
 /** At this many a patosaurio leads. */
 const KING_AT = 150, KING = 1.05;
+const DAY = 0xfff0c4;
 const WHITE = new Color(1, 1, 1), GOLD = new Color(0xffd23c), PINK = new Color(0xff7fc8), CYAN = new Color(0x6fe8ff);
 const FLOATS = [0xff3f6c, 0x37e0c2, 0x9d6bff, 0xffa62b].map((c) => new Color(c));
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
@@ -79,12 +81,17 @@ export class SlideShow {
   private readonly m = new Matrix4();
   private readonly v = new Vector3();
   private readonly w = new Vector3();
+  private readonly w2 = new Vector3();
   private readonly x = new Vector3();
   private readonly y = new Vector3();
   private readonly z = new Vector3();
   private readonly anchor = new Vector3();
   private readonly landing = new Vector3();
   private calm = false;
+  private readonly ride: HomeRide;
+  private readonly fogDay = new Color(DAY);
+  /** Whether this is the slide home. */
+  private home = false;
   private low = false;
 
   constructor(private readonly stage: Stage, private readonly labels: Labels, rubber: MeshStandardMaterial) {
@@ -117,6 +124,14 @@ export class SlideShow {
     this.clouds = flock(new BufferGeometry(), toyMaterial({ roughness: 0.8, rim: 0.2, bleed: 0.35 }), CLOUDS);
     for (const mesh of [this.sky, this.pool, this.edge, this.basin, this.sea, ...this.toys, ...this.crowns.map((c) => c.group), this.boss.mesh]) this.scene.add(mesh);
     this.scene.add(this.sun, this.sun.target, new HemisphereLight(0xffd9f0, 0x4030a0, 1.1));
+    this.ride = new HomeRide(rubber);
+    this.scene.add(this.ride.group);
+  }
+
+  /** What the slide home needs beside the rest. */
+  get homeParts(): Pick<HomeRide, 'glass' | 'rim' | 'duck'> {
+    const ride = this.ride;
+    return { glass: ride.glass, rim: ride.rim, duck: (g) => ride.duck(g) };
   }
 
   /** The duck of the player, wings up, sculpted elsewhere. */
@@ -148,9 +163,14 @@ export class SlideShow {
     mesh.geometry = geometry;
   }
 
-  load(slide: Slide, calm: boolean, low: boolean): void {
+  load(slide: Slide, calm: boolean, low: boolean, home = false): void {
     this.slide = slide;
-    const def = slide.def, course = (this.course = new Course(def, calm));
+    this.home = home;
+    homeward.uHome.value = home ? 1 : 0;
+    homeward.uMorning.value = 0;
+    this.materials.trough.uniforms.uLip!.value = slide.def.lip;
+    (this.materials.trough.uniforms.uFog!.value as Color).set(SKY_LOW);
+    const def = slide.def, course = (this.course = new Course(def, calm, home));
     this.calm = calm;
     this.low = low;
     this.unload();
@@ -176,10 +196,18 @@ export class SlideShow {
     this.edge.position.copy(this.landing).y += 0.3;
     this.basin.position.copy(this.landing);
     this.sea.position.copy(this.landing).y -= 4.5;
+    // Going home there is no pool: the tub of the first level waits over the lip.
+    for (const mesh of [this.pool, this.edge, this.basin]) mesh.visible = !home;
+    this.ride.group.visible = home;
+    if (home) {
+      this.ride.load(course, def);
+      this.landing.copy(this.ride.landing);
+      this.sea.position.set(this.landing.x, -16, this.landing.z);
+    }
     // Round the pool, clear of the way in.
     this.toys.forEach((toy, i) => {
       const angle = [3.45, 4.2, 4.75, 5.3, 6, 2.55, 0.6][i]!, far = POOL + (i % 2 ? 10 : 7);
-      toy.visible = !low || i % 2 === 0;
+      toy.visible = !home && (!low || i % 2 === 0);
       toy.scale.setScalar(SlideShow.TOYS[i]![0] === 'bottle' ? 2 : 2.2);
       toy.position.set(this.landing.x + Math.cos(angle) * far, this.sea.position.y, this.landing.z + Math.sin(angle) * far);
       toy.rotation.set(0, -angle + 1.2, 0);
@@ -190,7 +218,7 @@ export class SlideShow {
     for (let i = 0; i < CLOUDS; i++) {
       const s = rng.range(-20, def.length + 90), side = i % 2 ? 1 : -1, size = rng.range(0.6, 1.5);
       course.frame(Math.min(s, def.lip), this.f);
-      this.v.set(this.f.at.x + side * rng.range(9, 48), this.f.at.y - rng.range(11, 24), -s);
+      this.v.set(this.f.at.x + side * rng.range(home ? 20 : 9, 48), this.f.at.y - rng.range(11, 24), -s);
       // Never over the pool or its toys.
       if (this.v.distanceTo(this.landing) < POOL + 24) this.v.x += side * 45;
       this.clouds.setMatrixAt(i, this.m.makeScale(size, size, size).setPosition(this.v));
@@ -283,6 +311,7 @@ export class SlideShow {
   /** Where the middle of the flock is, `p` through its flight from the lip to the pool. */
   private midair(x: number, led: boolean, p: number, out: Vector3): Vector3 {
     this.place(this.slide.def.lip - TRAIL - (led ? 2 : 0), x, 0.3, out);
+    if (this.home) return this.ride.fountain(this.w2.copy(out), p, 0.5, 0, 0, out);
     const from = out.y;
     out.lerp(this.landing, p);
     out.y = from + (this.landing.y - from) * p * p + 4.5 * Math.sin(Math.PI * p);
@@ -332,8 +361,8 @@ export class SlideShow {
       } else {
         // Where it comes down, a loose ring of them round the middle of the pool.
         this.w.copy(this.landing);
-        this.w.x += c * (portrait ? 2.8 : 5);
-        this.w.z -= d * 4;
+        this.w.x += c * (this.home ? 3.4 : portrait ? 2.8 : 5);
+        this.w.z -= d * (this.home ? 2 : 4);
         this.w.y += 0.1;
         if (flying) {
           // Each on an arc of its own: they open out as they rise and close little as they fall.
@@ -343,15 +372,19 @@ export class SlideShow {
           this.v.x += c * (portrait ? 1.8 : 4.5) * arc;
           this.v.z -= d * 1.5 * arc;
           this.v.y = from + (this.w.y - from) * p * p + (2 + (d + 1) * (portrait ? 2.2 : 1.4) + (i % 3) * 0.4) * arc;
+          if (this.home) {
+            this.place(takeoff + ds, x + dx, 0.05, this.v);
+            this.ride.fountain(this.w2.copy(this.v), p, i / n, this.w.x - this.landing.x, this.w.z - this.landing.z, this.v);
+          }
           const wild = this.calm ? 0.25 : 1;
           this.level(yaw + (i % 2 ? 1 : -1) * p * Math.PI * 2 * (this.calm ? 0 : 1 + (i % 3 === 0 ? 1 : 0)), 0.3 + arc * wild * 0.7 * Math.sin(i * 1.7 + p * 5));
           this.y.applyAxisAngle(this.z, arc * wild * 0.6 * Math.sin(i * 2.9)); this.x.applyAxisAngle(this.z, arc * wild * 0.6 * Math.sin(i * 2.9));
         } else {
           // Flung wide, then bobbing about in the pool.
-          const out = 1 - Math.exp(-this.wet * 2.6), far = Math.sqrt((i + 0.5) / n) * POOL * 0.72;
+          const out = 1 - Math.exp(-this.wet * 2.6), far = Math.sqrt((i + 0.5) / n) * (this.home ? 1 : POOL * 0.72);
           this.v.copy(this.w);
-          this.v.x += (Math.cos(a) * far + this.landing.x - this.w.x) * out;
-          this.v.z += (Math.sin(a) * far + this.landing.z - this.w.z) * out;
+          this.v.x += (Math.cos(a) * far * (this.home ? 3.8 : 1) + this.landing.x - this.w.x) * out;
+          this.v.z += (Math.sin(a) * far * (this.home ? 2.4 : 1) + this.landing.z - this.w.z) * out;
           this.v.y += Math.max(0, Math.sin(Math.min(1, this.wet * 1.4 + i * 0.012) * Math.PI)) * 3 + bob * 0.08;
           this.level(yaw + this.wet * (i % 2 ? 2 : -2) * Math.exp(-this.wet), 0);
         }
@@ -386,7 +419,9 @@ export class SlideShow {
       const high = !portrait ? 7 : this.stage.gl.domElement.clientHeight < 700 ? 8.2 : 10.5 - Math.max(0, this.camera.aspect - 0.45) * 8;
       this.v.y = from + (this.landing.y - from) * p * p + high * arc;
       this.v.z -= 2.5 * arc;
-      size *= 1 + (portrait ? 0.9 : 1.3) * clamp(p * 4);
+      // Home, it leads the jet up the drain.
+      if (this.home) { this.place(g.def.lip - 0.4, x, 0.1, this.v); this.ride.fountain(this.w2.copy(this.v), p, 0, 0, 0, this.v); }
+      size *= 1 + (this.home ? 0.5 : portrait ? 0.9 : 1.3) * clamp(p * 4);
       // Calm, it sits the fall out facing us.
       this.level((this.calm ? Math.PI : 0) + Math.sin(p * 5) * 0.4, this.calm ? 0.2 : 0.2 - p * Math.PI * 2);
       // It spins about its middle, not its feet.
@@ -540,13 +575,21 @@ export class SlideShow {
       if (phase !== 'air') {
         const pull = 1 - (1 - clamp(this.wet / 0.9)) ** 3;
         this.z.copy(this.landing);
-        this.z.y += portrait ? 14 : 8;
+        this.z.y += this.home ? (portrait ? 9 : 6) : portrait ? 14 : 8;
         this.z.z += portrait ? 27 : 21;
         this.v.lerp(this.z, pull);
         this.z.copy(this.landing).y += portrait ? 2.5 : 2;
         this.x.lerp(this.z, pull);
       }
-      const off = clamp(p / 0.14), blend = off * off * (3 - 2 * off);
+      // Home, the camera stays outside the tub and watches the jet through the glass.
+      if (this.home && phase === 'air') {
+        this.z.copy(this.landing);
+        this.z.y += portrait ? 7 : 4;
+        this.z.z += portrait ? 27 : 20;
+        this.v.copy(this.z);
+        this.x.copy(this.landing).y += portrait ? 1 : 0;
+      }
+      const off = clamp(p / (this.home ? 0.4 : 0.14)), blend = off * off * (3 - 2 * off);
       camera.position.lerp(this.v, blend);
       this.w.lerp(this.x, blend);
       camera.up.lerp(this.y.set(0, 1, 0), blend).normalize();
@@ -582,6 +625,11 @@ export class SlideShow {
     this.trauma = Math.max(0, this.trauma - dt * 1.2);
     const s = this.was.s + (this.now.s - this.was.s) * alpha, x = this.was.x + (this.now.x - this.was.x) * alpha;
     this.camera.aspect = width / height;
+    if (this.home) {
+      homeward.uMorning.value = clamp((s / g.def.lip - 0.25) / 0.7);
+      (this.materials.trough.uniforms.uFog!.value as Color).set(0x3a2168).lerp(this.fogDay, homeward.uMorning.value);
+      this.ride.update(this.time, this.calm);
+    }
     this.shoot(s, x, dt);
     this.drawDucks(s, x, dt);
     this.drawRings(s);

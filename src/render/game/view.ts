@@ -33,6 +33,7 @@ import { edgeAt } from '../../sim/narrow';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
+import type { Finale } from '../slide/finale';
 import type { SlideShow } from '../slide/show';
 import type { Slide } from '../../sim/slide';
 import type { TrailId } from '../../store/catalog';
@@ -381,7 +382,8 @@ export class GameView {
   /** Set once the slide's part has arrived; it has to be before `slide`. */
   slideScene?: typeof SlideShow;
   private slideSkin?: SkinId;
-  slide(run: Slide): SlideShow {
+  /** `home`: the one after the last boss, which climbs. */
+  slide(run: Slide, home = false): SlideShow {
     this.labels.clear();
     if (!this.sliding) {
       const show = (this.sliding = new this.slideScene!(this.stage, this.labels, this.rubber));
@@ -394,14 +396,41 @@ export class GameView {
       this.forge.order(['sledder', this.skin], (g) => show.shape(g));
       this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
     }
+    if (home) {
+      const parts = show.homeParts;
+      this.forge.order(['tubGlass'], parts.glass);
+      this.forge.order(['tubRim'], parts.rim);
+      this.forge.order(['sledder', 'classic'], parts.duck);
+    }
     // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
     this.stage.setWorld(BATHROOM);
     // Asked for when the slide is: they cannot wait for the worker.
     this.forge.finish();
-    show.load(run, this.reducedMotion, this.stage.level === 'low');
+    show.load(run, this.reducedMotion, this.stage.level === 'low', home);
     return show;
   }
   drawSlide(alpha: number, dt: number, render: boolean): void { this.sliding!.draw(alpha, dt, this.width, this.height, render); }
+
+  /** The end of the story has a scene of its own too; like the slide's, it arrives with its part. */
+  private ending?: Finale;
+  private endingSkin?: SkinId;
+  finale(Scene: typeof Finale): Finale {
+    this.labels.clear();
+    const show = (this.ending ??= new Scene(this.stage, this.rubber));
+    if (this.endingSkin !== this.skin) {
+      this.endingSkin = this.skin;
+      const parts = show.parts;
+      this.forge.order(['tubGlass'], parts.glass);
+      this.forge.order(['tubRim'], parts.rim);
+      this.forge.order(['duck', 'classic', 'mid'], parts.ducklings);
+      this.forge.order(['sledder', this.skin], parts.duck);
+      this.forge.finish();
+    }
+    this.stage.setWorld(BATHROOM);
+    show.start();
+    return show;
+  }
+  drawFinale(dt: number): void { this.ending!.draw(dt, this.width, this.height, this.reducedMotion); }
 
   get drawCalls(): number { return this.stage.gl.info.render.calls; }
   get triangles(): number { return this.stage.gl.info.render.triangles; }

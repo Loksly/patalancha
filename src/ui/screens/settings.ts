@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { beenHome } from '../../progress/slides';
 import { NAME_LENGTH, type Settings } from '../../store';
 import { h } from '../dom';
 import { button, choice, header, playerName, type Ctx, type View } from './kit';
@@ -78,6 +79,8 @@ export function about(ctx: Ctx): View {
       h('div', { class: 'scroll' },
         h('h3', {}, t('title')), h('p', {}, t('aboutText')), h('p', {}, t('license')),
         h('p', {}, h('a', { class: 'btn small', href: 'https://github.com/Loksly/patalancha', target: '_blank', rel: 'noopener' }, t('source'))),
+        // Only for whoever has been there.
+        ...(beenHome(ctx.store.profile, ctx.levels) ? [h('p', {}, button(t('finale.again'), 'small', ctx.actions.finale))] : []),
         h('p', { class: 'note' }, t('version', { v: __VERSION__ }))),
     ],
   };
