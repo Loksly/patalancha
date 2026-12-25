@@ -653,9 +653,10 @@ export class GameView {
     if (this.shown) this.drawModel(s);
     else {
       if (!this.cascade.active && !this.aside?.hidesFlock) this.drawFlock(game, alpha, s);
-      this.drawDrops(game, alpha);
+      // In a lock the sim stands still: droplets in flight would hang in the air.
+      if (!this.aside?.hidesFlock) this.drawDrops(game, alpha);
     }
-    this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active);
+    this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active && !this.aside?.hidesFlock);
     this.drawGrime(game, alpha, fx, s);
     this.drawGhosts(shownGhosts, s, game.air?.to ?? -1e9);
     this.drawDebris();
