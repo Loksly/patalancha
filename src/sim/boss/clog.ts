@@ -95,7 +95,7 @@ function cling(g: Game, b: Boss): void {
   b.junk.length = 0;
   b.told = false;
   enter(b, 'cling');
-  g.events.push(Ev.BossBubble, b.x, g.flock.s, FILL_SECONDS, 0);
+  g.events.push(Ev.BossBubble, b.x, g.flock.s, FILL_SECONDS, 1);
 }
 
 /** The pipe creaks and the water pushes from behind: the meter fills by itself, and says when it has. */
@@ -139,7 +139,8 @@ export function clogAct(g: Game, b: Boss): void {
   } else if (b.mood === 'strike') {
     if (b.time < DURATIONS.strike) return;
     enter(b, 'open');
-    g.events.push(Ev.BossOpen, b.x, b.s);
+    // Only a charge has a strike, and it leaves him dizzy.
+    g.events.push(Ev.BossOpen, b.x, b.s, 1);
   } else if (b.time >= (b.move === 'flood' ? FLOOD_SECONDS : DAZE_SECONDS)) enter(b, 'idle');
 }
 

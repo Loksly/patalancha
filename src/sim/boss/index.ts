@@ -33,8 +33,8 @@ export const SWEEP_FROM = 0.6;
 /** Boss whirlpools go away by themselves. */
 const fading = new WeakMap<Hazard, number>();
 
-/** Told with the big moments to whoever voices them: 1 for Pelukraken, who has noises of his own. */
-const own = (b: Boss): number => (b.id === 'hairkraken' ? 1 : 0);
+/** Told with the big moments to whoever voices them: 1 for Pelukraken and 2 for the Clog, who have noises of their own. */
+const own = (b: Boss): number => (b.id === 'hairkraken' ? 1 : b.id === 'clog' ? 2 : 0);
 
 export function updateBoss(g: Game): void {
   const b = g.boss;

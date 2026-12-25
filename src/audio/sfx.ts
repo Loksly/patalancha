@@ -268,7 +268,55 @@ const giggle: Effect = (rig, out, p) => {
   [84, 88, 86, 91, 89, 93].forEach((n, i) => tone(rig, out, { at: p.at + 0.15 + i * 0.085, from: midi(n - 2), to: midi(n), glide: 0.04, peak: 0.14 * p.level, attack: 0.008, decay: 0.07 }));
 };
 
+/** Something of his flung: a grunt and the air it takes with it. */
+const heave: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, type: 'triangle', from: 150 * wobble(p, 0.08), to: 90, peak: 0.26 * p.level, attack: 0.01, decay: 0.14 });
+  noise(rig, out, { at: p.at + 0.05, filter: 'bandpass', from: 600, to: 2000, q: 1.2, peak: 0.24 * p.level, attack: 0.08, decay: 0.2 });
+};
+
+/** And straight back into his mouth: a knock, then a swallow that goes down. */
+const gulp: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at + 0.3, filter: 'lowpass', from: 2400, to: 500, peak: 0.22 * p.level, attack: 0.002, decay: 0.07 });
+  tone(rig, out, { at: p.at + 0.32, from: 520, to: 110, glide: 0.18, peak: 0.34 * p.level, attack: 0.006, decay: 0.2 });
+};
+
+/** Fished out of the water and stuck back on. */
+const pickup: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, from: 260, to: 700, glide: 0.12, peak: 0.2 * p.level, attack: 0.008, decay: 0.14 });
+  tone(rig, out, { at: p.at + 0.16, type: 'triangle', from: 880, to: 860, peak: 0.1 * p.level, attack: 0.002, decay: 0.12 });
+};
+
+/** Cheeks filling: rubber stretching higher and higher. */
+const cheeks: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, type: 'triangle', from: 170, to: 520, glide: 0.65, peak: 0.19 * p.level, attack: 0.1, decay: 0.65 });
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 500, to: 1800, q: 4, peak: 0.14 * p.level, attack: 0.45, decay: 0.3 });
+};
+
+/** A lot of water on its way. */
+const flood: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 700, to: 2600, peak: 0.4 * p.level, attack: 0.25, decay: 1.2 });
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 350, to: 220, q: 1.5, peak: 0.28 * p.level, attack: 0.15, decay: 1 });
+};
+
+/** Him coming down the channel: a rumble that grows. */
+const rush: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, from: 48, to: 82, peak: 0.4 * p.level, attack: 0.15, decay: 0.7 });
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 350, to: 2000, peak: 0.34 * p.level, attack: 0.2, decay: 0.6 });
+};
+
+/** Round and round: a whistle that cannot hold its note. */
+const dizzy: Effect = (rig, out, p) => {
+  for (let i = 0; i < 6; i++) tone(rig, out, { type: 'triangle', at: p.at + i * 0.12, from: i % 2 ? 620 : 880, to: i % 2 ? 860 : 600, glide: 0.11, peak: 0.12 * p.level * (1 - i * 0.1), attack: 0.01, decay: 0.11 });
+};
+
+/** A cork leaving its bottle. */
+const cork: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, from: 190, to: 760, glide: 0.05, peak: 0.55 * p.level, attack: 0.002, decay: 0.09 });
+  noise(rig, out, { at: p.at, filter: 'lowpass', from: 3600, to: 600, peak: 0.34 * p.level, attack: 0.002, decay: 0.14 });
+};
+
 export const EFFECTS = {
+  heave, gulp, pickup, cheeks, flood, rush, dizzy, cork,
   showtime, whip, unravel, yarn, shriek, concert, lather, giggle,
   plin, gong,
   hose, blow, toss, soak, squeak, bloop, windup, siren, tweet,

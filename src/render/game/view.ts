@@ -616,7 +616,7 @@ export class GameView {
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
         // Half as many round Pelukraken: his hairpins have to be seen popping out.
-        for (let k = 0; k < (e.a ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
+        for (let k = 0; k < (e.a === 1 ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;
