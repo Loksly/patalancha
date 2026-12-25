@@ -41,7 +41,7 @@ export function home(ctx: Ctx): View {
 
   // The river opens once the plug is out; a run left half way says where.
   const river = ctx.levels.some((l) => l.boss === 'plug' && p.stars[String(l.id)])
-    ? button(h('span', {}, h('b', {}, t(p.river.run ? 'river.resume' : 'river.title')), h('small', {}, p.river.run ? t('river.stretchN', { n: p.river.run.stretch + 1 }) : p.river.best.safe ? t('river.safe', { n: p.river.best.safe }) : t('river.new'))),
+    ? button(h('span', {}, h('b', {}, t(p.river.run ? 'river.resume' : 'river.title')), h('small', {}, p.river.run ? t('river.stretchN', { n: p.river.run.stretch + 1 }) : p.river.best.safe ? t('river.best', { n: p.river.best.safe }) : t('river.new'))),
       'tile river-tile', () => ctx.go('river'), { 'data-key': 'river' })
     : null;
 

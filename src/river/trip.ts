@@ -14,8 +14,8 @@ import type { Game } from '../sim/state';
 import { tacticBits, tacticSlots } from '../sim/tactics';
 import type { Store } from '../store';
 import type { Door, RiverRun } from '../store/river';
-import { h } from '../ui/dom';
 import type { Screens } from '../ui/screens';
+import { createFoam } from './foam';
 import { RiverShow } from './show';
 import './river.css';
 
@@ -42,14 +42,14 @@ export class RiverTrip {
   private plops = 0;
   private readonly medals: Medal[] = [];
   private readonly show = new RiverShow();
-  private readonly foam = h('div', { class: 'foam-curtain', 'aria-hidden': 'true' });
+  private readonly foam = createFoam();
   /** There is a river in the water: what the app books goes here. */
   active = false;
   /** What the last change of stretch took, in milliseconds, under the foam. */
   stall = 0;
 
   constructor(private readonly host: Host) {
-    document.body.append(this.foam);
+    document.body.append(this.foam.node);
   }
 
   private get profile() { return this.host.store.profile; }
@@ -101,6 +101,7 @@ export class RiverTrip {
     this.arrivedWith = next.safe - this.run!.safe;
     this.keep(next);
     this.show.arrive(game, this.arrivedWith);
+    this.foam.fit();
     this.phase = 'close';
     this.time = this.plops = 0;
     this.host.setMode('lock');
@@ -123,6 +124,7 @@ export class RiverTrip {
     // Chosen from the menu, after closing the game in the lock: straight into the water.
     if (!this.active) return this.sail();
     this.host.screens.hide();
+    this.foam.fit();
     this.to('rise');
   }
 
@@ -137,6 +139,7 @@ export class RiverTrip {
     const show = this.show, run = this.run!;
     this.time += dt;
     const time = this.time;
+    this.clearPanel(dt);
     if (this.phase === 'close') {
       show.shut.back = time / CLOSE;
       if (time >= CLOSE) this.to('bank');
@@ -155,20 +158,32 @@ export class RiverTrip {
       else if (run.choosing) { this.to('wait'); this.ask(); } else this.to('rise');
     } else if (this.phase === 'rise') {
       show.rise = Math.min(1, time / 0.7);
-      this.foam.classList.toggle('on', time >= FOAM);
+      this.foam.node.classList.toggle('on', time >= FOAM);
       if (time < RISE) return;
       // Hidden under the foam, which the browser keeps painting whatever this takes.
       this.load();
       show.opening = true;
       this.to('open');
     } else if (this.phase === 'open') {
-      this.foam.classList.remove('on');
+      this.foam.node.classList.remove('on');
       show.shut.front = Math.max(0, 1 - Math.max(0, time - 0.2) / (OPEN - 0.3));
       if (time < OPEN) return;
-      show.opening = false;
-      show.shut.front = 1;
       this.host.setMode('play');
     }
+  }
+
+  /** While the doors are up, move the lock into the part of the screen the panel leaves free. */
+  private clearPanel(dt: number): void {
+    const panel = this.phase === 'wait' ? document.querySelector<HTMLElement>('.screen.lock .panel') : null;
+    let x = 0, y = 0;
+    if (panel) {
+      const wide = innerWidth / innerHeight >= 1.25, box = panel.getBoundingClientRect();
+      if (wide) x = Math.max(0, (innerWidth - box.left) / innerWidth) * 0.45;
+      else y = Math.max(0, (innerHeight - box.top) / innerHeight) * 0.45;
+    }
+    const s = this.show.shift, k = Math.min(1, dt * 6);
+    s.x += (x - s.x) * k;
+    s.y += (y - s.y) * k;
   }
 
   private end(game?: Game): void {
@@ -189,7 +204,7 @@ export class RiverTrip {
     if (!this.run) return;
     this.run = undefined;
     this.active = false;
-    this.foam.classList.remove('on');
+    this.foam.node.classList.remove('on');
     this.host.view().setAside(undefined);
   }
 }

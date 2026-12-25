@@ -2,7 +2,7 @@
  * What the river adds to the channel: the gates of the locks, the little docks where the saved ducks
  * stand, the water that lifts them and the buoy of the record. It draws; the trip says how far along.
  */
-import { BoxGeometry, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, TorusGeometry, BufferAttribute } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HALF } from '../sim/constants';
 import type { Game } from '../sim/state';
@@ -19,12 +19,44 @@ const HOP = 0.3, SPREAD = 0.7;
 
 const ease = (u: number): number => { const c = Math.max(0, Math.min(1, u)); return c * c * (3 - 2 * c); };
 
-/** A box painted all over with one colour. */
-function box(w: number, h: number, d: number, x: number, y: number, z: number, color: number): BufferGeometry {
-  const g = new BoxGeometry(w, h, d).translate(x, y, z), c = new Color(color), n = g.attributes.position!.count;
-  const colors = new Float32Array(n * 3);
+/** How tall the poles of a gate are, and the colours of the bunting. */
+const MAST = 4.3, BUNTING = [0xff4f6e, 0xffd23c, 0x47c9ff, 0x7ddc5a, 0xb46bff];
+
+/** Any geometry painted all over with one colour. */
+function painted(g: BufferGeometry, color: number): BufferGeometry {
+  const c = new Color(color), n = g.attributes.position!.count, colors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
   return g.setAttribute('color', new BufferAttribute(colors, 3));
+}
+
+/**
+ * What dresses a gate: a mast at each end with a lantern on top, bunting slung between them and a
+ * lifebuoy hung on one. All one piece, and nothing gives light: the glass is only bright.
+ */
+function dressing(): BufferGeometry {
+  const at = HALF + 0.45, parts: BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const x = side * at;
+    parts.push(box(0.26, MAST, 0.26, x, MAST / 2, 0, 0x4a2a18));
+    parts.push(painted(new CylinderGeometry(0.24, 0.24, 0.52, 8).translate(x, MAST + 0.34, 0), 0xfff3a0));
+    parts.push(painted(new ConeGeometry(0.42, 0.3, 8).translate(x, MAST + 0.75, 0), 0xc8321e), painted(new CylinderGeometry(0.33, 0.33, 0.1, 8).translate(x, MAST + 0.05, 0), 0xc8321e));
+  }
+  const flags = 13, sag = (u: number) => MAST - 0.15 - Math.sin(u * Math.PI) * 0.85;
+  for (let i = 0; i < flags; i++) {
+    const u = (i + 0.5) / flags, x = -at + u * at * 2;
+    // A flat cone of three sides, point down, makes a pennant seen from both sides of the gate.
+    parts.push(painted(new ConeGeometry(0.34, 0.72, 3).rotateX(Math.PI).scale(1, 1, 0.16).translate(x, sag(u) - 0.36, 0), BUNTING[i % BUNTING.length]!));
+  }
+  for (let i = 0; i < 20; i++) {
+    const u = (i + 0.5) / 20;
+    parts.push(box((at * 2) / 20, 0.06, 0.06, -at + u * at * 2, sag(u), 0, 0xfff1dc));
+  }
+  for (let i = 0; i < 8; i++) parts.push(painted(new TorusGeometry(0.55, 0.2, 8, 6, Math.PI / 4).rotateZ((i * Math.PI) / 4).translate(-at + 0.1, 1.9, 0.3), i % 2 ? 0xff3348 : 0xfff6ee));
+  return mergeGeometries(parts)!;
+}
+
+function box(w: number, h: number, d: number, x: number, y: number, z: number, color: number): BufferGeometry {
+  return painted(new BoxGeometry(w, h, d).translate(x, y, z), color);
 }
 
 /** One leaf of a gate, hinged at its left edge and reaching to the middle of the channel. */
@@ -67,18 +99,23 @@ export class RiverShow implements Aside {
   /** Where the flock was when the lock closed, and what the labels say. */
   private from: { x: number; z: number }[] = [];
   private where = 0;
+  /** Set by the trip while a panel covers part of the lock. */
+  readonly shift = { x: 0, y: 0 };
   caption = '';
   cheer = '';
 
   constructor() {
-    const wood = toyMaterial({ roughness: 0.6, rim: 0.25, bleed: 0.1 });
+    const wood = toyMaterial({ roughness: 0.6, rim: 0.25, bleed: 0.1 }), trim = dressing();
     for (const gate of [this.back, this.front]) {
       for (const side of [-1, 1]) {
         const mesh = new Mesh(leaf(side), wood);
         mesh.position.x = side * HALF;
-        mesh.castShadow = mesh.receiveShadow = true;
+        // No shadows cast: with the sun low and the sea far below they fall as long dark stripes.
+        mesh.receiveShadow = true;
         gate.add(mesh);
       }
+      // After the leaves: it stays put while they swing.
+      gate.add(new Mesh(trim, wood));
     }
     this.docks = new Mesh(docks(), wood);
     this.docks.receiveShadow = true;
@@ -102,6 +139,7 @@ export class RiverShow implements Aside {
     this.record = -1;
     this.from = [];
     this.caption = this.cheer = '';
+    this.shift.x = this.shift.y = 0;
   }
 
   /** Close the lock behind the flock of `g`, which has just arrived with `n` ducks. */
@@ -117,10 +155,15 @@ export class RiverShow implements Aside {
   }
 
   draw({ game, s, time, dt, fx, ducks, mates, at, calm }: AsideScene): void {
+    // The gate that opened at the start stays until it is well behind.
+    if (this.opening && s > 18) {
+      this.opening = false;
+      this.shut.front = 1;
+    }
     const gate = (group: Group, z: number, shut: number) => {
       const o = at(z);
       group.position.set(o.x, o.y, -z);
-      group.children.forEach((m, i) => { m.rotation.y = (i ? -1 : 1) * (1 - ease(shut)) * 1.75; });
+      group.children.slice(0, 2).forEach((m, i) => { m.rotation.y = (i ? -1 : 1) * (1 - ease(shut)) * 1.75; });
     };
     // Before the lock, the far gate waits past the finish; after a swap, the same one opens at the start.
     gate(this.front, this.locking ? this.where + DOCK_L + 1.5 : this.opening ? 7 : game.level.length + 1.5, this.shut.front);
@@ -141,7 +184,8 @@ export class RiverShow implements Aside {
     }
 
     if (this.party && !calm && (this.burst -= dt) <= 0) {
-      this.burst = 0.3;
+      // Under three flashes a second.
+      this.burst = 0.4;
       fx.bathBomb(o.x + (Math.random() - 0.5) * 9, z0 - Math.random() * 9, 2.2, Math.random() < 0.5 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
     }
 

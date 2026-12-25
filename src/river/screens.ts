@@ -1,5 +1,6 @@
 /** The screens of the river: getting in, the two golden doors of a lock and how far it went. */
 import { t } from '../i18n';
+import { iconTexture, TONES } from '../render/gate';
 import { tacticSlots } from '../sim/tactics';
 import type { Door } from '../store/river';
 import { h } from '../ui/dom';
@@ -9,13 +10,22 @@ import { tacticPicker } from '../ui/screens/prep';
 
 const doorName = (door: Door): string => t(door === 'fireman' || door === 'umbrella' || door === 'whistle' ? `role_${door}` : `up_${door}`);
 
+/** The drawing of a golden gate without its word, for whoever does not read yet. */
+function doorIcon(door: Door): HTMLCanvasElement {
+  // The gate label is 512 by 256, with the drawing in the upper half and the word under it.
+  const label = iconTexture(door, '', TONES.power[2]), c = h('canvas', { class: 'door-icon', width: 200, height: 130, 'aria-hidden': 'true' });
+  c.getContext('2d')!.drawImage(label.image as HTMLCanvasElement, 156, 0, 200, 130, 0, 0, 200, 130);
+  label.dispose();
+  return c;
+}
+
 /** What has been picked up in the locks, each kind once with its count. */
 function picked(picks: readonly Door[]): HTMLElement | null {
   if (!picks.length) return null;
   const count = new Map<Door, number>();
   for (const p of picks) count.set(p, (count.get(p) ?? 0) + 1);
   return h('ul', { class: 'picks', 'aria-label': t('river.upgrades') },
-    ...[...count].map(([door, n]) => h('li', {}, n > 1 ? `${doorName(door)} ×${n}` : doorName(door))));
+    ...[...count].map(([door, n]) => h('li', {}, doorIcon(door), n > 1 ? `${doorName(door)} ×${n}` : doorName(door))));
 }
 
 export function river(ctx: Ctx): View {
@@ -34,7 +44,7 @@ export function river(ctx: Ctx): View {
       header(t('river.title'), home),
       h('div', { class: 'scroll' },
         h('p', { class: 'note' }, t('river.about')),
-        h('p', { class: 'river-record' }, best.safe ? t('river.record', { n: best.safe, s: best.stretches }) : t('river.none')),
+        h('p', { class: 'river-record' }, best.safe ? t(best.stretches === 1 ? 'river.record1' : 'river.record', { n: best.safe, s: best.stretches }) : t('river.none')),
         ...(run
           ? [h('div', { class: 'river-run' },
             h('h3', {}, t('river.stretchN', { n: run.stretch + 1 })),
@@ -56,7 +66,7 @@ export function lock(ctx: Ctx, d: LockData): View {
       ...(d.harder ? [h('p', { class: 'lock-harder', role: 'status' }, t('lock.harder'))] : []),
       h('p', {}, t('lock.pick')),
       h('div', { class: 'doors' }, ...d.doors.map((door, i) => {
-        const b = button(h('span', {}, h('b', {}, doorName(door)), h('small', {}, t(`door.${door}`))), 'door', () => d.pick(door), { 'data-key': door });
+        const b = button(h('span', {}, doorIcon(door), h('b', {}, doorName(door)), h('small', {}, t(`door.${door}`))), 'door', () => d.pick(door), { 'data-key': door });
         return i ? b : main(b);
       })),
       button(t('menu'), 'small', ctx.actions.menu),
