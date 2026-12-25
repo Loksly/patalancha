@@ -129,7 +129,7 @@ export const LEVEL_22: Level = {
     brute(222, 0, 180),
     fork3(232, 56,
       [sign('good', 'gate', 'pearls'), [...pair(250, 2205, 35, 25), pearls(260, 0, 8), horde(270, 0, 6, 120)]],
-      [sign('brave', 'big', 'gate'), [chargeGate(252, 0, -40, 90, 3, { w: 6 }), horde(266, 0, 8.6, 240), bomb(272, -2.4, 10), bomb(274, 2.4, 10), chargeGate(284, 0, -20, 70, 3, { w: 6 })]],
+      [sign('brave', 'big', 'gate'), [chargeGate(252, 0, -40, 90, 3, { w: 6 }), horde(266, 0, 8.6, 280), bomb(272, -2.4, 10), bomb(274, 2.4, 10), brute(276, 0, 440), chargeGate(284, 0, -20, 70, 3, { w: 6 })]],
       [sign('secret', 'mystery'), [bomb(258, -2.5, 4), bomb(259, 0, 4), bomb(260, 2.5, 4), horde(264, 0, 8.6, 200), pearls(276, 0, 20, 'wave'), gate(284, 0, add(35), { w: 9 })]]),
     ...reds(304, 2206, [-47, 60, 3], [-34, 40, 3]),
     horde(324, 0, 8.6, 260),
