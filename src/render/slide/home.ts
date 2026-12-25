@@ -5,7 +5,7 @@
  * drawn: the rules are those of any slide.
  */
 import {
-  BufferGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, SphereGeometry, Vector3, type MeshStandardMaterial,
+  AdditiveBlending, BufferGeometry, ConeGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Vector3, type MeshStandardMaterial,
 } from 'three';
 import type { SlideDef } from '../../sim/slide';
 import { bathtub, TUB, type Tub } from '../tub';
@@ -24,6 +24,8 @@ export class HomeRide {
   private readonly tub: Tub;
   private readonly ducks: InstancedMesh;
   private readonly lanterns: InstancedMesh;
+  private readonly hoods: InstancedMesh;
+  private readonly glows: InstancedMesh;
   private readonly cords: InstancedMesh;
   private readonly seats: { at: Vector3; yaw: number; phase: number }[] = [];
   /** The middle of the water, where the flock ends up. */
@@ -38,11 +40,17 @@ export class HomeRide {
     this.tub = bathtub(rubber);
     this.tub.water.scale.y = DEPTH;
     this.ducks = new InstancedMesh(new BufferGeometry(), rubber, LOST);
-    this.lanterns = new InstancedMesh(new SphereGeometry(0.42, 14, 10).scale(1, 1.25, 1), new MeshBasicMaterial(), LOST);
+    // A paper lantern: warm light under a dark hood, and the air lit round it.
+    this.lanterns = new InstancedMesh(new SphereGeometry(0.46, 16, 12).scale(1, 1.15, 1), new MeshBasicMaterial({ color: 0xffc457 }), LOST);
+    this.hoods = new InstancedMesh(new ConeGeometry(0.5, 0.36, 14).translate(0, 0.56, 0), new MeshBasicMaterial({ color: 0x2a1650 }), LOST);
+    this.glows = new InstancedMesh(new SphereGeometry(1.15, 16, 12), new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: 'varying float f; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelViewMatrix * instanceMatrix) * normal); f = max(0.0, dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float f; void main(){ gl_FragColor = vec4(vec3(1.0, 0.66, 0.2) * f * f * 0.55, 1.0); }',
+    }), LOST);
     this.cords = new InstancedMesh(new CylinderGeometry(0.03, 0.03, 1, 5), new MeshBasicMaterial({ color: 0x2a1650 }), LOST);
-    for (const mesh of [this.ducks, this.lanterns, this.cords]) { mesh.frustumCulled = false; mesh.count = 0; }
-    for (let i = 0; i < LOST; i++) this.lanterns.setColorAt(i, new Color([0xfff1a8, 0xffb25c, 0x9dfff0, 0xff9fd8][i % 4]!));
-    this.group.add(this.tub.group, this.ducks, this.lanterns, this.cords);
+    for (const mesh of [this.ducks, this.lanterns, this.hoods, this.glows, this.cords]) { mesh.frustumCulled = false; mesh.count = 0; }
+    this.group.add(this.tub.group, this.ducks, this.lanterns, this.hoods, this.glows, this.cords);
     this.group.visible = false;
   }
 
@@ -77,10 +85,11 @@ export class HomeRide {
       // Small at both ends of the way, so none is seen to vanish.
       const size = Math.min(1, up * 6, (1 - up) * 6);
       this.ducks.setMatrixAt(i, this.m.makeRotationY(seat.yaw).scale(this.v.setScalar(1.15 * size)).setPosition(seat.at.x + sway, y, seat.at.z));
-      this.lanterns.setMatrixAt(i, this.m.makeScale(size, size, size).setPosition(seat.at.x + sway * 1.6, y + 3.1 * size, seat.at.z));
+      this.m.makeScale(size, size, size).setPosition(seat.at.x + sway * 1.6, y + 3.1 * size, seat.at.z);
+      for (const mesh of [this.lanterns, this.hoods, this.glows]) mesh.setMatrixAt(i, this.m);
       this.cords.setMatrixAt(i, this.m.makeScale(size, 1.6 * size, size).setPosition(seat.at.x + sway * 1.3, y + 1.9 * size, seat.at.z));
     });
-    for (const mesh of [this.ducks, this.lanterns, this.cords]) { mesh.count = this.seats.length; mesh.instanceMatrix.needsUpdate = true; }
+    for (const mesh of [this.ducks, this.lanterns, this.hoods, this.glows, this.cords]) { mesh.count = this.seats.length; mesh.instanceMatrix.needsUpdate = true; }
   }
 
   /**
