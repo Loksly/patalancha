@@ -422,7 +422,7 @@ export class GameView {
       const parts = show.parts;
       this.forge.order(['tubGlass'], parts.glass);
       this.forge.order(['tubRim'], parts.rim);
-      this.forge.order(['duck', 'classic', 'mid'], parts.ducklings);
+      this.forge.order(['duck', this.skin, 'mid'], parts.ducklings);
       this.forge.order(['sledder', this.skin], parts.duck);
       this.forge.finish();
     }
