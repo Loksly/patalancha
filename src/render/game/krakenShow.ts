@@ -10,6 +10,8 @@ import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
 import type { Fx } from '../fx';
 import { EYE, LIE, type KrakenPiece } from '../krakenModels';
+import { TUB } from '../tub';
+import { FLOOR } from './cascade';
 import type { WaterField } from '../water';
 import { Puppet, stand, type Arm, type Look } from './kraken';
 import { smooth, type Offset } from './track';
@@ -64,11 +66,16 @@ export class KrakenShow {
   private hit = 1;
   private greeting = 0;
   private leaving = 0;
+  /** Seconds since the level was won, which is how long the camera has been on its way to the tub. */
+  private won = 0;
+  /** In the river the channel goes on, and there is no tub to wait by. */
+  private endless = false;
   private pop = 0;
   private held = 0;
   private freed = 0;
   private arms = '';
   private bounce = 0;
+  private readonly seat = new Vector3();
 
   constructor(forge: Forge, private readonly water: WaterField) {
     // All of him is ordered at once, but in the background: only the level he is in waits for him.
@@ -127,7 +134,7 @@ export class KrakenShow {
   }
 
   load(): void {
-    this.cut = this.mussed = this.aghast = this.greeting = this.leaving = this.pop = this.held = this.freed = this.bounce = 0;
+    this.won = this.cut = this.mussed = this.aghast = this.greeting = this.leaving = this.pop = this.held = this.freed = this.bounce = 0;
     this.arms = '';
     this.flying.length = this.loose.length = 0;
     for (const l of this.lying) Object.assign(l, { of: null, hurt: 0, gone: 0 });
@@ -136,11 +143,15 @@ export class KrakenShow {
 
   depart(): void { this.leaving = LEAVING; }
 
-  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean): void {
+  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean, endless = false): void {
+    this.endless = endless;
     const boss = game.boss;
     if (!boss || boss.id !== 'hairkraken' || boss.mood === 'waiting' || (boss.mood === 'beaten' && this.leaving <= 0)) { this.group.visible = false; return; }
     this.group.visible = true;
-    if (boss.mood === 'beaten') this.leaving -= dt;
+    // Once in the tub the party has no end, and he stays for it.
+    const home = boss.mood === 'beaten' && !endless && game.phase === 'won';
+    if (home) this.won += dt;
+    else if (boss.mood === 'beaten') this.leaving -= dt;
     const x = boss.x + at.x, y = at.y, z = -boss.s, still = calm ? 0 : time;
     this.body.position.set(x, y, z);
     this.target.set(x, y + 3, z + 0.5);
@@ -383,7 +394,15 @@ export class KrakenShow {
     const u = clamp((t - 2) / 0.8), back = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2;
     // Up out of the foam and then ahead of the flock, high enough to be seen over it.
     const rise = smooth((t - 2.8) / 1.2) * 3;
-    this.pompom.position.set(x, y - 2.5 + 2.5 * back + rise + (calm ? 0 : Math.sin(still * 2) * 0.15), Math.min(z + 1, -(game.flock.s + 14)));
-    this.pompom.rotation.set(0, 0, calm ? 0 : Math.sin(still * 1.4) * 0.08);
+    const bob = calm ? 0 : Math.sin(still * 2) * 0.15;
+    // Near the finish he floats up over the banner, or it would cut his face; once the ducks fall he goes
+    // to the side of the tub, out of their way, and turns round with the camera to watch them.
+    const high = this.endless ? 0 : smooth((game.flock.s - (game.level.length - 34)) / 14);
+    const turn = smooth(this.won / 1.5);
+    const along = Math.max(-z - 1, game.flock.s + 14);
+    this.pompom.position.set(x, y - 2.5 + 2.5 * back + rise + bob + 3.2 * high, -(this.endless ? along : Math.min(along, game.level.length)))
+      .lerp(this.seat.set(x - TUB.width / 2 - 0.3, y + FLOOR + TUB.height + bob, -(game.level.length + 7)), turn);
+    this.pompom.rotation.set(0, Math.PI * turn, calm ? 0 : Math.sin(still * 1.4) * 0.08);
+    this.pompom.scale.setScalar(1 - 0.35 * turn);
   }
 }

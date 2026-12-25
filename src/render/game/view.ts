@@ -751,7 +751,7 @@ export class GameView {
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
-    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion, !!this.aside);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
