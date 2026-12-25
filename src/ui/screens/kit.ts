@@ -84,9 +84,12 @@ export function button(label: string | Node, cls: string, onclick: () => void, a
 
 export const main = <T extends HTMLElement>(el: T): T => { el.dataset.main = ''; return el; };
 
-/** Title row with the way back, and whatever belongs at the right end of it. */
-export function header(title: string, onBack: () => void, right?: Node): HTMLElement {
-  return h('header', {}, button('‹', 'back', onBack, { 'aria-label': t('back') }), h('h2', {}, title), right ?? h('span', { class: 'spacer' }));
+/**
+ * Title row with the way back, and whatever belongs at the right end of it.
+ * `aside`: more of the title, for a phone on its side, where it has no line of its own.
+ */
+export function header(title: string, onBack: () => void, right?: Node, aside?: string): HTMLElement {
+  return h('header', {}, button('‹', 'back', onBack, { 'aria-label': t('back') }), h('h2', {}, title, ...(aside ? [h('small', { class: 'aside' }, aside)] : [])), right ?? h('span', { class: 'spacer' }));
 }
 
 export const pearls = (n: number): HTMLElement => h('span', { class: 'balance', 'aria-label': `${n} ${t('pearls')}` }, h('i', { class: 'pearl-icon' }), String(n));

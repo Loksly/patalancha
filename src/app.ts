@@ -5,7 +5,7 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { levelOf, readChallenge, targetOf } from './ghost/challenge';
-import { courseOf } from './levels/courses';
+import { built, courseOf } from './levels/courses';
 import { beats, ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
@@ -79,6 +79,10 @@ export class App {
   private readonly screens: Screens;
   private quality!: AutoQuality;
   private qualityPref = '';
+  /** Settings changed on their own, to be put in place just before a frame is drawn. */
+  private regrade = false;
+  /** Whether a change of size has left the canvas empty: the next frame has to be drawn. */
+  private wiped = false;
   private hudLang = '';
   private readonly skip = h('div', { class: 'skip', hidden: '' });
   private readonly toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite', hidden: '' });
@@ -198,8 +202,13 @@ export class App {
       this.say(t(got === 'broken' ? 'dare.broken' : 'dare.newer'));
       return;
     }
-    this.incoming = { level, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(level) };
-    this.screens.challenge(this.incoming);
+    const show = (made: Level) => {
+      this.incoming = { level: made, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(made) };
+      this.screens.challenge(this.incoming);
+    };
+    // Whether it has changed since can only be told once it is built.
+    if (built(level)) show(level);
+    else this.afterPart(WORLD_PARTS[level.world as World], () => show(levelOf(got.target, LEVELS)!));
   }
 
   /** Ask for a part that is wanted now. False if it cannot be had, and then the player is told. */
@@ -297,7 +306,7 @@ export class App {
     const pref = this.forced ?? s.quality;
     if (pref !== this.qualityPref) {
       this.qualityPref = pref;
-      this.quality = new AutoQuality(() => this.applyQuality(), pref === 'auto' ? deviceQuality() : pref, pref !== 'auto', devicePixelRatio || 1);
+      this.quality = new AutoQuality(() => { this.regrade = true; }, pref === 'auto' ? deviceQuality() : pref, pref !== 'auto', devicePixelRatio || 1);
       if (this.view) this.applyQuality();
     }
     if (!this.view) return;
@@ -312,6 +321,7 @@ export class App {
 
   private applyQuality(): void {
     if (!this.view) return;
+    this.regrade = false;
     this.view.setQuality(this.quality.level);
     this.resize();
   }
@@ -320,6 +330,7 @@ export class App {
     if (!this.view) return;
     const w = innerWidth, height = innerHeight;
     this.view.resize(w, height, this.quality.ratio);
+    this.wiped = true;
     // A swipe across most of the narrow side covers the whole channel.
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
@@ -392,9 +403,21 @@ export class App {
       else this.slide(run.rank, run.n);
       return;
     }
+    // A course of a later world is made by that world's part, which may not have arrived.
+    if (!built(run.level)) return this.afterPart(WORLD_PARTS[run.level.world as World], () => this.next());
     this.offered = run.level;
     this.kinds.set(run.level, run.kind);
     this.choose(run.level);
+  }
+
+  /** Wait for a part where the player is, and carry on unless they have gone elsewhere. */
+  private afterPart(part: PartName, then: () => void): void {
+    const visit = this.screens.wait();
+    void this.need(part).then((ok) => {
+      if (visit !== this.screens.visit) return;
+      if (ok) then();
+      else this.screens.idle();
+    });
   }
 
   /** Before tactics exist there is nothing to prepare: straight into the water. */
@@ -739,8 +762,11 @@ export class App {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
       this.controls.poll(this.mode === 'play' && !this.ride ? this.game : null, dt, this.mode === 'play' && this.ride ? EDGE : 0);
+      // Before drawing and never after, or the player would see the emptied canvas flash.
+      if (this.regrade) this.applyQuality();
       // Nothing is drawn or simulated behind the menu until its shaders are built.
-      rest = this.covered() && !rest;
+      rest = this.covered() && !rest && !this.wiped;
+      this.wiped = false;
       owed += dt;
       if (!rest && !this.hidden3d()) {
         if (this.view.ready || this.mode !== 'menu') this.frame(Math.min(0.1, owed));
