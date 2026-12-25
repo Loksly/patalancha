@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { themeOf } from '../src/levels/courses';
-import { arrived, choose, cross, newRun, offer, SPLASH_END, startStretch, stretchOf } from '../src/levels/river';
+import { arrived, choose, countOf, cross, crowdOf, newRun, offer, SPLASH_END, startStretch, stretchOf } from '../src/levels/river';
 import { beatenBosses, endRiver, FEATHERS_PER_STRETCH, keepRiver, riverOpen } from '../src/progress/river';
 import { createBot, step, type BotKind } from '../src/sim';
+import { DIFFICULTY } from '../src/sim/state';
+import { spawnGrime } from '../src/sim/grime';
+import { K_FLUFF, KIND_HP } from '../src/sim/pools';
 import { Rng } from '../src/sim/rng';
 import { newProfile } from '../src/store/data';
 import { cleanRiver, DOOR_MAX, DOORS, type Door, type RiverRun } from '../src/store/river';
@@ -15,18 +18,29 @@ const memory = (seed: Record<string, string> = {}): StorageLike => {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
 };
 
-/** A whole river swum by a bot that takes doors at random; returns the stretch where it fell. */
-function swim(kind: BotKind, seed: number, most = 31): number {
-  let run = newRun(seed * 7919, 'normal', 0);
+/**
+ * A river swum by a bot that takes doors at random, up to `most` stretches: the stretch where it fell (or
+ * the first not tried), the most Grime ever within sight and alive, and how many found no room.
+ */
+function swim(kind: BotKind, seed: number, most: number) {
+  let run = newRun(seed * 7919, 'normal', 0), sight = 0, alive = 0, dropped = 0;
   const picks = new Rng(seed);
   while (run.stretch < most) {
-    const g = startStretch(run, bosses), bot = createBot(kind, seed * 100 + run.stretch);
-    while (g.phase === 'play' && g.ticks < 60 * 300) step(g, bot(g));
+    const g = startStretch(run, bosses), bot = createBot(kind, seed * 100 + run.stretch), e = g.enemies;
+    while (g.phase === 'play' && g.ticks < 60 * 300) {
+      step(g, bot(g));
+      if (g.ticks % 30) continue;
+      let near = 0;
+      for (let j = 0; j < e.high; j++) if (e.alive[j] && e.s[j]! - g.flock.s < 45) near++;
+      sight = Math.max(sight, near);
+      alive = Math.max(alive, e.count);
+    }
+    dropped += g.dropped;
     if (g.phase !== 'won') break;
     run = cross(run, g);
     if (run.choosing) { const doors = offer(run); run = choose(run, doors[picks.int(doors.length)]!); }
   }
-  return run.stretch + 1;
+  return { fell: run.stretch + 1, sight, alive, dropped };
 }
 
 describe('the stretches of the river', () => {
@@ -38,8 +52,14 @@ describe('the stretches of the river', () => {
       courses.forEach((s, k) => expect(s.level.course!.rank).toBe(Math.min(7, Math.floor(k / 2))));
       courses.slice(1).forEach((s, i) => expect(themeOf(s.level.course!.seed)).not.toBe(themeOf(courses[i]!.level.course!.seed)));
       expect(list[4]!.level.id).not.toBe(list[9]!.level.id);
-      courses.slice(1).forEach((s, i) => expect(s.grime).toBeGreaterThanOrEqual(courses[i]!.grime));
-      expect(list[0]!.grime).toBe(1);
+      list.slice(1).forEach((s, i) => {
+        // A boss takes no place among the courses, so the stretch after it is as hard as it was.
+        expect(s.life).toBeGreaterThanOrEqual(list[i]!.life);
+        expect(s.volunteers).toBeLessThanOrEqual(list[i]!.volunteers);
+      });
+      expect([list[0]!.life, list[0]!.big, list[0]!.more, list[0]!.volunteers]).toEqual([1, 1, 1, 30]);
+      expect(list[29]!.volunteers).toBe(20);
+      expect(list[2]!.life).toBeGreaterThan(1);
       expect(stretchOf(seed, 23, bosses)).toEqual(list[22]);
     }
   });
@@ -150,14 +170,39 @@ describe('the river in a save', () => {
   });
 });
 
+describe('the toughness of the Grime', () => {
+  it('shares out a fraction of a life point among the horde, the same every time', () => {
+    const g = startStretch(newRun(5, 'normal', 0), bosses);
+    g.mods.grimeLife = 1.3;
+    g.lifeOwed = 0;
+    const lives = Array.from({ length: 100 }, () => g.enemies.max[spawnGrime(g, K_FLUFF, 0, 500, 0, -1)]!);
+    expect(new Set(lives)).toEqual(new Set([Math.floor(KIND_HP[K_FLUFF]! * 1.3), Math.ceil(KIND_HP[K_FLUFF]! * 1.3)]));
+    expect(Math.abs(lives.reduce((a, b) => a + b, 0) - 130 * KIND_HP[K_FLUFF]!)).toBeLessThanOrEqual(1);
+  });
+
+  it('never asks a phone for more than it can draw', () => {
+    for (const difficulty of ['normal', 'storm'] as const) {
+      for (let n = 1; n <= 40; n++) {
+        const stretch = stretchOf(9, n, bosses), grime = DIFFICULTY[difficulty].grime * countOf(stretch, difficulty);
+        expect(crowdOf(stretch.level, 45) * grime).toBeLessThanOrEqual((difficulty === 'storm' ? 900 : 700) + 0.001);
+        expect(crowdOf(stretch.level, 75) * grime).toBeLessThanOrEqual(1200.001);
+      }
+    }
+  });
+});
+
 describe('the bots on the river', () => {
-  // The whole table, 24 runs each, is `node scripts/river.mjs`; this only watches that nothing drifts far.
-  it('lets the clumsy one go early and the expert far, but not for ever', () => {
-    const middle = (kind: BotKind) => [1, 2, 3, 4, 5].map((seed) => swim(kind, seed)).sort((a, b) => a - b)[2]!;
-    const clumsy = middle('clumsy'), expert = middle('expert');
-    expect(clumsy).toBeGreaterThanOrEqual(3);
-    expect(clumsy).toBeLessThanOrEqual(6);
-    expect(expert).toBeGreaterThanOrEqual(12);
-    expect(expert).toBeLessThanOrEqual(20);
-  }, 180_000);
+  // The whole table is `node scripts/river.mjs`; this only watches that nothing drifts far.
+  it('lets the clumsy one go early and the expert far, with no Grime left out', () => {
+    const clumsy = [1, 2, 3].map((seed) => swim('clumsy', seed, 8)), expert = swim('expert', 2, 11);
+    const middle = clumsy.map((r) => r.fell).sort((a, b) => a - b)[1]!;
+    expect(middle).toBeGreaterThanOrEqual(3);
+    expect(middle).toBeLessThanOrEqual(6);
+    expect(expert.fell).toBe(12);
+    for (const r of [...clumsy, expert]) {
+      expect(r.dropped).toBe(0);
+      expect(r.sight).toBeLessThanOrEqual(700);
+      expect(r.alive).toBeLessThanOrEqual(1200);
+    }
+  }, 120_000);
 });

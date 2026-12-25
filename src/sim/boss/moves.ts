@@ -1,5 +1,6 @@
 /** What every boss shares: changing mood, and sending in the gates and the gunk that rebuild the flock. */
-import { K_GUNK, KIND_HP } from '../pools';
+import { spawnGrime } from '../grime';
+import { K_GUNK } from '../pools';
 import { materialise, type Game } from '../state';
 import type { Op } from '../types';
 import { hordeLayout } from '../world';
@@ -27,7 +28,7 @@ export function sendGifts(g: Game, b: Boss, help = 0): void {
   }
   const n = b.phase === 1 ? 100 : 150;
   hordeLayout({ t: 'horde', s: b.s - 2, x: 0, w: 7.5, n, kind: 'gunk' }, 1, g.rng, (_kind, x, at, phase) => {
-    const i = g.enemies.spawn(K_GUNK, x, at, KIND_HP[K_GUNK], phase, -1);
+    const i = spawnGrime(g, K_GUNK, x, at, phase, -1);
     if (i >= 0) g.enemies.awake[i] = 1;
   });
 }
