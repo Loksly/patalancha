@@ -1,0 +1,107 @@
+/**
+ * The endless river (design §4.3): a chain of stretches, each an approved course or a beaten boss and each
+ * a game of its own, with a lock between them that keeps what has been brought to safety. Pure: everything
+ * about a stretch comes out of the run's seed and its number, so a run can be left and taken up again.
+ * The courses are only read.
+ */
+import { addRole, layout } from '../sim/flock';
+import { Rng } from '../sim/rng';
+import { avalancheNeed, createGame, type Game } from '../sim/state';
+import { tacticModifiers, tacticsOf } from '../sim/tactics';
+import type { Level, RoleId, UpgradeId } from '../sim/types';
+import { DOOR_MAX, DOORS, type Door, type RiverRun } from '../store/river';
+import { APPROVED } from './courses/approved';
+import { courseOf, RANK_COUNT, themeOf } from './courses';
+
+/** Two stretches of each rank, from Egg to Legend. */
+export const PER_RANK = 2;
+const CLIMB = PER_RANK * RANK_COUNT;
+export const BOSS_EVERY = 5;
+/** Past the Legend's two, how much tougher the Grime gets with each course. */
+export const RAMP = 0.15;
+/** In Splash the flock never runs out, so the river there ends, with a party. */
+export const SPLASH_END = 10;
+/** Only the first courses of each rank: the lists grow at their end, and a run left half way must not move. */
+const COURSES = 21;
+
+export interface Stretch {
+  /** 1 for the first. */
+  n: number;
+  level: Level;
+  boss: boolean;
+  /** How much tougher than usual its Grime is. */
+  grime: number;
+}
+
+/** The course of the `k`-th stretch that is not a boss, never of the theme of the one before. */
+function courseAt(seed: number, k: number): Level {
+  let theme = '', course = [0, 0];
+  for (let i = 0; i <= k; i++) {
+    const rank = Math.min(RANK_COUNT - 1, Math.floor(i / PER_RANK)), list = APPROVED[rank]!;
+    let at = new Rng(Math.imul(seed ^ 0x51a1, 2654435761) + i).int(COURSES);
+    while (themeOf(list[at]![0]) === theme) at = (at + 1) % COURSES;
+    theme = themeOf(list[at]![0]);
+    course = [rank, list[at]![0]];
+  }
+  return courseOf(course[0]!, course[1]!);
+}
+
+/** The `n`-th stretch. `bosses` are the levels of the bosses already beaten, in the order of the list. */
+export function stretchOf(seed: number, n: number, bosses: readonly Level[]): Stretch {
+  const fights = bosses.length ? Math.floor(n / BOSS_EVERY) : 0, boss = bosses.length > 0 && n % BOSS_EVERY === 0;
+  const k = boss ? n - fights : n - fights - 1, grime = 1 + RAMP * Math.max(0, k - CLIMB + 1);
+  return { n, boss, grime, level: boss ? bosses[(fights - 1) % bosses.length]! : courseAt(seed, k) };
+}
+
+const left = (picks: readonly Door[], p: Door): boolean => picks.filter((q) => q === p).length < DOOR_MAX[p];
+
+/** The two golden doors of the lock after stretch `n`: never the same, never one that cannot go higher. */
+export function offer(run: Pick<RiverRun, 'seed' | 'stretch' | 'picks' | 'tactics'>): Door[] {
+  const rng = new Rng(Math.imul(run.seed ^ 0x10c4, 2654435761) + run.stretch);
+  // A tactic may do without umbrellas, which would make that door an empty one.
+  const umbrellas = tacticModifiers(tacticsOf(run.tactics)).umbrellas;
+  const pool = DOORS.filter((p) => left(run.picks, p) && (p !== 'umbrella' || umbrellas));
+  const doors: Door[] = [];
+  while (doors.length < 2 && pool.length) doors.push(pool.splice(rng.int(pool.length), 1)[0]!);
+  return doors;
+}
+
+const isUpgrade = (p: Door): p is UpgradeId => p === 'rate' || p === 'range' || p === 'damage' || p === 'pierce';
+
+/** Into the next stretch: new volunteers, with everything the locks have given. */
+export function startStretch(run: RiverRun, bosses: readonly Level[]): Game {
+  const stretch = stretchOf(run.seed, run.stretch + 1, bosses);
+  const modifiers = tacticModifiers(tacticsOf(run.tactics));
+  modifiers.grimeHp *= stretch.grime;
+  const g = createGame(stretch.level, { difficulty: run.difficulty, modifiers });
+  for (const pick of run.picks) {
+    if (!isUpgrade(pick)) addRole(g, pick satisfies RoleId, 1);
+    else if (pick === 'rate') g.flock.rate *= 1.2;
+    else if (pick === 'range') g.flock.range *= 1.2;
+    else if (pick === 'damage') g.flock.damage++;
+    else g.flock.pierce++;
+  }
+  g.charge = Math.min(run.charge, avalancheNeed(g));
+  layout(g, true);
+  g.events.clear();
+  return g;
+}
+
+export const newRun = (seed: number, difficulty: RiverRun['difficulty'], tactics: number): RiverRun =>
+  ({ seed: seed >>> 0, stretch: 0, safe: 0, picks: [], choosing: false, charge: 0, pearls: 0, difficulty, tactics });
+
+/** A stretch swum: its ducks reach the bank, and a door waits. */
+export function cross(run: RiverRun, g: Game): RiverRun {
+  const next: RiverRun = {
+    ...run, stretch: run.stretch + 1, safe: run.safe + Math.round(g.flock.n),
+    charge: Math.round(g.charge), pearls: run.pearls + Math.round(g.pearlCount * g.mods.pearls),
+  };
+  next.choosing = offer(next).length > 0;
+  return next;
+}
+
+export const choose = (run: RiverRun, pick: Door): RiverRun =>
+  run.choosing && offer(run).includes(pick) ? { ...run, picks: [...run.picks, pick], choosing: false } : run;
+
+/** Whether the river has nothing more to ask: only in Splash. */
+export const arrived = (run: RiverRun): boolean => run.difficulty === 'splash' && run.stretch >= SPLASH_END;
