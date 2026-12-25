@@ -1,7 +1,7 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
 import { Color, Vector3, BufferGeometry, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
-import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
+import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
@@ -19,6 +19,7 @@ import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage'
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
+import { Whistle } from './whistle';
 import { Debris } from './debris';
 import { Falls } from './falls';
 import { hatch, HATCH_SECONDS, PLOP_AT, spiral, SPIRAL_DUCKS } from './hatch';
@@ -138,6 +139,7 @@ export class GameView {
   /** Seconds of hit-stop requested by what just happened. */
   hitStop = 0;
   reducedMotion = false;
+  private readonly whistle = new Whistle();
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality: Quality, mate: SkinId = 'classic') {
     this.stage = new Stage(canvas, BATHROOM, quality);
@@ -175,7 +177,7 @@ export class GameView {
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group, this.whistle.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -257,6 +259,7 @@ export class GameView {
     this.flashes.clear();
     this.bruteShown.clear();
     this.threw.clear();
+    this.whistle.reset();
     this.plopped.clear();
     this.told = false;
     this.hush = 0;
@@ -442,6 +445,9 @@ export class GameView {
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 2, 1.4, z + (Math.random() - 0.5) * 2, GOLD);
         break;
       }
+      case Ev.Whistle:
+        this.whistle.blow(game.time);
+        break;
       case Ev.Lob:
         this.threw.set(e.id, game.time);
         fx.sparkle(x, 2.2, z, GOLD);
@@ -747,7 +753,7 @@ export class GameView {
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 3 : 0.9);
     const wall = this.scenes?.wall?.(s, fx);
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + 1.6, -s + over, camera, this.forks.boards());
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + (f.n && game.bodies.role.subarray(0, game.bodies.count).includes(3) ? 3.1 : 1.6), -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
     game.baths.forEach((bath, k) => {
@@ -882,7 +888,8 @@ export class GameView {
   }
 
   private drawGrime(game: Game, alpha: number, fx: number, s: number): void {
-    const e = game.enemies, time = this.time;
+    const e = game.enemies, time = this.time, heard = game.bodies.role.subarray(0, game.bodies.count).includes(3), here = this.at(s);
+    this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion);
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
@@ -908,10 +915,18 @@ export class GameView {
       const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
-      const high = ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
-      herd.put(x, y + high, z, yaw, 0, Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
+      // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
+      const scared = heard && moving && Math.hypot(e.x[i]! - game.flock.x, es - game.flock.s) < WHISTLE_REACH;
+      const lean = scared ? -0.45 : 0, shake = scared && !this.reducedMotion ? Math.sin(time * 30 + p) * 0.14 : 0;
+      const high = scared ? 0 : ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = scared ? 0.82 : ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
+      herd.put(x, y + high, z, yaw, lean, scared ? shake : Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
+      // Every other one wears the face: all of them would be a wall of eyes.
+      if (scared && i % 2 === 0) this.whistle.scare(x, y + size * 0.52, z + size * 0.5, size * 1.15);
+      // The wake of the skid, thrown up in front of the flock's side of it.
+      if (scared && (i + this.frameCount) % 17 === 0) this.stage.field.foam(x, z - 0.4, 0.3, 0.09);
     }
+    this.whistle.commit();
   }
 
   /** The Grime waiting down a path that does not exist in the sim: it only stands there and bobs. */
