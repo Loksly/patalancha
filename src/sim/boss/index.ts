@@ -32,6 +32,9 @@ export const SWEEP_FROM = 0.6;
 /** Boss whirlpools go away by themselves. */
 const fading = new WeakMap<Hazard, number>();
 
+/** Told with the big moments to whoever voices them: 1 for Pelukraken, who has noises of his own. */
+const own = (b: Boss): number => (b.id === 'hairkraken' ? 1 : 0);
+
 export function updateBoss(g: Game): void {
   const b = g.boss;
   if (!b || b.mood === 'beaten') return;
@@ -44,7 +47,7 @@ export function updateBoss(g: Game): void {
     if (g.flock.s >= b.stop - RISE_AT) {
       enter(b, 'entering');
       if (b.id === 'grease') greaseRise(g, b);
-      g.events.push(Ev.BossEnter, b.x, b.s);
+      g.events.push(Ev.BossEnter, b.x, b.s, own(b));
     }
     return;
   }
@@ -57,7 +60,7 @@ export function updateBoss(g: Game): void {
       if (b.id === 'grease') greaseRage(g, b);
       if (b.id === 'hairkraken') hairRage(b);
       enter(b, 'rage');
-      g.events.push(Ev.BossRage, b.x, b.s);
+      g.events.push(Ev.BossRage, b.x, b.s, own(b));
       return;
     }
   }
@@ -166,7 +169,7 @@ function die(g: Game, b: Boss): void {
   b.tangled = 0;
   for (const gate of g.gates) if (gate.drift) gate.used = true;
   g.flock.invuln = DURATIONS.dying + 1;
-  g.events.push(Ev.BossDie, b.x, b.s);
+  g.events.push(Ev.BossDie, b.x, b.s, own(b));
 }
 
 /** Five blasts one after another, then everything that was with it goes too and it rains pearls. */
@@ -184,5 +187,5 @@ function perish(g: Game, b: Boss): void {
     g.pearls.push({ x: Math.sin(i * 2.4) * 3.6, s: g.flock.s + 2.5 + (i / 40) * 13 + Math.sin(i * 7.7), taken: false });
   }
   enter(b, 'beaten');
-  g.events.push(Ev.BossGone, b.x, b.s);
+  g.events.push(Ev.BossGone, b.x, b.s, own(b));
 }
