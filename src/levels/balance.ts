@@ -15,6 +15,8 @@ export interface Run {
   lip: number;
   /** Ducks lost along the way. */
   losses: number;
+  /** Grime that found no room to be born. */
+  dropped: number;
 }
 
 /** Roughly what the camera shows ahead of the flock. */
@@ -62,7 +64,7 @@ export function playLevel(level: Level, kind: BotKind, seed = 1, modifiers?: Mod
     quiet = busy(g) ? 0 : quiet + 15 * DT;
     if (quiet > lull) { lull = quiet; lullAt = g.flock.s; }
   }
-  return { won: g.phase === 'won', ducks: g.flock.n, seconds: g.ticks * DT, score: finalScore(g), reached: g.flock.s / level.length, peak, tide, lull, lullAt, lip, losses: g.flock.lost };
+  return { won: g.phase === 'won', ducks: g.flock.n, seconds: g.ticks * DT, score: finalScore(g), reached: g.flock.s / level.length, peak, tide, lull, lullAt, lip, losses: g.flock.lost, dropped: g.dropped };
 }
 
 /** How many of five random players must win each of the forgiving levels. */

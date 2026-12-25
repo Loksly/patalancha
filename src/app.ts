@@ -5,7 +5,7 @@ import { AutoQuality, deviceQuality } from './game/quality';
 import { Controls } from './game/controls';
 import { LEVELS, levelById } from './levels';
 import { levelOf, readChallenge, targetOf } from './ghost/challenge';
-import { courseOf } from './levels/courses';
+import { built, courseOf } from './levels/courses';
 import { beats, ghostKey, levelPrint, Recorder } from './ghost/recording';
 import { chosenRival, rivals, type Rival } from './ghost/rival';
 import { setLang, t, lang } from './i18n';
@@ -198,8 +198,13 @@ export class App {
       this.say(t(got === 'broken' ? 'dare.broken' : 'dare.newer'));
       return;
     }
-    this.incoming = { level, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(level) };
-    this.screens.challenge(this.incoming);
+    const show = (made: Level) => {
+      this.incoming = { level: made, run: got.run, nick: got.nick, stale: got.run.h !== levelPrint(made) };
+      this.screens.challenge(this.incoming);
+    };
+    // Whether it has changed since can only be told once it is built.
+    if (built(level)) show(level);
+    else this.afterPart(WORLD_PARTS[level.world as World], () => show(levelOf(got.target, LEVELS)!));
   }
 
   /** Ask for a part that is wanted now. False if it cannot be had, and then the player is told. */
@@ -392,9 +397,21 @@ export class App {
       else this.slide(run.rank, run.n);
       return;
     }
+    // A course of a later world is made by that world's part, which may not have arrived.
+    if (!built(run.level)) return this.afterPart(WORLD_PARTS[run.level.world as World], () => this.next());
     this.offered = run.level;
     this.kinds.set(run.level, run.kind);
     this.choose(run.level);
+  }
+
+  /** Wait for a part where the player is, and carry on unless they have gone elsewhere. */
+  private afterPart(part: PartName, then: () => void): void {
+    const visit = this.screens.wait();
+    void this.need(part).then((ok) => {
+      if (visit !== this.screens.visit) return;
+      if (ok) then();
+      else this.screens.idle();
+    });
   }
 
   /** Before tactics exist there is nothing to prepare: straight into the water. */
