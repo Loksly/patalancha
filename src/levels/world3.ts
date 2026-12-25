@@ -3,7 +3,7 @@
  * in the thick of a horde. It stays out of the list of levels until the world opens.
  */
 import type { GateItem, Level, Op } from '../sim/types';
-import { L, R, add, bomb, brush, brute, fork, gate, horde, mul, pearls, role, sign } from './helpers';
+import { L, R, add, arm, bomb, brush, brute, fork, gate, horde, mul, pearls, role, sign } from './helpers';
 
 /** A gate that slides `amp` to each side of `x`, there and back every `period` seconds; a negative `amp` starts the other way. */
 const slider = (s: number, x: number, op: Op, amp: number, period: number, extra: Partial<GateItem> = {}): GateItem => gate(s, x, op, { move: { amp, period }, ...extra });
@@ -219,5 +219,40 @@ export const LEVEL_14: Level = {
     brute(362, -1.5, 180),
     bomb(348, 2.4, 12),
     pearls(384, 0, 10, 'wave'),
+  ],
+};
+
+/** A last lap of the pool (sliding gates, an eddy, a squeeze, a choice of toys) and Pelukraken at the end. */
+export const LEVEL_18: Level = {
+  id: 18, world: 3, start: 40, length: 384, seed: 1818, stars: [75, 170], boss: 'hairkraken', bossHp: 10000,
+  items: [
+    gate(26, L, add(30), { pair: 1801 }), gate(26, R, add(20), { pair: 1801 }),
+    horde(52, 0, 6.5, 110),
+    slider(80, 0, add(40), 2.8, 5.6, { w: 4 }),
+    horde(108, -1, 6.5, 150),
+    bomb(100, 1.6, 8),
+    gate(132, L, mul(2), { pair: 1802 }), gate(132, R, add(30), { pair: 1802 }),
+    eddy(154, -1.6, 1), pearls(151, 1, 4), pearls(160, 2.6, 4),
+    horde(174, 0, 8.4, 260),
+    narrow(186, 36),
+    pearls(192, 0, 8),
+    horde(212, 0, 5, 160),
+    slider(232, 0, add(30), 2.6, 5, { w: 4 }),
+    fork(244, 54,
+      [sign('good', 'gate', 'pearls'), [
+        gate(262, 0, add(30), { w: 5 }),
+        pearls(268, 1, 8),
+        horde(280, 0, 6, 160),
+        gate(290, 0, add(25), { w: 5 }),
+      ]],
+      [sign('brave', 'big'), [
+        horde(270, 0, 8.6, 300),
+        bomb(282, -2.4, 10), bomb(284, 2.4, 10),
+        gate(292, 0, mul(2), { w: 6 }),
+      ]]),
+    horde(316, 0, 8.6, 300),
+    bomb(312, -2.3, 12), bomb(314, 2.3, 12),
+    pearls(326, 0, 8),
+    gate(334, L, arm('torpedo'), { pair: 1803 }), gate(334, R, arm('hose'), { pair: 1803 }),
   ],
 };
