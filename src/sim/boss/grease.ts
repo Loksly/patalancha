@@ -124,4 +124,4 @@ export function dentLid(g: Game, b: Boss): void {
 }
 
 /** Where to send whatever can choose its aim. */
-export const aimX = (b: Boss): number => (b.id === 'grease' && shielded(b) ? b.x - b.lid * 1.3 : b.x);
+export const aimX = (b: Boss): number => (b.id === 'grease' && shielded(b) ? b.x - b.lid * 1.3 : b.braids.length ? b.braids[0]!.x : b.x);

@@ -16,6 +16,8 @@ export const enum Ev {
   Blackout,
   /** The lifeguard blows: only heard with Grime in reach. `a` is how many carry a whistle. */
   Whistle,
+  /** A plait undone (`a` is what it took off the head) or taken back; yarn that catches the flock, and is shaken off. */
+  Braid, BraidBack, Tangle, Shake,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

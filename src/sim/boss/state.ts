@@ -3,13 +3,16 @@ import { BOSS_AHEAD, BOSS_RUNOUT } from '../constants';
 import type { BossId, Level } from '../types';
 
 /** What a boss does in turn. `gifts` sends in the gates and the gunk that rebuild the flock. */
-export type Move = 'chain' | 'drain' | 'drains' | 'gifts' | 'fork' | 'oil' | 'swap';
+export type Move = 'chain' | 'drain' | 'drains' | 'gifts' | 'fork' | 'oil' | 'swap' | 'braid' | 'tangle' | 'seq' | 'both';
 export type Mood = 'waiting' | 'entering' | 'idle' | 'tell' | 'strike' | 'open' | 'rest' | 'rage' | 'dying' | 'beaten';
 
 /** Seconds each mood lasts. Every attack is drawn on the water for `tell` seconds before it lands. */
 export const DURATIONS = { entering: 2.4, idle: 0.5, tell: 0.9, strike: 0.45, open: 2, rest: 3.2, rage: 1.5, dying: 2.8 } as const;
 
 export const BOSS_RADIUS: Record<BossId, number> = { plug: 3, grease: 2.6, hairkraken: 2.6, clog: 2.8 };
+
+/** A plait stuck in the water at lane `x`: what is left of it, and seconds since it fell. */
+export interface Braid { x: number; hp: number; max: number; age: number }
 
 export interface Boss {
   id: BossId;
@@ -44,6 +47,9 @@ export interface Boss {
   puddles: { x: number; s: number; time: number }[];
   /** Sideways course of an oiled flock, per tick. */
   skid: number;
+  /** Pelukraken only: its stuck plaits, and seconds left of the yarn round the flock. */
+  braids: Braid[];
+  tangled: number;
 }
 
 export function createBoss(level: Level, toughness: number): Boss {
@@ -51,7 +57,7 @@ export function createBoss(level: Level, toughness: number): Boss {
   return {
     id: level.boss!, hp, max: hp, x: 0, s: stop + BOSS_AHEAD, stop, phase: 1, mood: 'waiting', time: 0, step: 0,
     move: 'gifts', side: 1, marks: [], flash: 0, waveSeen: 0, bursts: 0, sent: 0,
-    lid: 0, dent: 0, bare: 0, swap: 0, puddles: [], skid: 0,
+    lid: 0, dent: 0, bare: 0, swap: 0, puddles: [], skid: 0, braids: [], tangled: 0,
   };
 }
 

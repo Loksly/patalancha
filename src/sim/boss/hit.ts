@@ -4,11 +4,14 @@ import { gainCharge } from '../combat';
 import { fireRate } from '../shooting';
 import type { Game } from '../state';
 import { covered, dentLid } from './grease';
+import { BRAID_AHEAD, braidAt, hurtBraid } from './hair';
 import { BOSS_RADIUS, vulnerable, type Boss } from './state';
 
 /** A droplet at (x, s) has reached the boss. It stops there even when it does no good. */
 export const bossInWay = (b: Boss, x: number, s: number): boolean =>
-  b.mood !== 'waiting' && b.mood !== 'dying' && b.mood !== 'beaten' && Math.hypot(x - b.x, s - b.s) < BOSS_RADIUS[b.id];
+  b.mood !== 'waiting' && b.mood !== 'dying' && b.mood !== 'beaten' && (Math.hypot(x - b.x, s - b.s) < BOSS_RADIUS[b.id]
+    // A stuck plait stands well in front of the head.
+    || (b.braids.length > 0 && s >= b.stop + BRAID_AHEAD && s < b.s && !!braidAt(b, x)));
 
 /** While the weak point shows, hits close to the middle count double. */
 export const WEAK_REACH = 1.5, WEAK_BONUS = 2;
@@ -25,11 +28,22 @@ export function hitBoss(g: Game, damage: number, cause: Cause, x: number): void 
     dentLid(g, b);
     if (g.difficulty !== 'splash') return;
   }
-  // With the fork stuck the lid is down and the whole of him is soft.
-  const weak = b.mood === 'open' && (b.id === 'grease' || Math.abs(x - b.x) < WEAK_REACH);
+  const hair = b.id === 'hairkraken';
   // Splash cannot be lost, so it cannot drag on either: a handful of ducks hits like a proper flock.
-  const mercy = g.difficulty === 'splash' ? Math.max(1, fireRate(SPLASH_FLOCK) / Math.max(1, fireRate(g.flock.n))) : 1;
-  const d = damage * (lid ? 0.5 : 1) * (weak ? WEAK_BONUS : 1) * (cause === Cause.Shot ? mercy : 1);
+  const mercy = g.difficulty === 'splash' && cause === Cause.Shot ? Math.max(1, fireRate(SPLASH_FLOCK) / Math.max(1, fireRate(g.flock.n))) : 1;
+  if (hair) {
+    // The avalanche washes over every plait and still reaches the head.
+    if (cause === Cause.Avalanche) for (const p of [...b.braids]) hurtBraid(g, b, p, damage, cause);
+    else {
+      const p = braidAt(b, x);
+      if (p) return hurtBraid(g, b, p, damage * mercy, cause);
+    }
+  }
+  // With the fork stuck the lid is down and the whole of him is soft.
+  const weak = !hair && b.mood === 'open' && (b.id === 'grease' || Math.abs(x - b.x) < WEAK_REACH);
+  // All that hair cushions the head, except in splash.
+  const soft = lid || (hair && g.difficulty !== 'splash') ? 0.5 : 1;
+  const d = damage * soft * (weak ? WEAK_BONUS : 1) * mercy;
   const removed = Math.min(d, b.hp);
   b.hp -= removed;
   b.flash = 1;
