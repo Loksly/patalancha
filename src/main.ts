@@ -26,7 +26,7 @@ async function start(): Promise<void> {
     const name = q.get('level');
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
     // The pool's levels are not in the list yet.
-    const pool = ['13', '15', '16', '17'].includes(name!) ? (await import('./levels/world3'))[`LEVEL_${name as '13' | '15' | '16' | '17'}`] : null;
+    const pool = ['13', '14', '15', '16', '17'].includes(name!) ? (await import('./levels/world3'))[`LEVEL_${name as '13' | '14' | '15' | '16' | '17'}`] : null;
     const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : pool ?? Number(name);
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
     const slide = q.get('slide')?.split('.').map(Number);
