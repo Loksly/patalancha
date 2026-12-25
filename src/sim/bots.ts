@@ -27,6 +27,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
       if (g.ticks % 240 === 0 && rng.next() < 0.4) input.formation = rng.int(3) as Formation;
       if (rng.next() < 0.004) input.avalanche = true;
       clumsyChef(g, input, rng);
+      clumsyHair(g, input, rng);
       const fork = route === undefined ? undefined : g.forks[g.choices.length];
       if (fork && fork.s - g.flock.s < 24) input.x = route ? 2.2 : -2.2;
       return input;
@@ -53,9 +54,45 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
     // Narrow is what gets a big flock clear of a sweep.
     if (boss && boss.move === 'chain' && boss.mood === 'tell' && g.flock.halfW > 2.4) input.formation = FILE;
     if (fork2 && g.flock.halfW > 1.8) input.formation = FILE;
+    if (boss?.id === 'hairkraken') minuet(g, input);
     input.avalanche = wantsAvalanche(g);
     return input;
   };
+}
+
+/** A few steps to one side of a lane or a shadow at `x`, whichever side has the room. */
+const clear = (x: number): number => Math.max(-3.6, Math.min(3.6, x > 0 ? x - 3.4 : x + 3.4));
+
+/** Pelukraken: out of the way of what is coming down, then straight back to undo it. */
+function minuet(g: Game, input: Input): void {
+  const b = g.boss!, f = g.flock;
+  if (b.mood === 'tell' || (b.mood === 'strike' && b.time < 0.1)) {
+    // Two at once leave the middle free, in file.
+    if (b.move === 'both') { input.x = 0; input.formation = FILE; }
+    else {
+      input.x = clear(b.marks[b.marks.length - 1]!);
+      // A wide flock does not get clear of a lane: narrow does.
+      if (f.halfW > 1.6) input.formation = FILE;
+    }
+  } else if (b.braids.length) {
+    // The one nearest to coming undone.
+    const p = b.braids.reduce((a, q) => (q.hp < a.hp ? q : a));
+    input.x = p.x;
+    input.formation = FILE;
+  }
+  if (b.tangled > 0) input.formation = f.formation === WEDGE ? LINE : WEDGE;
+}
+
+/** Somebody playing at random still sees plaits that size: gets out of the way half the time, and goes back for some. */
+function clumsyHair(g: Game, input: Input, rng: Rng): void {
+  const b = g.boss;
+  if (!b || b.id !== 'hairkraken' || b.mood === 'waiting' || b.mood === 'beaten') return;
+  if (g.ticks % 90 === 0 && rng.next() < 0.6) input.x = rng.range(-1.5, 1.5);
+  if (b.mood === 'tell' && b.time >= 0.4 && b.time < 0.4 + DT && rng.next() < 0.5) {
+    input.x = b.move === 'both' ? 0 : clear(b.marks[b.marks.length - 1]!);
+    if (b.move === 'both') input.formation = FILE;
+  }
+  if (b.mood === 'open' && b.time >= 0.5 && b.time < 0.5 + DT && b.braids.length && rng.next() < 0.5) input.x = b.braids[0]!.x;
 }
 
 const forkComing = (b: Game['boss']): boolean => !!b && b.move === 'fork' && (b.mood === 'tell' || (b.mood === 'strike' && b.time < 0.1));

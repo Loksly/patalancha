@@ -9,6 +9,8 @@ import type { ForkItem, LeapItem, LeapKind, Level } from '../../sim/types';
 export const BRANCH = 6.6, BEND = 18;
 /** The next stretch starts a little past the lip, under where the flock is still falling. */
 const RESUME = 0.6;
+/** A tube reaches all the way down. */
+const resume = (kind: LeapKind): number => (kind === 'tube' ? 0.96 : RESUME);
 /** Channel drawn behind the start, and past the end of a level. */
 const BEHIND = -40, PAST = 2.5;
 const NEVER = 1e7;
@@ -29,6 +31,10 @@ export const smooth = (v: number): number => { const u = clamp(v); return u * u 
 export const arc = (u: number, dy: number, hop = 2.6): number => dy * u * u + hop * Math.sin(Math.PI * u) * (1 - u);
 /** A spoon throws far higher than an edge does. */
 const HOP: Partial<Record<LeapKind, number>> = { catapult: 9 };
+/** How far to each side El Tubo snakes, and how far with less motion. */
+const SWAY = 3.2, CALM_SWAY = 1.1;
+/** Sideways bends of a tube at `u` of the way down: out one way, back and out the other. */
+const snake = (u: number, calm: boolean): number => (calm ? CALM_SWAY : SWAY) * Math.sin(u * Math.PI * 2) * smooth(u / 0.18) * smooth((1 - u) / 0.18);
 export const bendAt = (s: number, bend: number, s0: number, s1: number): number => bend * smooth((s - s0) / BEND) * (1 - smooth((s - (s1 - BEND)) / BEND));
 
 const byS = <T extends { s: number }>(a: T, b: T): number => a.s - b.s;
@@ -42,7 +48,7 @@ export class Track {
   private readonly stops: Stop[];
   private readonly end: number;
 
-  constructor(level: Level) {
+  constructor(level: Level, private readonly calm = false) {
     this.end = level.length;
     const sorted = [...level.items].sort(byS);
     this.forks = sorted.filter((i): i is ForkItem => i.t === 'fork');
@@ -64,11 +70,21 @@ export class Track {
       if (!leap) continue;
       const u = clamp((s - leap.s) / LEAP_SPAN[leap.kind]);
       x += (leap.dx ?? 0) * smooth(u);
-      y += arc(u, leap.dy ?? 0, HOP[leap.kind]);
+      // A tube is ridden, not jumped: it eases into its drop and out of it.
+      if (leap.kind === 'tube') {
+        x += snake(u, this.calm);
+        y += (leap.dy ?? 0) * smooth(u);
+      } else y += arc(u, leap.dy ?? 0, HOP[leap.kind]);
     }
     out.x = x;
     out.y = y;
     return out;
+  }
+
+  /** How far a tube has the lane bent away at `s`: the camera only follows part of it. */
+  sway(s: number, route: readonly number[]): number {
+    const flying = this.flight(s, route);
+    return flying?.leap.kind === 'tube' ? snake(flying.u, this.calm) : 0;
   }
 
   /** The leap whose gap contains `s`, if any, and how far across it. */
@@ -99,20 +115,20 @@ export class Track {
           const span = LEAP_SPAN[leap.kind];
           lips.push({ s: leap.s, x: x + side(path), y, span, kind: leap.kind });
           // The way not taken keeps a stretch of its own landing, drifting off behind its waterfall.
-          if (taken !== path) pieces.push({ x: x + side(path) + (leap.dx ?? 0), y: y + (leap.dy ?? 0), from: leap.s + span * RESUME, to: leap.s + span + 45, bend: 0, s0: 0, s1: NEVER, sibling: 0 });
+          if (taken !== path) pieces.push({ x: x + side(path) + (leap.dx ?? 0), y: y + (leap.dy ?? 0), from: leap.s + span * resume(leap.kind), to: leap.s + span + 45, bend: 0, s0: 0, s1: NEVER, sibling: 0 });
         });
         const path = taken ?? 0, leap = leaps[path];
         if (leap) {
           x += side(path) + (leap.dx ?? 0);
           y += leap.dy ?? 0;
-          from = leap.s + LEAP_SPAN[leap.kind] * RESUME;
+          from = leap.s + LEAP_SPAN[leap.kind] * resume(leap.kind);
         } else from = end;
       } else {
         const leap = stop.leap!;
         lips.push({ s: leap.s, x, y, span: LEAP_SPAN[leap.kind], kind: leap.kind });
         x += leap.dx ?? 0;
         y += leap.dy ?? 0;
-        from = leap.s + LEAP_SPAN[leap.kind] * RESUME;
+        from = leap.s + LEAP_SPAN[leap.kind] * resume(leap.kind);
       }
     }
     add({ from, to: this.end + PAST });

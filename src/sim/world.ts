@@ -1,5 +1,5 @@
 /** The things in the channel: spawning, gates, solid blocks, hazards, pearls and specialists. */
-import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT } from './constants';
+import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT, WHISTLE_EVERY, WHISTLE_PUSH, WHISTLE_REACH, WHISTLE_SPLIT, WHISTLE_CROWD } from './constants';
 import { detonate, enemyRadius, explode } from './combat';
 import { Cause, Ev } from './events';
 import { spawnGrime } from './grime';
@@ -9,6 +9,7 @@ import { DIFFICULTY, type Game, type Gate, type Horde } from './state';
 import { Rng } from './rng';
 import type { HordeItem, Op, UpgradeId } from './types';
 import { pickWeapon } from './weapons';
+import { edgeAt } from './narrow';
 
 /** Spacing of a horde: across and along. */
 const HORDE_GAP = 0.57, HORDE_ROW = 0.55;
@@ -19,7 +20,7 @@ export function spawn(g: Game): void {
     const item = g.pending[g.cursor++]!;
     if (item.t === 'brute') {
       const i = e.spawn(K_BRUTE, item.x, item.s, Math.round(item.hp * scale * g.mods.bigLife), 0, -1);
-      if (i >= 0) g.brutes.push(i);
+      if (i >= 0) { g.brutes.push(i); e.hold[i] = item.hold ? 1 : 0; }
       else g.dropped++;
     } else if (item.t === 'horde') spawnHorde(g, item, scale);
   }
@@ -31,7 +32,8 @@ function spawnHorde(g: Game, item: HordeItem, scale: number): void {
   g.hordes.push(horde);
   const seed = g.seeds.get(item);
   hordeLayout(item, scale, seed === undefined ? g.rng : new Rng(seed), (kind, x, s, phase) => {
-    spawnGrime(g, kind, x, s, phase, door);
+    const edge = edgeAt(g.narrows, s);
+    spawnGrime(g, kind, Math.max(-edge, Math.min(edge, x)), s, phase, door);
   });
 }
 
@@ -71,6 +73,8 @@ export function openDoors(g: Game): void {
 export function moveEnemies(g: Game): void {
   const e = g.enemies, f = g.flock;
   const whistles = roleCount(g, 3), slow = [1, 0.75, 0.6, 0.5][whistles]!;
+  // How much Grime the whistle can hear, and how near the nearest of it is.
+  let heard = 0, nearest = Infinity;
   for (let i = 0; i < e.high; i++) {
     if (!e.alive[i]) continue;
     e.px[i] = e.x[i]!; e.ps[i] = e.s[i]!;
@@ -90,10 +94,13 @@ export function moveEnemies(g: Game): void {
     }
     const kind = e.kind[i]!, brute = kind === K_BRUTE;
     let speed = brute ? 1.2 + 1.2 * (1 - e.hp[i]! / e.max[i]!) : KIND_SPEED[kind]!;
-    if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < 8) speed *= slow;
+    if (whistles) {
+      const d = Math.hypot(e.x[i]! - f.x, ahead);
+      if (d < WHISTLE_REACH) { speed *= slow; if (!brute) { heard++; nearest = Math.min(nearest, d); } }
+    }
     if (e.slow[i]! > 0) { e.slow[i]! -= DT; speed *= 0.5; }
     let dx = 0;
-    if (ahead < HOMING_AT && ahead > -1) {
+    if (ahead < HOMING_AT && ahead > -1 && !e.hold[i]) {
       // Each one aims at its own spot in the flock, so a horde spreads instead of forming a queue.
       const aim = f.x + (brute ? 0 : Math.sin(e.phase[i]! * 3.7) * f.halfW * 0.8);
       dx = Math.max(-1, Math.min(1, aim - e.x[i]!)) * (brute ? 1.1 : speed * 0.75);
@@ -102,9 +109,22 @@ export function moveEnemies(g: Game): void {
     let ds = -speed;
     // A brute holds its ground against the flock instead of swimming through it.
     if (brute && ahead > 0 && ahead < enemyRadius(g, i) + f.halfD * 0.8 && Math.abs(e.x[i]! - f.x) < enemyRadius(g, i) + f.halfW * 0.6) ds = 0;
-    e.x[i] = Math.max(-EDGE, Math.min(EDGE, e.x[i]! + (dx + e.kx[i]!) * DT));
+    const edge = g.narrows.length ? edgeAt(g.narrows, e.s[i]!) : EDGE;
+    e.x[i] = Math.max(-edge, Math.min(edge, e.x[i]! + (dx + e.kx[i]!) * DT));
     e.s[i] = e.s[i]! + (ds + e.ks[i]!) * DT;
     e.kx[i]! *= 0.9; e.ks[i]! *= 0.9;
+  }
+  f.blast -= DT;
+  // It waits for a crowd worth blowing at, or for one about to touch.
+  if (f.blast <= 0 && (heard >= WHISTLE_CROWD || nearest < WHISTLE_REACH / 2)) {
+    f.blast = WHISTLE_EVERY;
+    // The blast parts the Grime down the middle, so there is a way through.
+    for (let i = 0; i < e.high; i++) {
+      if (!e.alive[i] || e.kind[i] === K_BRUTE || e.door[i]! >= 0 || Math.hypot(e.x[i]! - f.x, e.s[i]! - f.s) >= WHISTLE_REACH) continue;
+      e.kx[i]! += e.x[i]! < f.x ? -WHISTLE_SPLIT : WHISTLE_SPLIT;
+      e.ks[i]! += WHISTLE_PUSH;
+    }
+    g.events.push(Ev.Whistle, f.x, f.s, whistles);
   }
 }
 
@@ -205,9 +225,13 @@ export function updateBlocks(g: Game): void {
   }
 }
 
+/** How far an eddy drags the flock off where it is steered, how fast it takes hold and how fast it lets go. */
+const SWEEP = 2.4, SWEEP_GRAB = 9, SWEEP_EASE = 1.4;
+
 export function updateHazards(g: Game): void {
   const b = g.bodies, f = g.flock;
   for (let i = 0; i < b.count; i++) if (b.guard[i]! > 0) b.guard[i]! -= DT;
+  f.sweep -= Math.sign(f.sweep) * Math.min(Math.abs(f.sweep), SWEEP_EASE * DT);
   for (const h of g.hazards) {
     const ahead = h.s - f.s;
     if (h.wait > 0) h.wait -= DT;
@@ -215,6 +239,9 @@ export function updateHazards(g: Game): void {
     if (h.type === 'drain') {
       const d = Math.hypot(f.x - h.x, ahead);
       if (d < h.r) f.x += Math.sign(h.x - f.x) * Math.min(Math.abs(h.x - f.x), (1 - d / h.r) * 4 * g.mods.hazard * DT);
+      const spin = h.item.spin;
+      // Only the rim drags: dead centre is just a drain, and well clear of it nothing happens.
+      if (spin && d > h.r * 0.5 && d < h.r * 1.3) f.sweep = Math.max(-SWEEP, Math.min(SWEEP, f.sweep + spin * SWEEP_GRAB * DT));
     }
     for (let i = b.count - 1; i >= 0; i--) {
       if (i >= b.count) continue;

@@ -10,7 +10,7 @@ import { Rng } from './rng';
 import { ENEMY_CAP } from './constants';
 import { noArm, Toys, type Arm } from './weapons/state';
 import { LEAP_SPAN } from './spans';
-import type { BlockItem, Difficulty, ForkItem, Formation, GateItem, HazardItem, HordeItem, Item, LeapItem, Level } from './types';
+import type { BlockItem, Difficulty, ForkItem, Formation, GateItem, HazardItem, HordeItem, Item, LeapItem, Level, NarrowItem } from './types';
 
 /** `s` and `drift`: the gates a boss fight sends in swim towards the flock. */
 export interface Gate { item: GateItem; x: number; s: number; drift: number; value: number; hits: number; used: boolean; passed: boolean }
@@ -31,7 +31,7 @@ export interface Flock {
   /** Total ducks: the sum of body hp. */
   n: number; lost: number;
   /** Share of the flock, by life, relaxing in a jacuzzi. */
-  soak: number; invuln: number; blocked: boolean;
+  soak: number; invuln: number; blocked: boolean; /** Seconds until the whistle can blow again. */ blast: number; /** Sideways drag an eddy has on the steering. */ sweep: number;
   fireAcc: number; shooter: number; biteAcc: number;
   rate: number; range: number; damage: number; pierce: number;
   shields: number[]; shieldWait: number; firemen: number[];
@@ -52,7 +52,7 @@ export interface Game {
   gates: Gate[]; blocks: Block[]; hazards: Hazard[]; pearls: Pearl[]; hordes: Horde[];
   /** Items not yet materialised (hordes and brutes), sorted by s. */
   pending: Item[]; cursor: number;
-  forks: ForkItem[]; leaps: Leap[]; baths: Bath[];
+  forks: ForkItem[]; leaps: Leap[]; baths: Bath[]; narrows: NarrowItem[];
   /** The path taken at each fork passed so far. */
   choices: number[];
   /** The leap being flown, and how many are behind. */
@@ -81,12 +81,12 @@ export function createGame(level: Level, o: Options = {}): Game {
     level, difficulty, mods, rng: new Rng(level.seed), time: 0, ticks: 0, phase: 'play',
     flock: {
       x: 0, s: 0, px: 0, ps: 0, vx: 0, formation: 0, formationCd: 0, halfW: 0.5, halfD: 0.5,
-      n: 0, lost: 0, soak: 0, invuln: 0, blocked: false, fireAcc: 0, shooter: 0, biteAcc: 0,
+      n: 0, lost: 0, soak: 0, invuln: 0, blocked: false, sweep: 0, blast: 0, fireAcc: 0, shooter: 0, biteAcc: 0,
       rate: 1, range: 1, damage: 0, pierce: 0, shields: [], shieldWait: 0, firemen: [],
     },
     weapon: noArm(), toys: new Toys(), lobs: [], bodies: new Bodies(), enemies: new Enemies(), bullets: new Bullets(), grid: new Grid(ENEMY_CAP), events: new EventQueue(),
     gates: [], blocks: [], hazards: [], pearls: [], hordes: [], pending: [], cursor: 0, brutes: [], pops: [], boss: null,
-    forks: [], leaps: [], baths: [], choices: [], air: null, landed: 0, load: 0, seeds: new Map(),
+    forks: [], leaps: [], baths: [], choices: [], narrows: level.items.filter((i) => i.t === 'narrow'), air: null, landed: 0, load: 0, seeds: new Map(),
     score: 0, combo: 1, comboTime: 0, chain: 0, chainTime: 0,
     charge: 0, uses: 0, wave: 0, waveFrom: 0, swept: new Uint8Array(ENEMY_CAP),
     kills: 0, pearlCount: 0, stars: 0, lifeOwed: 0, dropped: 0, scratch: new Int32Array(512), targets: new Int16Array(ENEMY_CAP), bodyScratch: new Float32Array(BODY_CAP * 2),

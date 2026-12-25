@@ -18,8 +18,11 @@ export const LIMITS: Record<EffectName, Limit> = {
   toss: { voices: 2, gap: 0.18, length: 0.15 }, soak: { voices: 2, gap: 0.16, length: 0.25 },
   squeak: { voices: 2, gap: 0.14, length: 0.11 },
   siren: { voices: 2, gap: 0.3, length: 0.65 }, bloop: { voices: 2, gap: 0.16, length: 0.14 }, windup: { voices: 2, gap: 0.2, length: 0.12 },
-  roar: { voices: 1, gap: 0.8, length: 1.2 },
+  roar: { voices: 1, gap: 0.8, length: 1.2 }, tweet: { voices: 1, gap: 0.5, length: 0.3 },
   gong: { voices: 2, gap: 0.3, length: 1.6 }, warn: { voices: 1, gap: 0.4, length: 0.35 },
+  showtime: { voices: 1, gap: 2, length: 2.4 }, whip: { voices: 2, gap: 0.2, length: 0.4 }, unravel: { voices: 2, gap: 0.2, length: 0.5 },
+  yarn: { voices: 1, gap: 0.5, length: 0.45 }, shriek: { voices: 1, gap: 0.8, length: 0.45 }, concert: { voices: 1, gap: 1.5, length: 1 },
+  lather: { voices: 1, gap: 2, length: 2.2 }, giggle: { voices: 1, gap: 1, length: 0.7 },
   flourish: { voices: 1, gap: 0.5, length: 0.5 }, win: { voices: 1, gap: 2, length: 1.1 }, lose: { voices: 1, gap: 2, length: 1 },
 };
 /** Across all effects. */
@@ -94,6 +97,7 @@ export class Director {
         // e.b: 0 a balloon, 3 a bubble, 4 a torpedo.
         case Ev.Burst: this.cue(out, e.b === 0 ? 'soak' : 'pop', now, 0, e.b === 3 ? 0.5 : 1); break;
         case Ev.Lob: this.cue(out, 'siren', now); break;
+        case Ev.Whistle: this.cue(out, 'tweet', now); break;
         case Ev.Fork: this.cue(out, 'flourish', now); break;
         case Ev.Leap: this.cue(out, e.b ? 'creak' : 'fall', now); break;
         case Ev.Fling: this.cue(out, 'boing', now); this.cue(out, 'fall', now + 0.15); break;
@@ -107,9 +111,16 @@ export class Director {
           this.cue(out, 'pearl', now, this.pearlStep);
           break;
         case Ev.Avalanche: this.cue(out, 'avalanche', now); break;
-        case Ev.BossEnter: case Ev.BossRage: this.cue(out, 'roar', now); break;
+        // a: 1 for Pelukraken, who makes noises of his own.
+        case Ev.BossEnter: this.cue(out, e.a ? 'showtime' : 'roar', now); break;
+        case Ev.BossRage: this.cue(out, e.a ? 'concert' : 'roar', now); break;
+        case Ev.Braid: this.cue(out, 'unravel', now); this.cue(out, 'shriek', now + 0.25); break;
+        case Ev.BraidBack: this.cue(out, 'toss', now); break;
+        case Ev.Tangle: this.cue(out, 'yarn', now); break;
+        case Ev.Shake: this.cue(out, 'pop', now); break;
+        case Ev.Mess: this.cue(out, 'shriek', now); break;
         case Ev.BossTell: this.cue(out, 'warn', now); break;
-        case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : 'splash', now); break;
+        case Ev.BossStrike: this.cue(out, e.b === 0 || e.b === 2 ? 'bomb' : e.b === 4 ? 'boing' : e.b === 5 ? 'whip' : 'splash', now); break;
         case Ev.BossBlock: if (now - this.lastClonk > 0.35) { this.lastClonk = now; this.cue(out, 'crack', now, 0, 0.5); } break;
         case Ev.BossBubble: this.cue(out, 'soak', now); break;
         case Ev.BossGong: this.cue(out, 'gong', now); break;
@@ -117,8 +128,13 @@ export class Director {
         case Ev.BossTurn: this.cue(out, 'boing', now); break;
         case Ev.BossOpen: this.cue(out, 'flourish', now); break;
         case Ev.BossHit: this.cue(out, 'tick', now, 0, e.a ? 1 : 0.6); break;
-        case Ev.BossDie: this.cue(out, 'roar', now); break;
-        case Ev.BossGone: this.cue(out, 'splash', now); this.cue(out, 'win', now); break;
+        case Ev.BossDie: this.cue(out, e.a ? 'lather' : 'roar', now); if (e.a) this.cue(out, 'shriek', now); break;
+        case Ev.BossGone: this.cue(out, 'splash', now); this.cue(out, 'win', now); if (e.a) this.cue(out, 'giggle', now + 0.9); break;
+        // The breaker trips and the flock says so; later the party comes back all at once.
+        case Ev.Blackout:
+          if (e.a) { this.cue(out, 'flourish', now); this.cue(out, 'win', now + 0.1); this.cue(out, 'bigquack', now + 0.3); }
+          else { this.cue(out, 'crack', now); this.cue(out, 'creak', now + 0.05); this.cue(out, 'quack', now + 0.6, 4, 0.9); this.cue(out, 'quack', now + 0.75, 1, 0.8); }
+          break;
         case Ev.Break: case Ev.DoorOpen: this.cue(out, 'crack', now); break;
         case Ev.Shield: this.cue(out, 'tick', now); break;
         case Ev.Bite: this.cue(out, 'munch', now); break;

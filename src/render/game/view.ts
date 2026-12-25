@@ -1,9 +1,10 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
 import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
-import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
+import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
+import { BRAID_AHEAD } from '../../sim/boss/hair';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
 import { LEAP_LOAD } from '../../sim/spans';
 import type { BossStage, WorldPart, WorldScenery } from './worlds';
@@ -19,6 +20,7 @@ import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage'
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
+import { Whistle } from './whistle';
 import { Debris } from './debris';
 import { Falls } from './falls';
 import { hatch, HATCH_SECONDS, PLOP_AT, spiral, SPIRAL_DUCKS } from './hatch';
@@ -50,6 +52,10 @@ const DUCK_SCALE = [0.6, 2.9];
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
 const SLOW = 0.45, SLOW_SECONDS = 0.7;
+/** How much of the distance a wide screen gives back facing a boss, or he is small with water to spare. */
+const WIDE_CLOSER = 0.25;
+/** And how far the camera steps back along the lane with it, so the flock does not sink off the bottom. */
+const WIDE_BACK = 1.5;
 /** How far round the camera swings during a leap, in radians from dead behind. */
 const SWING = 1.25;
 
@@ -109,6 +115,8 @@ export class GameView {
   /** The worlds whose part is on stage, and the ones being put there. */
   private readonly worlds = new Map<World, { boss?: BossStage; scenery?: WorldScenery }>();
   private readonly mounting = new Map<World, Promise<void>>();
+  private readonly summoning = new Map<World, Promise<void>>();
+  private readonly sculpted = new Set<World>();
   private boss?: BossStage;
   private scenes?: WorldScenery;
   private readonly things: Things;
@@ -160,6 +168,7 @@ export class GameView {
   /** Seconds of hit-stop requested by what just happened. */
   hitStop = 0;
   reducedMotion = false;
+  private readonly whistle = new Whistle();
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality: Quality, mate: SkinId = 'classic') {
     this.stage = new Stage(canvas, BATHROOM, quality);
@@ -197,7 +206,7 @@ export class GameView {
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group, this.whistle.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -244,18 +253,27 @@ export class GameView {
       return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
     });
   }
-  mounted(world: World): boolean { return this.worlds.has(world); }
+  /** Whether a level of this world can be played: one with its boss also needs him sculpted. */
+  mounted(world: World, boss = false): boolean { return this.worlds.has(world) && (!boss || this.sculpted.has(world)); }
 
   /** Puts a world's share on stage, sculpted and compiled, ahead of its levels. */
-  mount(world: World, part: WorldPart): Promise<void> {
+  mount(world: World, part: WorldPart, boss = false): Promise<void> {
     let done = this.mounting.get(world);
     if (!done) this.mounting.set(world, done = this.build(world, part));
-    return done;
+    if (!boss) return done;
+    let fit = this.summoning.get(world);
+    if (!fit) this.summoning.set(world, fit = done.then(async () => {
+      if (this.sculpted.has(world)) return;
+      await this.forge.settled(true);
+      await this.stage.compile();
+      this.sculpted.add(world);
+    }));
+    return fit;
   }
 
   private async build(world: World, part: WorldPart): Promise<void> {
     const boss = part.boss?.(this.forge, this.stage.field);
-    const scenery = part.scenery?.(this.rubber, this.forge, this.cascade);
+    const scenery = part.scenery?.(this.rubber, this.forge, this.cascade, this.tone);
     scenery?.show(false);
     this.stage.scene.add(...(scenery?.groups ?? []), ...(boss ? [boss.group] : []));
     await this.forge.settled();
@@ -286,18 +304,22 @@ export class GameView {
     this.flashes.clear();
     this.bruteShown.clear();
     this.threw.clear();
+    this.whistle.reset();
     this.plopped.clear();
     this.told = false;
     this.hush = 0;
     this.game = game;
     this.tone.value = toneOf(game.mods.grimeLife);
-    this.track = new Track(game.level);
+    this.track = new Track(game.level, this.reducedMotion);
     const kitchen = game.level.world === 2;
-    this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
-    this.scenery.group.visible = !kitchen;
     const world = this.worlds.get(game.level.world as World);
     this.scenes = world?.scenery;
     this.boss = world?.boss;
+    const look = this.scenes?.look;
+    this.stage.setWorld(look ?? (kitchen ? KITCHEN : BATHROOM));
+    this.scenery.group.visible = !kitchen && !look;
+    this.things.wrap = this.scenes?.wall;
+    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
       if (other.boss) other.boss.group.visible = false;
@@ -336,7 +358,7 @@ export class GameView {
     if (this.aside) for (const p of pieces) if (p.to > game.level.length) p.to = game.level.length + this.aside.past;
     this.stage.setPieces(pieces);
     this.falls.set(lips);
-    this.scenes?.lips(lips);
+    this.scenes?.lips(lips, this.at, this.reducedMotion);
     for (const g of this.ghosts) {
       g.route = [...game.choices];
       g.route[g.fork] = g.path;
@@ -418,7 +440,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
-        // A boss goes out in every colour of the shelf.
+        // A boss goes out in every colour of the shelf; Pelukraken in shampoo.
+        else if (game.boss?.mood === 'dying' && game.boss.id === 'hairkraken') palette = [0xff8fd8, 0xffffff];
         else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
         Object.assign(this.blast, { x, z, radius: e.a, age: 0 });
@@ -471,6 +494,9 @@ export class GameView {
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 2, 1.4, z + (Math.random() - 0.5) * 2, GOLD);
         break;
       }
+      case Ev.Whistle:
+        this.whistle.blow(game.time);
+        break;
       case Ev.Lob:
         this.threw.set(e.id, game.time);
         fx.sparkle(x, 2.2, z, GOLD);
@@ -502,7 +528,8 @@ export class GameView {
         break;
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + 1, z + 7, 2.4);
+        // Pelukraken greets with his face, so his name goes over his head.
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : 1), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -531,6 +558,14 @@ export class GameView {
           fx.sparkle(x, y + 1.6, z + 3.6, WHITE);
         }
         break;
+      case Ev.Blackout:
+        if (e.a) this.labels.pop(t('lights'), 'shout', x, y + 6, z - 14, 1.8);
+        else {
+          this.labels.pop(t('clonk'), 'shout', x, y + 6, z - 14, 1.3);
+          this.labels.pop(t('uhoh'), 'quack', x + 1.4, y + 1.2, z, 1.6);
+          this.hush = game.time + 1.6;
+        }
+        break;
       case Ev.BossGong:
         this.labels.pop(t('gong'), 'shout', x, y + 4, z + 3.6, 1.1);
         fx.trauma = Math.min(1, fx.trauma + 0.55);
@@ -550,7 +585,8 @@ export class GameView {
         break;
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
-        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
+        // Half as many round Pelukraken: his hairpins have to be seen popping out.
+        for (let k = 0; k < (e.a ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;
@@ -692,14 +728,18 @@ export class GameView {
     // Facing a boss, the camera steps forward so both sides of the fight are well in the picture.
     const fighting = !!game.boss && present(game.boss);
     this.facing += ((fighting ? 1 : 0) - this.facing) * Math.min(1, dt * 1.6);
-    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2);
+    const wideFight = portrait ? 0 : this.facing * smooth((this.stage.camera.aspect - 0.9) / 0.6);
+    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2) - wideFight * WIDE_BACK;
     this.fx.calm = this.reducedMotion;
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    const here = this.at(s), centre = here.x;
-    this.ride(game, s, here.y, dt);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.ride(game, s, this.at(s).y, dt);
+    // In a tube the camera follows the bends from a distance, or it would be seasickness.
+    // It does lean after the flock up the wall, or a narrow screen would lose it.
+    const climbed = this.scenes?.wall?.(s, game.flock.x);
+    const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER, this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -710,12 +750,13 @@ export class GameView {
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, this.aside ? Infinity : game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, !!this.aside);
-    this.forks.update(s, time, dt, (at) => this.at(at).y);
+    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, { s, portrait, calm: this.reducedMotion, endless: !!this.aside });
+    const span = game.level.blackout;
+    this.forks.update(s, time, dt, (at) => this.at(at).y, !!span && s >= span[0] && s < span[1], this.reducedMotion);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
-    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion, !!this.aside);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
@@ -731,7 +772,8 @@ export class GameView {
   private ride(game: Game, s: number, y: number, dt: number): void {
     const air = game.air, shot = this.shot;
     let amount = 0;
-    if (air) {
+    // A tube is watched from behind all the way down.
+    if (air && air.item.kind !== 'tube') {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
       // While the spoon bends the camera is already on its way round, to watch it happen.
@@ -764,15 +806,22 @@ export class GameView {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
-    if (game.boss?.mood === 'open') {
+    // Pelukraken has no weak spot to flag: what counts is the braids, and how much is left of each.
+    if (game.boss?.id === 'hairkraken') {
+      for (const [i, braid] of game.boss.braids.entries()) {
+        const s = game.flock.s + BRAID_AHEAD, p = this.at(s);
+        this.labels.tag(`braid${i}`, String(Math.ceil(braid.hp)), 'hp brute', braid.x + p.x, p.y + 2.2, -s, camera);
+      }
+    } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6), at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 3 : 0.9);
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
+    const wall = this.scenes?.wall?.(s, fx);
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + (f.n && game.bodies.role.subarray(0, game.bodies.count).includes(3) ? 3.1 : 1.6), -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
     game.baths.forEach((bath, k) => {
@@ -814,7 +863,7 @@ export class GameView {
       let o = this.at(bs), lift = o.y, drift = o.x;
       const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
       if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
-      if (air && bs > air.from) {
+      if (air && air.item.kind !== 'tube' && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
@@ -867,7 +916,15 @@ export class GameView {
       }
       const skinned = id % 5 === 4 || i === captain;
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
-      const px = x + drift + spread, py = lift + bob * 0.045 + jump + float * (tier ? 2 : 1);
+      // Down a tube they ride its round wall.
+      const wall = this.scenes?.wall?.(bs, x);
+      if (wall) {
+        roll += wall.roll;
+        // Mostly the bend of the flock as a whole: each duck's own would draw it out into a string.
+        const whole = this.at(game.flock.s).x;
+        drift = whole + (drift - whole) * 0.25;
+      }
+      const px = (wall?.x ?? x) + drift + spread, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1);
       // The specialists swim further out when a patosaurio would stand between them and the player.
       herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
@@ -899,7 +956,8 @@ export class GameView {
   }
 
   private drawGrime(game: Game, alpha: number, fx: number, s: number): void {
-    const e = game.enemies, time = this.time;
+    const e = game.enemies, time = this.time, heard = game.bodies.role.subarray(0, game.bodies.count).includes(3), here = this.at(s);
+    this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion);
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
@@ -925,10 +983,18 @@ export class GameView {
       const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
-      const high = ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
-      herd.put(x, y + high, z, yaw, 0, Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
+      // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
+      const scared = heard && moving && Math.hypot(e.x[i]! - game.flock.x, es - game.flock.s) < WHISTLE_REACH;
+      const lean = scared ? -0.45 : 0, shake = scared && !this.reducedMotion ? Math.sin(time * 30 + p) * 0.14 : 0;
+      const high = scared ? 0 : ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = scared ? 0.82 : ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
+      herd.put(x, y + high, z, yaw, lean, scared ? shake : Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
+      // Every other one wears the face: all of them would be a wall of eyes.
+      if (scared && i % 2 === 0) this.whistle.scare(x, y + size * 0.52, z + size * 0.5, size * 1.15);
+      // The wake of the skid, thrown up in front of the flock's side of it.
+      if (scared && (i + this.frameCount) % 17 === 0) this.stage.field.foam(x, z - 0.4, 0.3, 0.09);
     }
+    this.whistle.commit();
   }
 
   /** The Grime waiting down a path that does not exist in the sim: it only stands there and bobs. */

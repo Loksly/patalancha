@@ -6,13 +6,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { Channel, channelShapes } from './channel';
+import { Channel, channelShapes, LaneHalos, laneFront } from './channel';
 import type { Piece } from './game/track';
 import { GpuTimer } from './timer';
-import { bakeCells, waterMaterial, WaterField, type WaterLook } from './water';
+import { bakeCells, waterFocus, waterMaterial, WaterField, type WaterLook } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** A table lies below instead of the open water. */ table?: boolean; }
+export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** Lane floats instead of inflatable edges. */ lanes?: boolean; /** A table lies below instead of the open water. */ table?: boolean; }
 export const BATHROOM: WorldLook = {
   sky: [0x2f8fe0, 0xbdf1ff], fog: 0x9fe3fb, sun: 0xfff0d2, sunPower: 2.5, ambient: [0xd8f1ff, 0x4a7fd0, 0.85],
   channel: { shallow: 0x2fd0ea, deep: 0x0784d6, glow: 0x9ff4ff, flow: 2.2, scale: 1, halfWidth: 4.7 },
@@ -54,6 +54,8 @@ export class Stage {
   readonly gl: WebGLRenderer; readonly scene = new Scene(); readonly camera = new PerspectiveCamera(46, 1, 0.5, 220); readonly field = new WaterField();
   private readonly channels: Channel[];
   private pieces: readonly Piece[] = [ENDLESS];
+  /** Only made for a world with lane floats. */
+  private halos?: LaneHalos;
   private readonly sea: Mesh;
   /** Where the water field is centred. */
   private centre = 0;
@@ -73,7 +75,7 @@ export class Stage {
     this.fill = new HemisphereLight(...world.ambient);
     this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
     const cells = bakeCells(), shapes = channelShapes(world.channel.halfWidth);
-    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim }, shapes, cells, this.field));
+    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim, lanes: world.lanes }, shapes, cells, this.field));
     this.sea = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
     this.scene.add(this.sea, ...this.channels.map((c) => c.group));
   }
@@ -89,8 +91,10 @@ export class Stage {
     this.fill.color.set(w.ambient[0]);
     this.fill.groundColor.set(w.ambient[1]);
     this.fill.intensity = w.ambient[2];
-    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim });
+    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim, lanes: w.lanes });
     this.sea.visible = !w.table;
+    if (w.lanes && !this.halos) this.scene.add((this.halos = new LaneHalos(w.channel.halfWidth, w.rim, CHANNELS)).mesh);
+    if (this.halos) this.halos.mesh.visible = !!w.lanes;
   }
 
   /** The stretches of channel of this level, as things stand. */
@@ -105,6 +109,7 @@ export class Stage {
       c.group.visible = true;
     }
     for (; n < CHANNELS; n++) this.channels[n]!.group.visible = false;
+    if (this.halos?.mesh.visible) this.halos.set(this.channels);
   }
   get level(): Quality { return this.quality; }
   setQuality(q: Quality): void {
@@ -145,6 +150,7 @@ export class Stage {
     this.camera.position.x += n(1) * k * 1.1; this.camera.position.y += n(2) * k * 0.9; this.camera.position.z += n(3) * k * 0.7; this.look.x += n(4) * k * 0.5;
     this.camera.lookAt(this.look); this.camera.rotateZ(n(5) * k * 0.035);
     this.centre = x;
+    laneFront.value = waterFocus.value = -z;
     this.place(-z);
     this.sea.position.set(x, seaY, z - 80);
     this.sun.position.set(x - 11, y + 26, z + 6); this.sun.target.position.set(x, y, z - 12);

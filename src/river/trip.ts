@@ -11,6 +11,7 @@ import { award, type Medal, type RunStats } from '../progress';
 import { toneOf } from '../render/materials';
 import type { GameView } from '../render/game/view';
 import type { Game } from '../sim/state';
+import type { Level } from '../sim/types';
 import { tacticBits, tacticSlots } from '../sim/tactics';
 import type { Store } from '../store';
 import type { Door, RiverRun } from '../store/river';
@@ -28,6 +29,9 @@ export interface Host {
   setMode: (mode: 'play' | 'lock' | 'result' | 'menu') => void;
   /** Put this game in the water, without changing what the app is doing. */
   put: (game: Game) => void;
+  /** Whether a level can go in the water at once; `fetch` gets it there, and says false if it cannot. */
+  ready: (level: Level) => boolean;
+  fetch: (level: Level) => Promise<boolean>;
 }
 
 type Phase = 'close' | 'bank' | 'wait' | 'rise' | 'open' | 'sea';
@@ -77,10 +81,23 @@ export class RiverTrip {
     this.host.store.save();
   }
 
+  /** The level of the stretch about to be swum. */
+  private get ahead(): Level { return stretchOf(this.run!.seed, this.run!.stretch + 1, this.bosses()).level; }
+
   private sail(): void {
-    this.load();
-    this.host.screens.hide();
-    this.host.setMode('play');
+    const launch = () => {
+      this.load();
+      this.host.screens.hide();
+      this.host.setMode('play');
+    };
+    const level = this.ahead;
+    if (this.host.ready(level)) return launch();
+    const visit = this.host.screens.wait();
+    void this.host.fetch(level).then((ok) => {
+      if (visit !== this.host.screens.visit) return;
+      if (ok) launch();
+      else this.host.screens.idle();
+    });
   }
 
   private load(): void {
@@ -100,6 +117,8 @@ export class RiverTrip {
     const next = cross(this.run!, game);
     this.arrivedWith = next.safe - this.run!.safe;
     this.keep(next);
+    // The lock gives time to fetch what the next stretch needs.
+    void this.host.fetch(this.ahead);
     this.show.arrive(game, this.arrivedWith);
     this.foam.fit();
     this.phase = 'close';
@@ -159,7 +178,8 @@ export class RiverTrip {
     } else if (this.phase === 'rise') {
       show.rise = Math.min(1, time / 0.7);
       this.foam.node.classList.toggle('on', time >= FOAM);
-      if (time < RISE) return;
+      // Under the foam until the next stretch is ready.
+      if (time < RISE || !this.host.ready(this.ahead)) return;
       // Hidden under the foam, which the browser keeps painting whatever this takes.
       this.load();
       show.opening = true;

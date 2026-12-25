@@ -17,7 +17,8 @@ export function tubFill(ducks: number, [two, three]: readonly [number, number]):
   if (ducks < three) return MARKS[1] + (MARKS[2] - MARKS[1]) * ((ducks - two) / Math.max(1, three - two));
   return MARKS[2] + (1 - MARKS[2]) * Math.min(1, (ducks - three) / three);
 }
-const FLOOR = -9.3, FALL = 0.95, POUR = 2.2, MAX_DUCKS = 220;
+export const FLOOR = -9.3;
+const FALL = 0.95, POUR = 2.2, MAX_DUCKS = 220;
 
 interface Jumper { big: boolean; x0: number; z0: number; x1: number; z1: number; delay: number; phase: number; landed: boolean }
 

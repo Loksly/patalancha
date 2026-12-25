@@ -5,6 +5,7 @@
 import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { SWEEP_FROM } from '../../sim/boss';
 import { FORK_HALF } from '../../sim/boss/grease';
+import { BRAID_HALF, YARN_RADIUS } from '../../sim/boss/hair';
 import { DURATIONS, type Boss } from '../../sim/boss/state';
 import { HALF } from '../../sim/constants';
 import { clock } from '../materials';
@@ -64,12 +65,14 @@ export class Telegraph {
       m.mesh.visible = at !== undefined;
       if (at === undefined || !boss) return;
       m.fill.value = Math.min(1, boss.time / (DURATIONS.tell * 0.92));
-      const sweep = boss.move === 'chain', fork = boss.move === 'fork';
-      m.round.value = sweep || fork ? 0 : 1;
-      if (fork) {
-        const long = boss.s - s + BEHIND;
-        m.size.value = [FORK_HALF * 2, long];
-        m.mesh.scale.set(FORK_HALF * 2, 1, long);
+      const hair = boss.id === 'hairkraken';
+      // A fork and a braid come down on a strip; a ball of yarn on a circle.
+      const sweep = boss.move === 'chain', strip = boss.move === 'fork' || (hair && boss.move !== 'tangle');
+      m.round.value = sweep || strip ? 0 : 1;
+      if (strip) {
+        const long = boss.s - s + BEHIND, wide = (hair ? BRAID_HALF : FORK_HALF) * 2;
+        m.size.value = [wide, long];
+        m.mesh.scale.set(wide, 1, long);
         m.mesh.position.set(x + at, y + 0.18, -(s - BEHIND + long / 2));
       } else if (sweep) {
         const wide = HALF - SWEEP_FROM, long = boss.s - s + BEHIND;
@@ -77,8 +80,9 @@ export class Telegraph {
         m.mesh.scale.set(wide, 1, long);
         m.mesh.position.set(x + boss.side * (SWEEP_FROM + wide / 2), y + 0.16, -(s - BEHIND + long / 2));
       } else {
-        m.size.value = [DRAIN * 2, DRAIN * 2];
-        m.mesh.scale.set(DRAIN * 2, 1, DRAIN * 2);
+        const round = (hair ? YARN_RADIUS : DRAIN) * 2;
+        m.size.value = [round, round];
+        m.mesh.scale.set(round, 1, round);
         m.mesh.position.set(x + at, y + 0.16 + i * 0.01, -s);
       }
     });

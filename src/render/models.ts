@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, CapsuleGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
 import { SKINS, type SkinId } from '../store/catalog';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
@@ -213,12 +213,16 @@ export function roleGeometry(role: RoleModel, lod: Lod = 'game'): BufferGeometry
     tinted(new CylinderGeometry(0.035, 0.035, 0.95, 6), 0xffffff, place(0.3, 1.2, 0.05, 0, 0, -0.2)),
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => tinted(new ConeGeometry(0.78, 0.34, 4, 1, true, (i * Math.PI) / 4, Math.PI / 4), i % 2 ? 0xffffff : 0x2f9bff, place(0.4, 1.72, 0.05, 0, 0, -0.2))),
     ball(0.07, 0xffd23c, place(0.44, 1.93, 0.05), seg));
+  // The lifeguard: a red cap with its peak, a whistle on a cord and the red torpedo float across the back.
   return fuse(duck,
-    tinted(new CylinderGeometry(0.33, 0.29, 0.2, round), 0x1d4fd8, place(0, 1.25, -0.2, -0.08)),
-    tinted(new CylinderGeometry(0.4, 0.4, 0.07, round), 0xffffff, place(0, 1.36, -0.2, -0.08)),
-    ball(0.075, 0xffd23c, place(0, 1.26, -0.52, 0, 0, 0, 1, 1, 0.5), seg),
-    tinted(new TorusGeometry(0.31, 0.04, 6, round), 0x35f0c0, place(0, 0.66, -0.2, Math.PI / 2 - 0.3)),
-    tinted(new CylinderGeometry(0.09, 0.09, 0.14, round), 0xdfe8f5, place(0, 0.58, -0.56, 0, 0, Math.PI / 2)));
+    sculpt(flatBottom(ellipsoid(0, 1.15, -0.21, 0.34, 0.27, 0.36), 1.13, 0.03), { bounds: [-0.5, 1.0, -0.7, 0.5, 1.5, 0.3], cell, color: 0xe5203c, ao: 0.3 }),
+    tinted(new CylinderGeometry(0.2, 0.22, 0.04, round), 0xe5203c, place(0, 1.15, 0.14, 0.12, 0, 0, 1, 1, 1.2)),
+    ball(0.07, 0xffffff, place(0, 1.43, -0.2, 0, 0, 0, 1.3, 0.6, 1.3), seg),
+    tinted(new TorusGeometry(0.31, 0.03, 6, round), 0xffffff, place(0, 0.68, -0.18, Math.PI / 2 - 0.35)),
+    tinted(new CylinderGeometry(0.09, 0.09, 0.2, round), 0xffd23c, place(0.05, 0.54, 0.19, 0, 0, Math.PI / 2)),
+    tinted(new BoxGeometry(0.1, 0.08, 0.12), 0xffd23c, place(-0.11, 0.56, 0.2)),
+    tinted(new CapsuleGeometry(0.19, 0.95, 4, round), 0xff3a2e, place(0, 0.82, -0.72, 0, 0, Math.PI / 2 - 0.22)),
+    ...[-0.34, 0.34].map((x) => tinted(new TorusGeometry(0.2, 0.035, 6, round), 0xffffff, place(x, 0.82 + x * 0.22, -0.72, 0, Math.PI / 2, 0))));
 }
 
 /** Gold crown of a patosaurio. The red velvet at its foot is what sets the gold off from a yellow head. */
@@ -264,16 +268,16 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game'): Buff
       // Spread evenly over the ball, leaving the face clear.
       const up = 1 - (2 * (i + 0.5)) / curls, ring = Math.sqrt(1 - up * up), turn = i * 2.39996;
       const x = Math.cos(turn) * ring, z = Math.sin(turn) * ring, front = z > 0.55 && Math.abs(up) < 0.6;
-      const r = front ? 0.47 : 0.38, tint = [0xffffff, 0xd9d2f5, 0xbfe9ff][i % 3]!;
+      const r = front ? 0.47 : 0.38, tint = [0xe4dcfa, 0xcfc6ee, 0xb4dcf4][i % 3]!;
       return front ? null : tinted(new TorusGeometry(0.15, 0.035, 3, lod === 'far' ? 6 : 8), tint,
         place(x * r, 0.48 + up * r, z * r, turn * 1.7, Math.atan2(x, z) + 0.7, up));
     }).filter((loop): loop is BufferGeometry => !!loop);
     // Coarser than the rest of the Grime: they come by the hundred and the curls hide the heart.
     return fuse(
-      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xffffff, 0.95), ao: 0.4 }),
+      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xe4dcfa, 0.95), ao: 0.4 }),
       ...loops,
       // A tuft on top, which is what bounces in one's eye.
-      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xffffff, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
+      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xe4dcfa, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
       ...face(0.56, 0.34, 1.12, 0x6a5f9a));
   }
   if (kind === 'crust') {

@@ -34,6 +34,8 @@ export class Things {
   private readonly hit = new Map<Block, number>();
   private readonly geometry = new Map<string, BufferGeometry>();
   private readonly seen = new Set<Object3D>();
+  /** Set where the lane is not flat: where something `x` across it at `s` really sits. */
+  wrap?: (s: number, x: number) => { x: number; y: number } | null;
 
   constructor(private readonly rubber: MeshStandardMaterial) {
     this.gates = new GateSet(rubber);
@@ -242,7 +244,7 @@ export class Things {
     for (const h of stock.hazards) {
       if (h.s - s < -10 || h.s - s > 65) continue;
       const node = this.node(h, () => {
-        if (h.type === 'drain') return drainGroup(this.rubber);
+        if (h.type === 'drain') return drainGroup(this.rubber, h.item.spin, h.r);
         const m = new Mesh(this.shape('brush', brushGeometry), this.rubber);
         m.castShadow = true;
         return m;
@@ -256,8 +258,8 @@ export class Things {
     for (const p of stock.pearls) {
       const ahead = p.s - s;
       if (p.taken || ahead < -8 || ahead > 60) continue;
-      const o = at(p.s);
-      this.pearls.put(p.x + o.x, o.y + 0.55 + Math.sin(time * 4 + p.s) * 0.12, -p.s, time * 2 + p.s, 0, 0, 1.05);
+      const o = at(p.s), wall = this.wrap?.(p.s, p.x);
+      this.pearls.put((wall?.x ?? p.x) + o.x, o.y + (wall?.y ?? 0) + 0.55 + Math.sin(time * 4 + p.s) * 0.12, -p.s, time * 2 + p.s, 0, 0, 1.05);
     }
   }
 }

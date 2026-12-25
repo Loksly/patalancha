@@ -1,7 +1,7 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
-  type MeshStandardMaterial,
+  AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
+  TorusGeometry, Vector3, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
 import { place } from '../models';
@@ -142,7 +142,35 @@ function cuttingBoard(rubber: MeshStandardMaterial, slab: (w: number, from: numb
   return mesh;
 }
 
-interface Built { fork: ForkItem; boards: Group[]; chosen: number; since: number }
+/** In a blackout the boards are neon: how far ahead they strike up, and the tint of one that is off. */
+const STRIKE = 55, UNLIT = new Color().setRGB(0.022, 0.042, 0.17), WHITE = new Color(1, 1, 1);
+
+/** A neon tube catching: two short stutters, or with less motion a plain fade. */
+function strike(age: number, calm: boolean): number {
+  if (calm) return Math.min(1, age / 0.6);
+  return (age > 0.08 && age < 0.18) || (age > 0.26 && age < 0.42) ? 0.12 : 1;
+}
+
+/** The light a lit board throws round itself, in the colour of its path. */
+function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, ShaderMaterial> {
+  const mesh = new Mesh(new PlaneGeometry(width, depth), new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, forceSinglePass: true,
+    uniforms: { uColor: { value: color }, uOn: { value: 0 } },
+    vertexShader: 'varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uColor; uniform float uOn; varying vec2 q;
+      void main(){
+        float d = max(0., 1. - length(q));
+        gl_FragColor = vec4(uColor, d * d * uOn);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.renderOrder = 11.4;
+  mesh.visible = false;
+  return mesh;
+}
+
+interface Neon { face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[] }
+interface Built { fork: ForkItem; boards: Group[]; neon: Neon[]; chosen: number; since: number; lit: number }
 
 export class Forks {
   readonly group = new Group();
@@ -159,6 +187,7 @@ export class Forks {
       const isle = islet(this.rubber, kitchen);
       isle.position.set(0, 0, -fork.s);
       this.group.add(isle);
+      const neon: Neon[] = [];
       const boards = fork.signs.map((sign, side) => {
         const map = board(sign);
         this.textures.push(map);
@@ -167,12 +196,20 @@ export class Forks {
         face.rotation.x = -0.45;
         const post = new Mesh(fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45))), this.rubber);
         const g = new Group();
-        g.add(post, face);
+        // One halo behind the board and one spilt on the water under it.
+        const tone = new Color(TONE[sign.tone][0]);
+        const halo = glow(BOARD * 2, BOARD * 2, tone), spill = glow(7, 9, tone);
+        halo.position.set(0, 4, -0.6);
+        halo.rotation.x = face.rotation.x;
+        spill.position.set(0, 0.12, 1.5);
+        spill.rotation.x = -Math.PI / 2;
+        neon.push({ face, glows: [halo, spill] });
+        g.add(post, face, halo, spill);
         g.position.set(side ? 3 : -3, 0, -fork.s + 0.5);
         this.group.add(g);
         return g;
       });
-      return { fork, boards, chosen: -1, since: 0 };
+      return { fork, boards, neon, chosen: -1, since: 0, lit: 0 };
     });
   }
 
@@ -190,14 +227,24 @@ export class Forks {
     if (b) b.chosen = path;
   }
 
-  /** `y` is the height of the water at each fork. */
-  update(s: number, time: number, dt: number, y: (s: number) => number): void {
+  /** `y` is the height of the water at each fork; `night`, whether the lights are out. */
+  update(s: number, time: number, dt: number, y: (s: number) => number, night = false, calm = false): void {
     for (const b of this.built) {
       const near = b.fork.s - s < 75 && s - b.fork.s < 40;
       for (const child of b.boards) child.visible = near;
       if (!near) continue;
       const height = y(b.fork.s);
       if (b.chosen >= 0) b.since += dt;
+      if (night && b.fork.s - s < STRIKE) b.lit += dt;
+      // Both go dark as the flock passes, whichever it took.
+      const on = night && b.lit > 0 ? strike(b.lit, calm) * (b.chosen < 0 ? 1 : Math.max(0, 1 - b.since / 0.4)) : 0;
+      for (const { face, glows } of b.neon) {
+        // Above the sheet of darkness, so that the board gives light of its own.
+        face.renderOrder = night ? 11.5 : 0;
+        if (night) face.material.color.lerpColors(UNLIT, WHITE, on);
+        else face.material.color.copy(WHITE);
+        for (const m of glows) { m.visible = on > 0; m.material.uniforms.uOn!.value = on * 0.75; }
+      }
       b.boards.forEach((g, side) => {
         const taken = b.chosen === side, sign = side ? 1 : -1;
         // The board flown under pops away; the other drifts off with its side of the channel.

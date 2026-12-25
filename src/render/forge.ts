@@ -49,10 +49,15 @@ export class Forge {
     for (const job of [...this.waiting.values()]) if (job.urgent || !this.worker) this.make(job);
   }
 
-  private readonly idlers: (() => void)[] = [];
-  /** Resolves once everything ordered so far has arrived. */
-  settled(): Promise<void> {
-    return this.waiting.size ? new Promise((done) => this.idlers.push(done)) : Promise.resolve();
+  private readonly idlers: { all: boolean; done: () => void }[] = [];
+  /** Resolves once everything urgent ordered so far has arrived; with `all`, the rest too. */
+  settled(all = false): Promise<void> {
+    return this.pending(all) ? new Promise((done) => this.idlers.push({ all, done })) : Promise.resolve();
+  }
+
+  private pending(all: boolean): boolean {
+    for (const job of this.waiting.values()) if (all || job.urgent) return true;
+    return false;
   }
 
   private hire(): void {
@@ -91,9 +96,11 @@ export class Forge {
   }
 
   private settle(): void {
-    if (this.waiting.size) return;
-    for (const done of this.idlers.splice(0)) done();
-    if (!this.done) return;
+    for (const idler of this.idlers.splice(0)) {
+      if (this.pending(idler.all)) this.idlers.push(idler);
+      else idler.done();
+    }
+    if (this.waiting.size || !this.done) return;
     const done = this.done;
     this.done = undefined;
     done();

@@ -236,6 +236,7 @@ Todo el pelo que se ha perdido en la piscina, junto y con muy mal despertar: una
 
 - **El trenzazo.** Se marca en el agua un carril de 3 de ancho, donde esté la bandada, y a los 0,9 s cae la trenza. Se queda **clavada 2,5 s** delante de los patos, tirando y temblando. Entonces hay que volver a ese carril y dispararle: con daño suficiente **se deshace en rizos**, él chilla «¡mi peinado!» y pierde un **12 % de su vida**. Si da tiempo a que la recoja, vuelve entera.
 - **La maraña** amortigua: a la cabeza se le hace la mitad de daño. Se puede ganar sin entender las trenzas, pero se tarda.
+- **Se va despeinando.** Cada 12 s de pelea, y antes si se le deshacen trenzas, da un paso más: mechones de punta, el gorrito resbala, lagrimones. En cada paso la maraña amortigua menos, para que ninguna pelea se eternice.
 - **El enredo.** Lanza un ovillo con su sombra redonda (radio 2,2). Si pilla el centro de la bandada, durante 2 s se mueve a un tercio de velocidad y dispara menos. **Cambiar de formación lo sacude** y lo quita al momento. No hace daño por sí solo: el peligro es lo que viene después.
 - **Entre golpes** entran puertas y Pringues, como siempre; con menos de 150 patos, las puertas dan 40 más.
 
@@ -300,7 +301,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 2 | bombas de baño | | 14 | silbato |
 | 3 | parejas de puertas; primera táctica | | 15 | remolinos encadenados |
 | 4 | Grandullón | | 16 | dos Grandullones y poco sitio |
-| 5 | formaciones: remolinos | | 17 | todo de noche: solo iluminan bombas y puertas |
+| 5 | formaciones: remolinos | | 17 | el apagón: se va la luz y solo iluminan bombas, puertas y bandada |
 | 6 | **Don Tapón** | | 18 | **Pelukraken** |
 | 7 | Costras: las gotas no bastan | | 19 | Moho |
 | 8 | puertas cargables | | 20 | laberinto de jabón |
