@@ -24,7 +24,7 @@ export const BOSS_EVERY = 5;
  * thirty stretches, so the toughening starts almost at once and not only past the Legend. Open to the
  * measuring script.
  */
-export const TUNING = { from: 2, ramp: 1.3, big: 0.8, more: 0.05, fewer: 0.7 };
+export const TUNING = { from: 2, ramp: 1.3, big: 0.8, more: 0.05, fewer: 0.7, first: 0.6 };
 /** The volunteers who start a stretch: fewer of them the further down the river, never under twenty. */
 const VOLUNTEERS = 30, FEWEST = 20;
 /** The most that come, and what a phone can draw: Grime within sight and Grime in the channel. */
@@ -65,7 +65,9 @@ function courseAt(seed: number, k: number): Level {
 export function stretchOf(seed: number, n: number, bosses: readonly Level[]): Stretch {
   const fights = bosses.length ? Math.floor(n / BOSS_EVERY) : 0, boss = bosses.length > 0 && n % BOSS_EVERY === 0;
   const k = boss ? n - fights : n - fights - 1, steps = Math.max(0, k - TUNING.from + 1), life = TUNING.ramp ** steps;
-  return { n, boss, life, big: life ** TUNING.big, volunteers: Math.max(FEWEST, VOLUNTEERS - Math.floor(TUNING.fewer * (n - 1))), more: Math.min(MOST_MORE, 1 + TUNING.more * steps), level: boss ? bosses[(fights - 1) % bosses.length]! : courseAt(seed, k) };
+  // The first boss takes less of it than the ones after: it comes early and would be a wall.
+  const toll = boss && fights === 1 ? TUNING.first : 1;
+  return { n, boss, life: life ** toll, big: life ** (TUNING.big * toll), volunteers: Math.max(FEWEST, VOLUNTEERS - Math.floor(TUNING.fewer * (n - 1))), more: Math.min(MOST_MORE, 1 + TUNING.more * steps), level: boss ? bosses[(fights - 1) % bosses.length]! : courseAt(seed, k) };
 }
 
 /** The most Grime a level can ever have within `reach` ahead of the flock, if not one of them were felled. */
