@@ -205,3 +205,8 @@ export function geyserRim(a: number, b: number): BufferGeometry {
 export function froth(): BufferGeometry {
   return new LatheGeometry([[1.08, 0], [0.86, 0.3], [0.8, 0.62], [0.9, 0.86], [1, 1]].map(([x, y]) => new Vector2(x, y)), 28);
 }
+
+/** A spout of the geyser: the same unit of height, ending in a head of froth that falls outwards. */
+export function spout(): BufferGeometry {
+  return new LatheGeometry([[1.3, 0], [0.7, 0.35], [0.62, 0.72], [0.9, 0.86], [1.9, 0.9], [2.1, 0.97], [1.3, 1.05], [0.01, 1.08]].map(([x, y]) => new Vector2(x, y)), 18);
+}

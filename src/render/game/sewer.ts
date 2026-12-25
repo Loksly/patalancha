@@ -4,7 +4,7 @@
  * from their ledges. Nothing here is a real light, and nothing on it competes with the emerald channel.
  */
 import {
-  AdditiveBlending, BufferGeometry, Color, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils,
+  AdditiveBlending, BufferGeometry, CircleGeometry, Color, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils,
 } from 'three';
 import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
@@ -12,7 +12,7 @@ import type { Fx } from '../fx';
 import { Herd, toyMaterial } from '../materials';
 import { poolGroup, type BathDress } from '../pool';
 import {
-  arch, BOAT_LANTERN_X, caps, clamp as clampGeometry, eyes, froth, geyserRim, halo, jet, LANTERN_X, lanternGlass, ledge, paperBoat, pier, pipeElbow, stems, tuft, valve,
+  arch, BOAT_LANTERN_X, caps, clamp as clampGeometry, eyes, froth, geyserRim, halo, jet, LANTERN_X, lanternGlass, ledge, paperBoat, pier, pipeElbow, spout as spoutGeometry, stems, tuft, valve,
 } from '../sewerDecor';
 import type { WorldLook } from '../stage';
 
@@ -243,6 +243,9 @@ export class Sewer {
   /** The wall at our back, for when the camera turns round to watch the arrival. */
   private readonly behind = vault(this.time).rotateY(Math.PI);
   private readonly columns: Mesh[];
+  /** Froth that shoots up past the flock at the rim, and the flock's shadow, which stays on the water. */
+  private readonly spouts: Mesh[];
+  private readonly shadow: Mesh;
   private readonly piers: Herd;
   private readonly arches: Herd;
   private readonly pipes: Herd;
@@ -292,7 +295,12 @@ export class Sewer {
     this.water = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), lake(this.time, this.centre));
     const rising = column(this.time), shape = froth();
     this.columns = [new Mesh(shape, rising), new Mesh(shape, rising)];
-    this.group.add(this.wall, this.behind, this.water, this.shaft, ...this.columns, ...this.all.map((h) => h.mesh));
+    const plume = spoutGeometry();
+    this.spouts = [0, 1, 2].map(() => new Mesh(plume, rising));
+    this.shadow = new Mesh(new CircleGeometry(1, 32).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x021410, transparent: true, depthWrite: false }));
+    this.shadow.renderOrder = 1.5;
+    for (const m of [...this.columns, ...this.spouts, this.shadow]) m.visible = false;
+    this.group.add(this.wall, this.behind, this.water, this.shaft, this.shadow, ...this.spouts, ...this.columns, ...this.all.map((h) => h.mesh));
   }
 
   /** The pool of this world. */
@@ -304,10 +312,11 @@ export class Sewer {
     else if (this.since === undefined || this.since > game.time) this.since = game.time;
     const want = this.since === undefined ? 0 : clamp01((game.time - this.since - WAIT) / RISE);
     this.lift.value = want * want * (3 - 2 * want) * HEIGHT;
-    let used = 0;
+    let used = 0, held: (typeof game.baths)[number] | undefined;
     for (const bath of game.baths) {
       const mid = bath.s + bath.item.length / 2;
       if (used >= this.columns.length || !this.lift.value || Math.abs(mid - game.flock.s) > bath.item.length) continue;
+      held = bath;
       const o = at(mid), c = this.columns[used++]!;
       c.position.set(bath.x + o.x, o.y + 0.05, -mid);
       c.scale.set(bath.item.w * 0.36, this.lift.value, bath.item.length * 0.4);
@@ -319,6 +328,28 @@ export class Sewer {
       fx.spray(bath.x + o.x + Math.cos(a) * bath.item.w * 0.45, o.y + this.lift.value, -mid + Math.sin(a) * bath.item.length * 0.4, 3);
     }
     for (; used < this.columns.length; used++) this.columns[used]!.visible = false;
+    this.airborne(game, held, at, calm);
+  }
+
+  /** What says how high the flock is: its shadow left below, and froth that shoots up beside it. */
+  private airborne(game: Game, bath: Game['baths'][number] | undefined, at: (s: number) => { x: number; y: number }, calm: boolean): void {
+    this.shadow.visible = !!bath;
+    for (const spout of this.spouts) spout.visible = !!bath && !calm;
+    if (!bath) return;
+    const f = game.flock, up = this.lift.value / HEIGHT, o = at(f.s), wide = Math.max(0.8, f.halfW);
+    // A little aside and behind, so that it comes apart from the ducks as they go up.
+    this.shadow.position.set(f.x + o.x + up * 0.6, o.y + 0.13, -f.s + up * 0.7);
+    this.shadow.scale.set(wide, 1, wide * 1.1);
+    (this.shadow.material as MeshBasicMaterial).opacity = 0.66 * up;
+    const a = bath.item.w / 2, b = bath.item.length / 2, mid = bath.s + b;
+    // One on each side of the flock and one beyond it, on the rim of the pool.
+    this.spouts.forEach((spout, i) => {
+      const along = Math.max(-0.85, Math.min(0.85, (f.s - mid + (i === 2 ? wide + 1.5 : i * 1.2 - 0.6)) / b));
+      const side = i === 2 ? (f.x > bath.x ? -1 : 1) : i ? 1 : -1;
+      const s = mid + along * b, p = at(s);
+      spout.position.set(bath.x + p.x + side * a * Math.sqrt(1 - along * along), p.y + 0.05, -s);
+      spout.scale.set(0.3, this.lift.value * (1.45 + 0.2 * Math.sin(game.time * 9 + i * 2)), 0.3);
+    });
   }
 
   /** `near` is the flock distance, `until` the finish. */
