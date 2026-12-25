@@ -79,10 +79,11 @@ export const roofMaterial = () => new ShaderMaterial({
   side: DoubleSide,
   transparent: true,
   depthWrite: false,
-  uniforms: fog(),
+  // `uGone`: how far it has faded out, once the flock has jumped and the camera goes up through it.
+  uniforms: { ...fog(), uGone: { value: 0 } },
   vertexShader: pipeVertex,
   fragmentShader: `
-    uniform float uTime;
+    uniform float uTime, uGone;
     varying vec3 vPipe;
     ${FOG}
     void main(){
@@ -93,7 +94,7 @@ export const roofMaterial = () => new ShaderMaterial({
       // Little lamps between the rings.
       float lamp = smoothstep(0.16, 0.02, length(vec2(fract(vPipe.x * 2.6) - 0.5, fract(s / 3.0) - 0.5)));
       c += vec3(1.0, 0.95, 0.7) * lamp;
-      gl_FragColor = vec4(fogged(c), 0.9);
+      gl_FragColor = vec4(fogged(c), 0.9 * (1.0 - uGone));
       ${END}
     }`,
 });
