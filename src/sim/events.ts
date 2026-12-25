@@ -20,6 +20,10 @@ export const enum Ev {
   Braid, BraidBack, Tangle, Shake,
   /** Pelukraken gets more dishevelled; `a` is the step. */
   Mess,
+  /** A thing shot back into El Gran Atasco (`a` is what it took off, `b` which thing), or taken back by it. */
+  Junk, JunkBack,
+  /** The Avalanche has filled by itself for the last blow: the button should throb. */
+  Patalancha,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

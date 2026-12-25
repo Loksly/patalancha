@@ -5,6 +5,7 @@
  */
 import { DT } from '../constants';
 import { explode, hitEnemy } from '../combat';
+import { CLOG_RAGE, clogAct, clogMove, clogRage, clogTick } from './clog';
 import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
 import { materialise, type Game, type Hazard } from '../state';
@@ -19,7 +20,7 @@ const CYCLES: Record<BossId, [Move[], Move[]]> = {
   plug: [['gifts', 'chain', 'gifts', 'drain'], ['gifts', 'chain', 'drains', 'chain']],
   grease: [['gifts', 'fork', 'swap', 'fork', 'gifts', 'oil', 'fork'], ['fork', 'gifts', 'oil', 'fork', 'gifts']],
   hairkraken: [['braid', 'braid', 'gifts', 'tangle', 'braid', 'gifts'], ['seq', 'tangle', 'both', 'gifts', 'seq', 'both', 'gifts']],
-  clog: [['gifts', 'chain'], ['gifts', 'chain']],
+  clog: [['junk', 'gifts', 'junk', 'flood'], ['charge', 'flood', 'charge', 'gifts', 'charge', 'flood']],
 };
 /** How close the flock must come for the boss to rise. */
 const RISE_AT = 24;
@@ -40,6 +41,7 @@ export function updateBoss(g: Game): void {
   fadeDrains(g);
   if (b.id === 'grease') greaseTick(g, b);
   if (b.id === 'hairkraken') hairTick(g, b);
+  if (b.id === 'clog') clogTick(g, b);
   if (b.mood === 'waiting') {
     if (g.flock.s >= b.stop - RISE_AT) {
       enter(b, 'entering');
@@ -50,17 +52,20 @@ export function updateBoss(g: Game): void {
   }
   if (b.mood !== 'dying') {
     if (b.hp <= 0) return die(g, b);
-    if (b.phase === 1 && b.hp <= b.max / 2) {
+    if (b.phase === 1 && b.hp <= b.max * (b.id === 'clog' ? CLOG_RAGE : 0.5)) {
       b.phase = 2;
       b.step = 0;
       clearDrains(g);
       if (b.id === 'grease') greaseRage(g, b);
       if (b.id === 'hairkraken') hairRage(b);
+      if (b.id === 'clog') clogRage(b);
       enter(b, 'rage');
       g.events.push(Ev.BossRage, b.x, b.s);
       return;
     }
   }
+  // Its attacks keep their own time.
+  if (b.id === 'clog' && (b.mood === 'tell' || b.mood === 'strike' || b.mood === 'open')) return clogAct(g, b);
   switch (b.mood) {
     case 'entering':
       // The fight starts once the flock has arrived too.
@@ -99,6 +104,7 @@ function nextMove(g: Game, b: Boss): void {
   const cycle = CYCLES[b.id][b.phase - 1]!;
   b.move = cycle[b.step++ % cycle.length]!;
   if (b.id === 'grease') return greaseMove(g, b);
+  if (b.id === 'clog') return clogMove(g, b);
   if (b.id === 'hairkraken') return hairMove(g, b);
   const f = g.flock;
   if (b.move === 'gifts') {
@@ -164,6 +170,7 @@ function die(g: Game, b: Boss): void {
   b.puddles.length = 0;
   b.braids.length = 0;
   b.tangled = 0;
+  b.junk.length = 0;
   for (const gate of g.gates) if (gate.drift) gate.used = true;
   g.flock.invuln = DURATIONS.dying + 1;
   g.events.push(Ev.BossDie, b.x, b.s);

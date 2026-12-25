@@ -174,4 +174,27 @@ export const LEVEL_23: Level = {
   ],
 };
 
-export const WORLD4: Level[] = [LEVEL_19, LEVEL_20, LEVEL_21, LEVEL_22, LEVEL_23];
+/** El Gran Atasco. Before it, a last review: a fork of three, a geyser and any two toys. */
+export const LEVEL_24: Level = {
+  id: 24, world: 4, start: 45, length: 336, seed: 2424, stars: [98, 230], boss: 'clog', bossHp: 18800,
+  items: [
+    ...pair(24, 2401, 35, 25),
+    horde(50, 0, 6.5, 120),
+    horde(80, 0, 8, 150),
+    bomb(88, -2.4, 10), bomb(90, 2.4, 10),
+    fork3(104, 56,
+      [sign('good', 'gate', 'pearls'), [...pair(122, 2402, 45, 35), pearls(132, 0, 8), horde(142, 0, 6, 120)]],
+      [sign('secret', 'mystery'), [bomb(126, -2.5, 4), bomb(127, 0, 4), bomb(128, 2.5, 4), horde(132, 0, 8.6, 180), gate(152, 0, add(50), { w: 9 })]],
+      [sign('brave', 'big', 'gate'), [horde(130, 0, 8.6, 220, 'gunk', { mix: { fluff: 0.45 } }), bomb(138, -2.4, 10), horde(148, 0, 8.6, 160, 'gunk', { mix: { fluff: 0.45 } }), gate(154, 0, mul(2), { w: 9 })]]),
+    horde(174, 0, 8.6, 220),
+    jacuzzi(188, 0, 16, 8.6),
+    horde(208, 0, 8.6, 260, 'gunk', { mix: { fluff: 0.15 } }),
+    ...pair(224, 2403, 35, 45),
+    brute(240, 0, 220),
+    horde(264, 0, 8.6, 300),
+    gate(282, L, arm('hose'), { pair: 2404 }), gate(282, R, arm('torpedo'), { pair: 2404 }),
+    gate(302, L, arm('soap'), { pair: 2405 }), gate(302, R, arm('balloons'), { pair: 2405 }),
+  ],
+};
+
+export const WORLD4: Level[] = [LEVEL_19, LEVEL_20, LEVEL_21, LEVEL_22, LEVEL_23, LEVEL_24];

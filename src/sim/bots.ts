@@ -1,6 +1,7 @@
 /** Automatic players for balancing and demos. They only see what a player sees. */
 import { DT, GUNK_PER_DUCK, SPEED, TIER_HP } from './constants';
 import { aimX } from './boss/grease';
+import { FLOOD_HALF, flooding, JUNK_HALF } from './boss/clog';
 import { BATH_CAP } from './jacuzzi';
 import { enemyRadius } from './combat';
 import { K_BRUTE, K_CRUST, K_GUNK, KIND_HP } from './pools';
@@ -31,6 +32,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
       if (rng.next() < 0.004) input.avalanche = true;
       clumsyChef(g, input, rng);
       clumsyHair(g, input, rng);
+      clumsyClog(g, input, rng);
       const fork = route === undefined ? undefined : g.forks[g.choices.length];
       if (fork && fork.s - g.flock.s < 24) input.x = mouth(route, fork.paths.length);
       return input;
@@ -59,6 +61,7 @@ export function createBot(kind: BotKind, seed = 1, route?: number): Bot {
     if (fork2 && g.flock.halfW > 1.8) input.formation = FILE;
     if (boss?.id === 'hairkraken') minuet(g, input);
     input.avalanche = wantsAvalanche(g);
+    if (boss?.id === 'clog') tango(g, input);
     return input;
   };
 }
@@ -84,6 +87,42 @@ function minuet(g: Game, input: Input): void {
     input.formation = FILE;
   }
   if (b.tangled > 0) input.formation = f.formation === WEDGE ? LINE : WEDGE;
+}
+
+/** El Gran Atasco: into the gap, its things back at it, round its stream, and the wave as soon as it holds on. */
+function tango(g: Game, input: Input): void {
+  const b = g.boss!, f = g.flock;
+  if (b.mood === 'waiting' || b.mood === 'beaten') return;
+  if (b.mood === 'cling') {
+    input.avalanche = true;
+    input.x = 0;
+  } else if (b.move === 'charge' && (b.mood === 'tell' || (b.mood === 'strike' && b.time < 0.1))) {
+    input.x = b.marks[0]!;
+    input.formation = FILE;
+  } else if (b.junk.length) {
+    // The one nearest to going back; a can that is nearly upon the flock with plenty left is given its lane.
+    const j = b.junk.reduce((a, q) => (q.hp < a.hp ? q : a));
+    const due = j.kind === 'can' && j.s - f.s < 4 && j.hp > j.max * 0.35;
+    input.x = due ? clear(j.x) : j.x;
+    if (j.kind !== 'sock') input.formation = FILE;
+  } else {
+    const lane = flooding(b);
+    // Beside the stream, where the mouth can still be reached.
+    if (lane !== undefined) input.x = lane === 0 ? (f.x < 0 ? -FLOOD_HALF - 1 : FLOOD_HALF + 1) : lane - Math.sign(lane) * (FLOOD_HALF + 1);
+  }
+}
+
+/** Somebody playing at random still sees things that size, and a shadow over the whole channel. */
+function clumsyClog(g: Game, input: Input, rng: Rng): void {
+  const b = g.boss;
+  if (!b || b.id !== 'clog' || b.mood === 'waiting' || b.mood === 'beaten') return;
+  if (g.ticks % 90 === 0 && rng.next() < 0.6) input.x = rng.range(-1.5, 1.5);
+  if (b.mood === 'tell' && b.move === 'charge' && b.time >= 0.5 && b.time < 0.5 + DT && rng.next() < 0.5) {
+    input.x = b.marks[0]!;
+    input.formation = FILE;
+  }
+  const j = b.junk[0];
+  if (j && j.age >= 0.8 && j.age < 0.8 + DT && rng.next() < 0.5) input.x = j.x + rng.range(-0.5, 0.5) * JUNK_HALF[j.kind];
 }
 
 /** Somebody playing at random still sees plaits that size: gets out of the way half the time, and goes back for some. */

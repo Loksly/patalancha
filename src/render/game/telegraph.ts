@@ -4,6 +4,7 @@
  */
 import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { SWEEP_FROM } from '../../sim/boss';
+import { CHARGE_HALF, CHARGE_TELL, FLOOD_HALF, JUNK_HALF } from '../../sim/boss/clog';
 import { FORK_HALF } from '../../sim/boss/grease';
 import { DURATIONS, type Boss } from '../../sim/boss/state';
 import { HALF } from '../../sim/constants';
@@ -55,10 +56,30 @@ export class Telegraph {
 
   constructor() { this.group.add(...this.marks.map((m) => m.mesh)); }
 
+  /** El Gran Atasco: where a thing will land, the lane of its stream, or all but the way clear of a charge. */
+  private clog(boss: Boss | null, s: number, x: number, y: number): void {
+    const long = boss ? boss.s - s + BEHIND : 0, at = boss?.marks[0] ?? 0;
+    const lane = (from: number, to: number): [number, number] => [(from + to) / 2, Math.max(0, to - from)];
+    const zones = boss?.move === 'charge' ? [lane(-HALF, at - CHARGE_HALF), lane(at + CHARGE_HALF, HALF)] : boss?.move === 'flood' ? [lane(at - FLOOD_HALF, at + FLOOD_HALF)] : [];
+    this.marks.forEach((m, i) => {
+      const zone = zones[i], round = boss?.move === 'junk' && i === 0;
+      m.mesh.visible = !!boss && (round || (!!zone && zone[1] > 0.3));
+      if (!boss || !m.mesh.visible) return;
+      m.fill.value = Math.min(1, boss.time / ((boss.move === 'charge' ? CHARGE_TELL : DURATIONS.tell) * 0.92));
+      m.round.value = round ? 1 : 0;
+      // The three kinds come down at their own distances; the sim puts them there.
+      const wide = round ? JUNK_HALF.brush * 2.4 : zone![1], deep = round ? wide : long;
+      m.size.value = [wide, deep];
+      m.mesh.scale.set(wide, 1, deep);
+      m.mesh.position.set(x + (round ? at : zone![0]), y + 0.17, -(round ? boss.s - 6 : s - BEHIND + long / 2));
+    });
+  }
+
   /** `s` is the flock distance; (x, y) is where the channel is there. */
   update(boss: Boss | null, s: number, x: number, y: number): void {
     // A lid changing sides shows itself with its own shade, and falling oil is drawn by who spills it.
     const telling = boss?.mood === 'tell' && boss.move !== 'swap' && boss.move !== 'oil';
+    if (boss?.id === 'clog') return this.clog(telling ? boss : null, s, x, y);
     this.marks.forEach((m, i) => {
       const at = telling ? boss.marks[i] : undefined;
       m.mesh.visible = at !== undefined;
