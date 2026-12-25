@@ -4,7 +4,12 @@ import { LEVELS } from '../src/levels';
 import { judge } from '../src/levels/courses/accept';
 import { APPROVED } from '../src/levels/courses/approved';
 import { openingOf } from '../src/levels/courses/build';
-import { buildCourse, courseFor, courseOf, isApproved, RANK_COUNT, themeOf, type Theme } from '../src/levels/courses';
+import { buildCourse, built, courseFor, courseOf, EXTRA_FROM, EXTRA_RANK, isApproved, RANK_COUNT, themeOf, type Theme } from '../src/levels/courses';
+import { APPROVED_POOL } from '../src/levels/pool/approved';
+import { openingOfPool } from '../src/levels/pool/build';
+import { playLevel, routes } from '../src/levels/balance';
+import { levelOf } from '../src/ghost/challenge';
+import { newProfile, validate } from '../src/store/data';
 import { createGame } from '../src/sim';
 import { BOMB_RADIUS } from '../src/sim/constants';
 import { LEAP_SPAN } from '../src/sim/spans';
@@ -67,6 +72,74 @@ describe('approved courses', () => {
       expect([rank, v.why, v.stars]).toEqual([rank, '', [two, three]]);
     }
   }, 120_000);
+});
+
+describe('courses of La Piscina', () => {
+  const offered = [5, 6, 7];
+
+  it('still build exactly what was approved', () => {
+    for (const rank of ranks) expect(APPROVED_POOL[rank]!.length > 0).toBe(offered.includes(rank));
+    for (const rank of offered) for (const [seed, two, three, print] of APPROVED_POOL[rank]!) {
+      const l = courseOf(rank, seed);
+      expect([rank, seed, levelPrint(l)]).toEqual([rank, seed, print]);
+      expect([l.world, l.stars, l.course]).toEqual([3, [two, three], { rank, seed }]);
+      expect([rank, seed, clear(l)]).toEqual([rank, seed, []]);
+      expect(seed).toBeGreaterThanOrEqual(EXTRA_FROM);
+      expect(isApproved(rank, seed)).toBe(true);
+    }
+  });
+
+  it('never gives the same theme twice running, nor the same start', () => {
+    for (const rank of offered) {
+      const list = APPROVED_POOL[rank]!;
+      expect(new Set(list.map((e) => e[0])).size).toBe(list.length);
+      list.forEach((e, i) => {
+        const next = list[(i + 1) % list.length]![0];
+        expect(themeOf(e[0])).not.toBe(themeOf(next));
+        expect(themeOf(e[0])).toBe(themeOf(APPROVED_POOL[offered[0]!]![i]![0]));
+        if (i + 1 < list.length) expect([rank, i, openingOfPool(e[0])]).not.toEqual([rank, i, openingOfPool(next)]);
+      });
+    }
+  });
+
+  it('are good for the bots, and never more than a phone can draw (one of each theme)', () => {
+    for (const rank of offered) for (const [seed, two, three] of APPROVED_POOL[rank]!.slice(0, 4)) {
+      const l = courseOf(rank, seed), v = judge(l, rank);
+      expect([rank, seed, v.why, v.stars]).toEqual([rank, seed, '', [two, three]]);
+      for (const route of routes(l)) for (const kind of ['expert', 'clumsy'] as const) {
+        const r = playLevel(l, kind, 1, undefined, route);
+        expect([seed, kind, r.tide <= 700, r.dropped]).toEqual([seed, kind, true, 0]);
+      }
+    }
+  }, 300_000);
+
+  it('takes turns with the classic ones from its rank on, without taking away the course on offer', () => {
+    const classic = (rank: number, n: number) => APPROVED[rank]![n % APPROVED[rank]!.length]![0];
+    for (let rank = 0; rank < RANK_COUNT; rank++) for (const wins of [0, 7, 30]) {
+      // What a save from before had on offer: the classic one of its wins, whatever they are.
+      expect(courseFor(rank, wins, wins + 1).seed).toBe(classic(rank, wins));
+      expect(courseFor(rank, wins + 1, wins + 1).seed).toBe(rank < EXTRA_RANK ? classic(rank, wins + 1) : APPROVED_POOL[rank]![0]![0]);
+      expect(courseFor(rank, wins + 2, wins + 1).seed).toBe(classic(rank, wins + 2));
+    }
+    const run = Array.from({ length: 60 }, (_, n) => courseFor(EXTRA_RANK, n).seed);
+    expect(run.filter((s) => s >= EXTRA_FROM).length).toBe(30);
+    run.slice(1).forEach((s, i) => expect(themeOf(s)).not.toBe(themeOf(run[i]!)));
+  });
+
+  it('remembers where the turns start: after the wins of an older save, at once for a new one', () => {
+    const p = newProfile('a');
+    expect(p.mixFrom).toBe(0);
+    const { mixFrom: _, ...old } = { ...p, stats: { ...p.stats, wins: 40 } };
+    const read = validate({ v: 3, active: 'a', profiles: [old] })!.profiles[0]!;
+    expect(read.mixFrom).toBe(41);
+    expect(validate({ v: 3, active: 'a', profiles: [{ ...read, stats: { ...read.stats, wins: 50 } }] })!.profiles[0]!.mixFrom).toBe(41);
+  });
+
+  it('a link to a course this version does not have is told apart, not broken', () => {
+    expect(levelOf({ kind: 'course', rank: 5, seed: EXTRA_FROM + 999_999 }, LEVELS)).toBeUndefined();
+    const [seed] = APPROVED_POOL[5]![0]!;
+    expect(built(levelOf({ kind: 'course', rank: 5, seed }, LEVELS)!)).toBe(true);
+  });
 });
 
 describe('any seed', () => {

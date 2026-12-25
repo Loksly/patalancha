@@ -63,6 +63,8 @@ export interface Profile {
   /** The reasons for a slide already ridden out (see progress/slides), and how many rides. */
   slid: string[];
   rides: number;
+  /** The first win from which later worlds take turns in the courses (see levels/courses). */
+  mixFrom: number;
   /** The best run of the last wave of the day that was won, to race against on that day. */
   wave: { date: string; run: Recording } | null;
   /** Days whose wave was beaten, oldest first. */
@@ -95,7 +97,7 @@ export const defaultSettings = (): Settings => ({ music: 0.6, sound: 0.8, vibrat
 export const newProfile = (id: string, name = ''): Profile => ({
   id, name, skin: 'classic', trail: 'water', difficulty: 'normal', unlocked: 1, stars: {}, best: {}, paths: {},
   pearls: 0, skins: ['classic'], trails: ['water'], tactics: [], settings: defaultSettings(),
-  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0, wave: null, days: [], river: noRiver(),
+  feathers: 0, seen: 0, stats: newStats(), brave: {}, storm: {}, badges: {}, shown: [], chests: [], welcome: false, ghosts: {}, slid: [], rides: 0, mixFrom: 0, wave: null, days: [], river: noRiver(),
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -192,6 +194,8 @@ function profile(v: unknown): Profile | null {
     ghosts: cleanGhosts(v.ghosts, LEVEL_SLOTS),
     slid: Array.isArray(v.slid) ? [...new Set(v.slid.filter((x): x is string => typeof x === 'string' && /^(boss\d{1,3}|rank\d)$/.test(x)))] : [],
     rides: int(v.rides, 0, MAX_NUMBER, 0),
+    // A save from before has a course on offer, the one of its wins: the turns start after it.
+    mixFrom: int(v.mixFrom, 0, MAX_NUMBER, stats(v.stats).wins + 1),
     wave: waveBest(v.wave),
     days: Array.isArray(v.days) ? [...new Set(v.days.filter(isDay))].sort().slice(-MAX_DAYS) : [],
     river: cleanRiver(v.river),
