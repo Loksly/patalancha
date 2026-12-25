@@ -145,6 +145,14 @@ describe('the list of levels', () => {
 });
 
 describe('what comes next', () => {
+  it('opens level 19 to a player who had finished 18 before the sewer was there', () => {
+    const p = fresh(), before = LEVELS.filter((l) => l.id <= 18);
+    for (let id = 1; id <= 18; id++) book(p, won(id, 2), before);
+    for (let i = 0; i < 8 && nextRun(p, LEVELS).kind === 'slide'; i++) book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    expect(p.unlocked).toBe(19);
+    expect(upNext(p)).toMatchObject({ kind: 'level', level: { id: 19 } });
+  });
+
   it('offers the first level not beaten, then courses that move on with each win', () => {
     const p = fresh();
     expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'level', level: { id: 1 } });
@@ -161,7 +169,7 @@ describe('what comes next', () => {
       expect(upNext(p)).toMatchObject({ kind: 'level', level: { id } });
       book(p, won(id, 3), LEVELS);
     }
-    // Pelukraken goes down the drain as well.
+    // After the last boss there is a slide too.
     expect(nextRun(p, LEVELS).kind).toBe('slide');
     ride();
     const first = upNext(p);
