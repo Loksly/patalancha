@@ -240,7 +240,8 @@ export function crownGeometry(): BufferGeometry {
 
 export type GrimeKind = 'gunk' | 'fluff' | 'crust' | 'mold';
 /** The Grime. It looks towards +Z, straight at the player, because its face carries all the comedy. */
-export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game'): BufferGeometry {
+/** `spore` is the Moho dressed for La Alcantarilla. */
+export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game', spore = false): BufferGeometry {
   const cell = CELL[lod], seg = SEG[lod];
   const base = new Color(), low = new Color(), tip = new Color();
   const gradient = (a: number, b: number, c: number, h: number) => (_x: number, y: number, _z: number, out: Color) => {
@@ -293,10 +294,14 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game'): Buff
     const caps = [[-0.26, 0.86, -0.06, 0.22], [0.24, 0.98, -0.1, 0.27], [0.02, 0.8, -0.3, 0.2]] as const;
     return fuse(
       sculpt(flatBottom(blend(0.16, ellipsoid(0, 0.4, 0, 0.44, 0.38, 0.4), ellipsoid(0, 0.06, 0, 0.6, 0.1, 0.55), ...caps.map(([x, y, z]) => capsule([x * 0.6, 0.5, z * 0.6], [x, y, z], 0.08))), 0, 0.05),
-        { bounds: [-0.8, -0.1, -0.8, 0.8, 1.15, 0.8], cell, color: gradient(0x3fae6b, 0x1c5a4e, 0x9be36a, 0.9), ao: 0.7 }),
-      ...caps.map(([x, y, z, r]) => sculpt(flatBottom(ellipsoid(x, y, z, r, r * 0.8, r), y, 0.05), { bounds: [x - 0.4, y - 0.15, z - 0.4, x + 0.4, y + 0.4, z + 0.4], cell: cell * 0.8, color: 0xff5f7a, ao: 0.3 })),
-      ...caps.map(([x, y, z, r]) => ball(r * 0.25, 0xffffff, place(x + r * 0.2, y + r * 0.7, z + r * 0.3, 0, 0, 0, 1, 0.5, 1), 6)),
-      ...face(0.46, 0.33, 1, 0x123d35));
+        { bounds: [-0.8, -0.1, -0.8, 0.8, 1.15, 0.8], cell, color: spore ? gradient(0xa42bd6, 0x4b1690, 0xff5fd2, 0.9) : gradient(0x3fae6b, 0x1c5a4e, 0x9be36a, 0.9), ao: 0.7 }),
+      // The hats are bigger down there, to be told from the Pringue at a glance.
+      ...caps.map(([x, y, z, size]) => { const r = spore ? size * 1.35 : size; return sculpt(flatBottom(ellipsoid(x, y, z, r, r * 0.8, r), y, 0.05), { bounds: [x - 0.5, y - 0.15, z - 0.5, x + 0.5, y + 0.5, z + 0.5], cell: cell * 0.8, color: spore ? 0xff7058 : 0xff5f7a, ao: 0.3 }); }),
+      ...caps.flatMap(([x, y, z, size]) => {
+        const r = spore ? size * 1.35 : size, dot = (dx: number, dy: number, dz: number, k: number) => ball(r * k, 0xffffff, place(x + r * dx, y + r * dy, z + r * dz, 0, 0, 0, 1, 0.5, 1), 6);
+        return spore && lod !== 'far' ? [dot(0.2, 0.72, 0.3, 0.26), dot(-0.55, 0.5, 0.35, 0.17), dot(0.6, 0.45, -0.2, 0.17)] : [dot(0.2, 0.7, 0.3, 0.25)];
+      }),
+      ...face(0.46, 0.33, 1, spore ? 0x2f0d5a : 0x123d35));
   }
   const goo = blend(0.17,
     ellipsoid(0, 0.4, 0, 0.42, 0.42, 0.38), ellipsoid(0, 0.05, 0, 0.6, 0.1, 0.55),

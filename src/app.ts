@@ -203,7 +203,7 @@ export class App {
 
   /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
   private async settleWorlds(): Promise<void> {
-    for (const world of [1, 2, 3] as const) {
+    for (const world of [1, 2, 3, 4] as const) {
       const got = parts.get(WORLD_PARTS[world]);
       if (got && this.mode === 'menu') await this.view.mount(world, got.part);
     }

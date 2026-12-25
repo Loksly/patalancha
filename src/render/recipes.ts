@@ -15,6 +15,7 @@ import { dishRimGeometry, tubGlassGeometry, tubRimGeometry } from './tub';
 
 export type Recipe =
   | ['grime', GrimeKind, Lod]
+  | ['spore', Lod]
   | ['duck', SkinId, Lod]
   | ['sleeper', SkinId]
   | ['sledder', SkinId]
@@ -38,6 +39,7 @@ export type Recipe =
 export function build(recipe: Recipe): BufferGeometry {
   switch (recipe[0]) {
     case 'grime': return grimeGeometry(recipe[1], recipe[2]);
+    case 'spore': return grimeGeometry('mold', recipe[1], true);
     case 'duck': return duckGeometry(recipe[1], recipe[2]);
     case 'sleeper': return duckGeometry(recipe[1], 'mid', true);
     case 'sledder': return duckGeometry(recipe[1], 'mid', false, true);

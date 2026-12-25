@@ -1,0 +1,28 @@
+/** La Alcantarilla's share: the vaults and their lake, the Moho in its mushroom hats and the geyser. */
+import { BufferGeometry, Color } from 'three';
+import { K_MOLD } from '../sim/pools';
+import { Herd } from '../render/materials';
+import { SEWER, Sewer } from '../render/game/sewer';
+import type { WorldPart } from '../render/game/worlds';
+
+export const part: WorldPart = {
+  scenery: (rubber, forge) => {
+    const sewer = new Sewer(rubber, forge);
+    // Green would not show on this water: here the Moho is violet, like the rest, under coral hats.
+    const near = forge.later(new Herd(new BufferGeometry(), sewer.grime, 320), ['spore', 'game']);
+    const far = forge.later(new Herd(new BufferGeometry(), sewer.grime, 420, false), ['spore', 'far']);
+    sewer.group.add(near.mesh, far.mesh);
+    return {
+      groups: [sewer.group],
+      look: SEWER,
+      grime: sewer.grime,
+      kinds: { [K_MOLD]: { near, far, splat: new Color(0xc24bff) } },
+      bath: sewer.bath,
+      soakLift: sewer.lift,
+      show: (on) => { sewer.group.visible = on; },
+      lips: () => {},
+      update: (game, time, seaY, at, arriving, _fx, { s, portrait, calm, endless }) =>
+        sewer.update(game, s, endless ? Infinity : game.level.length - 4, seaY, at, time, arriving, portrait, calm),
+    };
+  },
+};
