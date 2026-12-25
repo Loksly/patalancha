@@ -52,9 +52,11 @@ describe('the stretches of the river', () => {
       courses.forEach((s, k) => expect(s.level.course!.rank).toBe(Math.min(7, Math.floor(k / 2))));
       courses.slice(1).forEach((s, i) => expect(themeOf(s.level.course!.seed)).not.toBe(themeOf(courses[i]!.level.course!.seed)));
       expect(list[4]!.level.id).not.toBe(list[9]!.level.id);
+      // A boss takes no place among the courses, so the stretch after it is as hard as it was.
+      courses.slice(1).forEach((s, i) => expect(s.life).toBeGreaterThanOrEqual(courses[i]!.life));
+      // The first fight takes less of it than the course before.
+      expect(list[4]!.life).toBeLessThan(list[3]!.life);
       list.slice(1).forEach((s, i) => {
-        // A boss takes no place among the courses, so the stretch after it is as hard as it was.
-        expect(s.life).toBeGreaterThanOrEqual(list[i]!.life);
         expect(s.volunteers).toBeLessThanOrEqual(list[i]!.volunteers);
       });
       expect([list[0]!.life, list[0]!.big, list[0]!.more, list[0]!.volunteers]).toEqual([1, 1, 1, 30]);
