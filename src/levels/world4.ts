@@ -176,7 +176,7 @@ export const LEVEL_23: Level = {
 
 /** El Gran Atasco. Before it, a last review: a fork of three, a geyser and any two toys. */
 export const LEVEL_24: Level = {
-  id: 24, world: 4, start: 45, length: 336, seed: 2424, stars: [98, 230], boss: 'clog', bossHp: 18800,
+  id: 24, world: 4, start: 45, length: 336, seed: 2424, stars: [110, 265], boss: 'clog', bossHp: 17400,
   items: [
     ...pair(24, 2401, 35, 25),
     horde(50, 0, 6.5, 120),

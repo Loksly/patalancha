@@ -96,6 +96,9 @@ describe('El Gran Atasco', () => {
     }
     // Three seconds by itself, less for whoever keeps on shooting.
     expect(ticks / 60).toBeLessThanOrEqual(FILL_SECONDS + 0.05);
+    // When a shot is what tops it up, it says so on the next tick.
+    step(g, STILL);
+    told += events(g).filter((e) => e.type === Ev.Patalancha).length;
     expect([told, b.junk.length]).toEqual([1, 0]);
     for (let i = 0; i < 120; i++) step(g, { ...STILL, avalanche: i === 0 });
     expect(b.mood === 'dying' || b.mood === 'beaten').toBe(true);
