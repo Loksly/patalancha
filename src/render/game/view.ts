@@ -29,6 +29,7 @@ import { GhostFlock } from './ghostFlock';
 import { ghosts, type Ghost } from './ghosts';
 import { Lens } from './lens';
 import { smooth, Track, type Offset } from './track';
+import { edgeAt } from '../../sim/narrow';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
@@ -957,7 +958,8 @@ export class GameView {
 
   private drawGrime(game: Game, alpha: number, fx: number, s: number): void {
     const e = game.enemies, time = this.time, heard = game.bodies.role.subarray(0, game.bodies.count).includes(3), here = this.at(s);
-    this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion);
+    const middle = here.x;
+    this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion, fx, (ahead) => ({ x: this.at(s + ahead).x - middle, half: edgeAt(game.narrows, s + ahead) + 0.3 }));
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
