@@ -30,6 +30,7 @@ import { h } from './ui/dom';
 import { Hud } from './ui/hud';
 import { move, press } from './ui/nav';
 import { Screens } from './ui/screens';
+import { troubleCard } from './ui/trouble';
 import type { Dare } from './ui/screens/kit';
 
 /** How hard the wind blows on the slide, 0 to 1: it picks up from the gate and peaks in the air. */
@@ -154,7 +155,16 @@ export class App {
     addEventListener('hashchange', () => this.readLink());
     // Building the view blocks for a while: let the menu reach the screen first.
     this.booted = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
-      this.view = new GameView(canvas, overlay, this.quality.level, this.store.profile.skin);
+      try {
+        this.view = new GameView(canvas, overlay, this.quality.level, this.store.profile.skin);
+      } catch (e) {
+        // Nothing else can run without it, so nothing else is told that the view is there.
+        console.error(e);
+        this.trouble('none');
+        return;
+      }
+      // What was painted on the GPU is gone for good, and only starting again brings all of it back.
+      canvas.addEventListener('webglcontextlost', () => this.trouble('lost'));
       this.apply();
       this.resize();
       this.loadShowcase();
@@ -165,6 +175,13 @@ export class App {
       if (this.screens.name === 'wardrobe') this.screens.refresh();
       done();
     }, 0))));
+  }
+
+  private trouble(kind: 'none' | 'lost'): void {
+    if (document.querySelector('.trouble')) return;
+    this.pause();
+    for (const el of document.body.querySelectorAll<HTMLElement>(':scope > div')) el.inert = true;
+    document.body.append(troubleCard(kind));
   }
 
   /** A challenge in the address: taken out at once, so reloading does not bring it back. */
