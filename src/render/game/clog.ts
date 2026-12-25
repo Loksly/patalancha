@@ -27,14 +27,16 @@ export interface Look {
   stars: boolean;
   /** Height of the geyser behind him, 0..1, and how far it has run clear. */
   geyser: number; clear: number;
+  /** How far the pipe has given way into the water, 0 to 1. */
+  sunk: number;
 }
 export const CALM_LOOK: Look = {
   eyes: 'proud', mouth: 'grin', hands: 'rim', lift: 0, frown: 0.05, rage: false, puff: 0, worn: [true, true, true, true, true], drop: 0,
-  x: 0, up: 0, out: 0, tilt: 0, lean: 0, size: 1, squash: 1, stars: false, geyser: 0, clear: 0,
+  x: 0, up: 0, out: 0, tilt: 0, lean: 0, size: 1, squash: 1, stars: false, geyser: 0, clear: 0, sunk: 0,
 };
 
 /** A thing in the water or on the way: world position and the share of its time left. */
-export interface Floating { kind: Junk; x: number; y: number; z: number; turn: number; tilt: number; size: number; left?: number }
+export interface Floating { kind: Junk; x: number; y: number; z: number; turn: number; tilt: number; size: number; left?: number; water?: number }
 /** A duckling that was stuck behind him, with its lantern. */
 export interface Stray { x: number; y: number; z: number; yaw: number; roll: number; size: number }
 /** The paper boat he ends in, in the world. */
@@ -91,9 +93,10 @@ function froth(time: { value: number }, clear: { value: number }): ShaderMateria
     fragmentShader: `varying vec3 p; uniform float uTime, uClear;
       void main(){ float a = atan(p.z, p.x);
         float run = sin(a * 9. + sin(p.y * 13. - uTime * 10.) * 2.) * sin(p.y * 29. - uTime * 16. + a * 3.);
-        float foam = max(smoothstep(.15, .65, run), smoothstep(.82, .98, p.y));
+        // Streaks running up, thicker towards the top but never a solid lid.
+        float foam = max(smoothstep(.15, .65, run), .65 * smoothstep(.82, 1.1, p.y) * step(-.2, run));
         // Torn at the very top.
-        if (p.y > .9 && sin(a * 13. + uTime * 8.) + sin(a * 23. - uTime * 5.) > .5) discard;
+        if (p.y > .9 && sin(a * 13. + uTime * 8. + p.y * 31.) + sin(a * 23. - uTime * 5. - p.y * 19.) > .45) discard;
         vec3 body = mix(vec3(.36, .86, .03), vec3(.2, .62, .95), max(smoothstep(.15, .75, p.y), uClear));
         gl_FragColor = vec4(mix(body, vec3(.93, 1., .95), foam), .82 + .18 * foam);
         #include <tonemapping_fragment>
@@ -219,7 +222,7 @@ export class Puppet {
     this.ducks.frustumCulled = false;
     duck((g) => { this.ducks.geometry = g; });
     // A paper lantern with its dark cap, held over each one.
-    const glow = new SphereGeometry(0.3, 10, 8).scale(1, 1.2, 1), cap = new CylinderGeometry(0.14, 0.18, 0.12, 8).translate(0, 0.39, 0);
+    const glow = new SphereGeometry(0.3, 10, 8).scale(1, 1.2, 1), cap = new CylinderGeometry(0.09, 0.12, 0.08, 8).translate(0, 0.38, 0);
     const paint = (g: BufferGeometry, color: number) => {
       const c = new Color(color), n = g.getAttribute('position').count, a = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) c.toArray(a, i * 3);
@@ -227,7 +230,7 @@ export class Puppet {
       return g;
     };
     const lantern = new BufferGeometry();
-    const parts = [paint(glow, 0xffc14a), paint(cap, 0x5a2a10)];
+    const parts = [paint(glow, 0xfff0ae), paint(cap, 0xd0502a)];
     const position: number[] = [], color: number[] = [];
     for (const part of parts) {
       const flat = part.toNonIndexed();
@@ -267,7 +270,8 @@ export class Puppet {
     this.he.position.set(look.x, look.up, look.out);
     this.he.rotation.set(look.tilt, 0, look.lean);
     this.he.scale.set(look.size / Math.sqrt(look.squash), look.size * look.squash, look.size);
-    this.pipe.visible = true;
+    this.pipe.visible = look.sunk < 1;
+    this.pipe.position.y = -16 * look.sunk * look.sunk;
 
     this.face(look, time);
     this.hold(look);
@@ -401,7 +405,7 @@ export class Puppet {
       if (t.left === undefined) continue;
       const [rx, rz] = RING[t.kind];
       for (const m of [l.ring, l.track]) {
-        m.position.set(t.x, 0.22, t.z);
+        m.position.set(t.x, (t.water ?? 0) + 0.22, t.z);
         m.scale.set(rx, 1, rz);
       }
       l.ring.geometry.setDrawRange(0, Math.ceil(64 * Math.max(0, Math.min(1, t.left))) * 6);
@@ -416,7 +420,7 @@ export class Puppet {
     this.ducks.count = this.lanterns.count = Math.min(STRAYS, ducks.length);
     ducks.slice(0, STRAYS).forEach((d, i) => {
       stand(this.ducks, i, d.x, d.y, d.z, 0, d.yaw, d.roll, d.size);
-      stand(this.lanterns, i, d.x, d.y + d.size * 2.5, d.z, 0, 0, d.roll * 0.5, d.size);
+      stand(this.lanterns, i, d.x, d.y + d.size * 1.9, d.z, 0, 0, d.roll * 0.5, d.size * 0.65);
     });
   }
 

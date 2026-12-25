@@ -114,7 +114,7 @@ export class ClogShow implements BossStage {
     });
   }
 
-  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean, endless = false): void {
+  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean): void {
     const boss = game.boss;
     if (!boss || boss.id !== 'clog' || boss.mood === 'waiting' || (boss.mood === 'beaten' && this.gone < 0)) { this.group.visible = false; return; }
     this.group.visible = true;
@@ -136,7 +136,7 @@ export class ClogShow implements BossStage {
       fx.lift = at.y;
       fx.spray(this.at.x + k * (4.6 + Math.random()), 1 + Math.random() * 4, this.at.z, 4);
     }
-    this.boat(game, boss, at, time, fx, calm, endless);
+    this.boat(game, boss, at, time, fx, calm);
     this.puppet.set(this.look, calm ? 0 : time);
     this.things(game, boss, at, dt, time, calm);
     this.strays(boss, at, dt, time, fx, calm);
@@ -201,7 +201,7 @@ export class ClogShow implements BossStage {
     const u = clamp((t - 0.5) / (DURATIONS.dying - 0.5));
     Object.assign(look, {
       eyes: 'wide', mouth: 'wide', hands: 'up', lift: 0.5, frown: -0.6,
-      up: 7.5 * Math.sin(Math.min(1, u * 1.3) * (Math.PI / 2)), out: 2.6 + 2.6 * u, tilt: -0.4 * smooth(u * 1.5), size: 1 - 0.3 * smooth(u * 1.5),
+      up: 6 * Math.sin(Math.min(1, u * 1.3) * (Math.PI / 2)), out: 2.6 + 2.6 * u, tilt: -0.4 * smooth(u * 1.5), size: 1 - 0.3 * smooth(u * 1.5),
       geyser: 0.4 + 0.55 * smooth(u * 2), clear: smooth((u - 0.35) / 0.65),
     });
   }
@@ -220,10 +220,10 @@ export class ClogShow implements BossStage {
   }
 
   /** The end of it: out of the air and into a paper boat, which keeps a little way ahead of the flock. */
-  private boat(game: Game, boss: Boss, at: Offset, time: number, fx: Fx, calm: boolean, endless: boolean): void {
+  private boat(game: Game, boss: Boss, at: Offset, time: number, fx: Fx, calm: boolean): void {
     if (this.gone < 0) { this.puppet.sail(undefined); return; }
-    const side = game.flock.x > 0 ? -1 : 1, x = at.x + side * 2.4;
-    const ahead = Math.max(boss.s - 6, game.flock.s + 11), s = endless ? ahead : Math.min(ahead, game.level.length - 2);
+    const side = game.flock.x > 0 ? -1 : 1, x = at.x + side * 2.6;
+    const s = Math.max(boss.s - 6, game.flock.s + game.flock.halfD + 7);
     const bob = calm ? 0 : Math.sin(time * 2.4) * 0.08;
     this.puppet.sail({ x, y: at.y - 0.05 + bob, z: -s, lean: calm ? 0 : Math.sin(time * 1.7) * 0.04 });
     const u = clamp(this.gone / LANDING), from = this.from, look = this.look;
@@ -232,6 +232,8 @@ export class ClogShow implements BossStage {
     look.up += calm ? 0 : Math.sin(Math.PI * u) * 3;
     look.geyser = from.geyser * (1 - clamp(this.gone / 1.5));
     look.clear = 1;
+    // The pipe gives way behind him, and the channel is open.
+    look.sunk = clamp((this.gone - 0.2) / 1.1);
     look.lean = 0;
     look.squash = 1;
     look.lift = look.frown = 0;
@@ -275,7 +277,7 @@ export class ClogShow implements BossStage {
       if (this.flights.some((f) => f.toss && f.kind === j.kind)) continue;
       const bob = calm ? 0 : Math.sin(time * 3 + j.x) * 0.08, sunk = Math.max(0, j.age - life + 0.8) * 0.9;
       out.push({
-        kind: j.kind, x: j.x + at.x, y: at.y + 0.65 + bob - sunk, z: -j.s, size: seen.hurt ? 1.12 : 1, left: 1 - j.age / life,
+        kind: j.kind, x: j.x + at.x, y: at.y + 0.65 + bob - sunk, z: -j.s, size: seen.hurt ? 1.12 : 1, left: 1 - j.age / life, water: at.y,
         turn: j.kind === 'brush' ? j.age * (calm ? 1.5 : 6) : 0, tilt: j.kind === 'can' ? j.s * 0.9 : 0,
       });
     }
@@ -325,7 +327,7 @@ export class ClogShow implements BossStage {
       while (this.launched < STRAYS && boss.time > 0.55 + this.launched * 0.07) {
         const i = this.launched++, a = i * 2.4;
         this.lost.push({
-          x: this.at.x + Math.sin(a) * 1.5, y: at.y + 2, z: this.at.z, yaw: Math.PI + Math.sin(a) * 0.7, roll: 0, size: 1.35 + (i % 3) * 0.15,
+          x: this.at.x + Math.sin(a) * 1.5, y: at.y + 2, z: this.at.z, yaw: Math.PI + Math.sin(a) * 0.7, roll: 0, size: 1.05 + (i % 3) * 0.12,
           vx: Math.sin(a) * (2.2 + (i % 3) * 1.4), vy: 13 + (i % 4) * 1.6, vz: 0.6 + (i % 5) * 1.1, down: false,
         });
       }
