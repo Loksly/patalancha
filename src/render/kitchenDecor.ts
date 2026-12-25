@@ -1,15 +1,17 @@
 /** Giant kitchen things standing on the table under La Cocina, and the spoon that throws the flock. */
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from 'three';
-import { place } from './models';
+import { bathBombGeometry, place } from './models';
 import { blend, ellipsoid, fuse, roundBox, sculpt, sphere, tinted } from './sculpt';
 
-export type KitchenKind = 'plates' | 'cup' | 'lemon' | 'slice' | 'ladle' | 'pot' | 'scourer' | 'cube' | 'spoon';
+export type KitchenKind = 'plates' | 'cup' | 'lemon' | 'slice' | 'ladle' | 'pot' | 'scourer' | 'cube' | 'spoon' | 'lob';
 
 const lathe = (points: [number, number][], segments = 28): BufferGeometry => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), segments);
 const WHITE = 0xfffaf0;
 const WOOD = new Color(0x985322), GRAIN = new Color(0x7a3f18), HOLLOW = new Color(0x4f2409), EDGE = new Color(0xf0bb78);
 
 export function kitchenGeometry(kind: KitchenKind, color = 0xffffff): BufferGeometry {
+  // The fireduck's bath bomb: in its own red, not to be mistaken for the ones waiting in the channel.
+  if (kind === 'lob') return bathBombGeometry(0xff2440, 0xfff4f4, 'far');
   if (kind === 'plates') {
     // A wobbly stack: every plate a little off its neighbour, each with a painted band.
     const parts: BufferGeometry[] = [];

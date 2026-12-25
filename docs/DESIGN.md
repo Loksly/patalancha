@@ -67,7 +67,7 @@ Deciden por el **centro** de la bandada. En una pareja solo cuenta una.
 | **Arma** | manguera, globos… | morada con el dibujo del arma; ver §2.9 |
 
 **Oficios** (máx. 3 de cada uno; van en cabeza y se distinguen por su accesorio):
-- **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u.
+- **Bombero:** cada 3 s lanza una bomba de baño pequeña (radio 2, daño 8) al grupo más denso a menos de 18 u; tarda 0,7 s en caer. Como mucho dos, que se turnan.
 - **Paraguas:** absorbe 15 de daño; se regenera tras 4 s sin recibir golpes.
 - **Silbato:** frena un 25 % a los enemigos a menos de 8 u (dos: 40 %, tres: 50 %).
 
@@ -138,7 +138,7 @@ Lo normal es que la bifurcación acabe en un salto: **dos cascadas, y eliges por
 - El mapa marca con dos puntitos los caminos ya recorridos de cada nivel; la medalla «Exploradora» pide recorrerlos todos.
 - En la simulación, `{ t: 'fork'; s; length; paths: Item[][]; signs: Sign[] }` y `{ t: 'leap'; s; kind }`. Solo existen los objetos del camino elegido; el otro es decorado.
 - Equilibrio: el experto debe ganar por **cualquiera** de los caminos y acabar con una diferencia de patos menor del 35 % entre ellos; ninguno puede ser siempre el mejor. El cartel azul cumple lo que promete: el robot torpe nunca gana menos por él que por el naranja (24 partidas por cada lado, con un margen de 2).
-- Reparto: salto en todos los niveles sin jefe, desde el 1; bifurcaciones desde el 2. En el río sin fin, una bifurcación cada 60 s.
+- Reparto: salto en todos los niveles sin jefe, desde el 1; bifurcaciones desde el 2. En el río sin fin, las que traiga cada tramo.
 
 ### 2.9 Armas
 
@@ -256,7 +256,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 11 | Pelusas | | 23 | «Todo a la vez» |
 | 12 | **Chef Grasa** | | 24 | **El Gran Atasco** |
 
-**Otros modos:** **Río sin fin** (segmentos con semilla, dificultad creciente, cada 90 s un Grandullón enorme; se abre tras el nivel 6) y **La ola del día** (§4.2).
+**Otros modos:** **La ola del día** (§4.2) y **El río sin fin** (§4.3).
 
 #### La Piscina
 
@@ -302,6 +302,21 @@ Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es
 - **Retar** funciona igual: el enlace ya lleva el recorrido y las tácticas.
 - Se abre al llegar al nivel 3, cuando se abren las tácticas.
 - Todo ocurre en el aparato: no hay clasificación ni servidor. Cambiar la fecha solo cambia qué recorrido sale, y no rompe nada.
+
+### 4.3 El río sin fin
+
+¿Cuántos patos puedes poner a salvo antes de que la Mugre te pare? Es el modo de récord: una sola partida, cada vez más difícil, que siempre acaba.
+
+- **Tramos y esclusas.** El río es una cadena de tramos de unos 45 s. Al final de cada uno hay una **esclusa**: los patos que llegan **se quedan a salvo** en la orilla y suman al marcador, y sale un grupo nuevo de voluntarios, los que pida el tramo siguiente (de 20 a 30). Así cada tramo vuelve a empezar con pocos y a crecer, que es lo divertido.
+- **Lo salvado no se pierde nunca.** Si la bandada cae, se pierden solo los de ese tramo. El récord son los **patos a salvo**; al lado, los tramos superados.
+- **Una mejora por esclusa.** Antes de salir, dos puertas doradas a elegir: cadencia, alcance, daño, atravesar u oficio. **Duran todo el río y se acumulan**: cada partida acaba con una bandada distinta. Nunca salen dos iguales, ni una que ya no pueda subir más.
+- **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido. Desde ahí, siempre los de Leyenda y con la Mugre cada vez más dura. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
+- **Medida con los robots** (con mejoras elegidas al azar): el torpe cae hacia el cuarto tramo; el experto, entre el 12 y el 20, y ninguno pasa del 30. En Chapoteo la bandada nunca se acaba, así que allí el río tiene un final: el tramo 10, con fiesta.
+- **La esclusa.** Es el respiro: 4 s sin peligro. Las compuertas se cierran detrás, los patos salvados saltan a la orilla y saludan mientras el marcador sube, el agua se levanta con espuma y las compuertas de delante se abren a **otro paisaje**. Esa espuma tapa el cambio de tramo: no se puede ver un parón.
+- **Tu marca.** Al pasar el récord propio, una boya con tu pato pita y lo dice, una vez.
+- **Se puede dejar a medias.** Al cruzar una esclusa se guarda el río. Si se cierra el juego o llaman por teléfono, el botón dice «Seguir el río · tramo 6». Solo uno por perfil, y sin caducidad.
+- **Premio.** Las perlas recogidas y 15 plumas por tramo superado. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
+- Se abre al vencer a Don Tapón. No lleva fantasma, ni reto por enlace, ni estrellas.
 
 ### Formato de nivel
 

@@ -203,6 +203,9 @@ export function roleGeometry(role: RoleModel, lod: Lod = 'game'): BufferGeometry
   const duck = duckGeometry('classic', lod);
   if (role === 'fireman') return fuse(duck,
     sculpt(flatBottom(ellipsoid(0, 1.14, -0.21, 0.36, 0.33, 0.38), 1.12, 0.03), { bounds: [-0.5, 1.0, -0.7, 0.5, 1.6, 0.3], cell, color: 0xe5203c, ao: 0.3 }),
+    // Glints painted on: the helmet shines even from where no light catches it.
+    ball(0.07, 0xffffff, place(-0.2, 1.36, -0.05, 0, 0, 0.6, 0.6, 1.5, 0.6), seg),
+    ball(0.035, 0xffffff, place(-0.27, 1.24, -0.09), seg),
     tinted(new CylinderGeometry(0.44, 0.46, 0.05, round), 0xe5203c, place(0, 1.14, -0.15, -0.12, 0, 0, 1, 1, 1.12)),
     tinted(new BoxGeometry(0.07, 0.09, 0.74), 0xffd23c, place(0, 1.45, -0.2)),
     ball(0.1, 0xffd23c, place(0, 1.3, -0.55, 0, 0, 0, 1, 1.1, 0.5), seg));
@@ -255,13 +258,23 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game'): Buff
     return out;
   };
   if (kind === 'fluff') {
-    const spikes = [...Array(11)].map((_, i) => {
-      const a = i * 2.4, h = 0.12 + (i / 11) * 0.75, r = Math.sqrt(Math.max(0.04, 1 - (h * 2 - 1) ** 2)) * 0.3;
-      return capsule([Math.cos(a) * r * 0.6, 0.42 + (h - 0.5) * 0.5, Math.sin(a) * r * 0.6], [Math.cos(a) * r * 1.75, 0.42 + (h - 0.45) * 1.05, Math.sin(a) * r * 1.75], 0.13, 0.03);
-    });
+    // A ball of scourer fluff: a round heart wrapped in springy curls, big eyed and more cheeky than cross.
+    const curls = lod === 'far' ? 6 : lod === 'mid' ? 10 : 14;
+    const loops = [...Array(curls)].map((_, i) => {
+      // Spread evenly over the ball, leaving the face clear.
+      const up = 1 - (2 * (i + 0.5)) / curls, ring = Math.sqrt(1 - up * up), turn = i * 2.39996;
+      const x = Math.cos(turn) * ring, z = Math.sin(turn) * ring, front = z > 0.55 && Math.abs(up) < 0.6;
+      const r = front ? 0.47 : 0.38, tint = [0xffffff, 0xd9d2f5, 0xbfe9ff][i % 3]!;
+      return front ? null : tinted(new TorusGeometry(0.15, 0.035, 3, lod === 'far' ? 6 : 8), tint,
+        place(x * r, 0.48 + up * r, z * r, turn * 1.7, Math.atan2(x, z) + 0.7, up));
+    }).filter((loop): loop is BufferGeometry => !!loop);
+    // Coarser than the rest of the Grime: they come by the hundred and the curls hide the heart.
     return fuse(
-      sculpt(blend(0.09, sphere(0, 0.42, 0, 0.3), ...spikes), { bounds: [-0.8, -0.2, -0.8, 0.8, 1.2, 0.8], cell, color: gradient(0x7d8794, 0x4a4f63, 0xb7c0cc, 0.9), ao: 0.7 }),
-      ...face(0.5, 0.29, 0.9, 0x343848));
+      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xffffff, 0.95), ao: 0.4 }),
+      ...loops,
+      // A tuft on top, which is what bounces in one's eye.
+      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xffffff, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
+      ...face(0.56, 0.34, 1.12, 0x6a5f9a));
   }
   if (kind === 'crust') {
     const rocks = [...Array(9)].map((_, i) => {

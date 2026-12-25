@@ -17,11 +17,11 @@ export const part: WorldPart = {
       },
       lips: (lips, at, calm) => pool.tubes.set(lips, at, calm),
       wall: (s, x) => pool.tubes.wrap(s, x),
-      update: (game, time, seaY, centre, arriving, { s, at, portrait, calm }) => {
+      update: (game, time, seaY, at, arriving, _fx, { s, portrait, calm }) => {
         pool.rails.update(game.gates, s, at);
         pool.narrows.update(game, at, calm ? 0 : time, true);
         pool.power.value = pool.blackout.update(game, time, at(s).y, at, calm);
-        pool.update(s, game.level.length - 4, seaY, centre, at(s).y, time, arriving, portrait, calm);
+        pool.update(s, game.level.length - 4, seaY, (d) => at(d).x, at(s).y, time, arriving, portrait, calm);
       },
     };
   },

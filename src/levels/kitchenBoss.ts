@@ -1,7 +1,4 @@
-/**
- * Level 12: a last run through what the kitchen has taught, and Chef Grasa at the end of it. It stays out
- * of the list of levels until 10 and 11 exist, as nothing could unlock it.
- */
+/** Level 12: a last run through what the kitchen has taught, and Chef Grasa at the end of it. */
 import type { Level } from '../sim/types';
 import { L, R, add, arm, bomb, brush, brute, catapult, chargeGate, fork, gate, horde, mul, pearls, sign } from './helpers';
 

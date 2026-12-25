@@ -12,7 +12,7 @@ import { edgeAt } from './narrow';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';
 import { DIFFICULTY, type Game, type Leap } from './state';
 import type { Input } from './types';
-import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards } from './world';
+import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards, updateLobs } from './world';
 
 export function lateralLimit(g: Game): number {
   const edge = edgeAt(g.narrows, g.flock.s);
@@ -77,6 +77,7 @@ function fly(g: Game, leap: Leap): void {
   moveGates(g);
   moveEnemies(g);
   holdAtShore(g);
+  updateLobs(g);
   collectPearls(g);
   if (g.flock.s >= leap.to) land(g);
 }
@@ -97,6 +98,7 @@ function swim(g: Game, input: Input): void {
   moveToys(g);
   contact(g);
   updateHazards(g);
+  updateLobs(g);
   specialists(g);
   popKamikazes(g);
   // Boxes broken this step hand out their prize.

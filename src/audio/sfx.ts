@@ -170,6 +170,13 @@ const blow: Effect = (rig, out, p) => {
   tone(rig, out, { at: p.at, type: 'triangle', from: 196, to: 208, peak: 0.022 * p.level, attack: 0.1, decay: 0.28 });
 };
 
+/** The fireduck throwing: two notes of a little siren and the whistle of the bomb going up. */
+const siren: Effect = (rig, out, p) => {
+  tone(rig, out, { at: p.at, type: 'square', from: 740, to: 740, peak: 0.07 * p.level, attack: 0.005, decay: 0.09 });
+  tone(rig, out, { at: p.at + 0.11, type: 'square', from: 988, to: 988, peak: 0.07 * p.level, attack: 0.005, decay: 0.12 });
+  tone(rig, out, { at: p.at + 0.06, from: 330, to: 1250, glide: 0.55, peak: 0.11 * p.level, attack: 0.08, decay: 0.55 });
+};
+
 /** A water balloon leaving: a rubbery boing. */
 const toss: Effect = (rig, out, p) => tone(rig, out, { at: p.at, from: 180 * wobble(p, 0.1), to: 420, glide: 0.09, peak: 0.2 * p.level, attack: 0.008, decay: 0.12 });
 
@@ -199,7 +206,7 @@ const plin: Effect = (rig, out, p) => {
 
 export const EFFECTS = {
   plin, gong,
-  hose, blow, toss, soak, squeak, bloop, windup,
+  hose, blow, toss, soak, squeak, bloop, windup, siren,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,
   gateUp: arpeggio([72, 76, 79, 84], 0.055, 0.17),
   gateDown: arpeggio([67, 63, 60, 55], 0.07, 0.19),

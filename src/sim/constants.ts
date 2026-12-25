@@ -25,3 +25,6 @@ export const MERGE_SECONDS = 0.8;
 export const BALL_DROPS = 6;
 /** The flock stops this far short of the end of a boss level, and the boss waits this far beyond it. */
 export const BOSS_RUNOUT = 18, BOSS_AHEAD = 12;
+
+/** The fireduck: a small bath bomb every few seconds, at the thickest clump within reach. */
+export const FIRE_PERIOD = 3, FIRE_REACH = 18, LOB_FLIGHT = 0.7, LOB_RADIUS = 2, LOB_DAMAGE = 8;

@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels';
-import { report } from '../src/levels/balance';
 import { KITCHEN_BOSS } from '../src/levels/kitchenBoss';
 import { BARE_SECONDS, covered, FORK_HALF, oiled } from '../src/sim/boss/grease';
 import { hitBoss } from '../src/sim/boss/hit';
@@ -30,10 +28,6 @@ const blow = (g: Game, x: number): number => {
 };
 
 describe('Chef Grasa', () => {
-  it('stays out of the list of levels for now', () => expect(LEVELS.some((l) => l.id === 12)).toBe(false));
-
-  it('holds the invariants of the other levels', () => expect(report(KITCHEN_BOSS).failures).toEqual([]), 120_000);
-
   it('lets nothing through the lid, and everything on the other side', () => {
     const g = facing();
     expect([blow(g, 1.5), blow(g, -1.5)]).toEqual([0, 10]);

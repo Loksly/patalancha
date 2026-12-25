@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLang, t } from '../src/i18n';
 import { LEVELS } from '../src/levels';
 import {
   award, BADGES, badgeValue, book, chestState, emptyRun, FEATHERS_PER_TILE, LEGEND_START, liveMedals, nextRun, place, slidesDue, RunTracker, thresholds, tierFor,
@@ -133,6 +134,15 @@ describe('booking a run', () => {
   });
 });
 
+describe('the list of levels', () => {
+  it('names every level and every tip in both languages', () => {
+    for (const lang of ['es', 'en'] as const) {
+      setLang(lang);
+      for (const key of LEVELS.flatMap((l) => [`level.${l.id}`, ...(l.tips ?? []).map((tip) => tip.key)])) expect(t(key), `${lang} ${key}`).not.toBe(key);
+    }
+  });
+});
+
 describe('what comes next', () => {
   it('offers the first level not beaten, then courses that move on with each win', () => {
     const p = fresh();
@@ -143,10 +153,16 @@ describe('what comes next', () => {
     // The plug is out: down the drain before anything else, and La Cocina is where it comes out.
     expect(nextRun(p, LEVELS)).toMatchObject({ kind: 'slide', n: 0 });
     book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    const ride = () => book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
     for (const { id } of LEVELS.slice(6)) {
+      // The end of a rank owes a slide of its own.
+      if (nextRun(p, LEVELS).kind === 'slide') ride();
       expect(upNext(p)).toMatchObject({ kind: 'level', level: { id } });
       book(p, won(id, 3), LEVELS);
     }
+    // Chef Grasa goes down the drain as well.
+    expect(nextRun(p, LEVELS).kind).toBe('slide');
+    ride();
     const first = upNext(p);
     expect(first.kind).toBe('course');
     expect(first.level.course?.rank).toBe(place(p.feathers).rank);
@@ -183,6 +199,14 @@ describe('when the slide comes out', () => {
     // Riding into the next rank is not a second reason.
     ride(p);
     expect([slidesDue(p, LEVELS), p.rides]).toEqual([[], 2]);
+  });
+
+  it('after Chef Grasa too, and his medal for bosses only goes up', () => {
+    const p = { ...beaten(), unlocked: 12, badges: { bosses: 1 as const } };
+    ride(p);
+    book(p, won(12, 1), LEVELS);
+    expect(slidesDue(p, LEVELS)).toContain('boss12');
+    expect(p.badges.bosses).toBe(2);
   });
 
   it('is still owed after a reload until the ride is finished', () => {

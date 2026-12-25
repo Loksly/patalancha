@@ -10,6 +10,8 @@ export const enum Ev {
   BossBlock, BossBubble, BossTurn,
   /** The lid flies off, and is taken up again. */
   BossGong, BossLid,
+  /** A fireduck throws; `id` is its body. */
+  Lob,
   /** The lights go out, or with `a` set come back. */
   Blackout,
 }

@@ -25,13 +25,13 @@ export interface BossStage {
 export interface Wall { x: number; y: number; roll: number }
 
 /** What a frame looks like from where it is drawn: the flock's interpolated distance, where the lane runs, the shape of the screen. */
-export interface Eye { s: number; at: (s: number) => Offset; portrait: boolean; calm: boolean }
+export interface Eye { s: number; portrait: boolean; calm: boolean }
 
 export interface WorldScenery {
   readonly groups: Group[];
   show(on: boolean): void;
   lips(lips: readonly Lip[], at: (s: number) => Offset, calm: boolean): void;
-  update(game: Game, time: number, seaY: number, centre: (s: number) => number, arriving: boolean, eye: Eye): void;
+  update(game: Game, time: number, seaY: number, at: (s: number) => Offset, arriving: boolean, fx: Fx, eye: Eye): void;
   /** A look of its own, which also puts away the surroundings every level has. */
   readonly look?: WorldLook;
   /** What the Grime is made of there, if not the usual rubber. */
