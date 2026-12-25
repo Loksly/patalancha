@@ -50,6 +50,9 @@ export interface Boss {
   /** Pelukraken only: its stuck plaits, and seconds left of the yarn round the flock. */
   braids: Braid[];
   tangled: number;
+  /** Pelukraken only: seconds of fighting and plaits undone, which between them mess up its hair. */
+  fought: number;
+  cut: number;
 }
 
 export function createBoss(level: Level, toughness: number): Boss {
@@ -57,7 +60,7 @@ export function createBoss(level: Level, toughness: number): Boss {
   return {
     id: level.boss!, hp, max: hp, x: 0, s: stop + BOSS_AHEAD, stop, phase: 1, mood: 'waiting', time: 0, step: 0,
     move: 'gifts', side: 1, marks: [], flash: 0, waveSeen: 0, bursts: 0, sent: 0,
-    lid: 0, dent: 0, bare: 0, swap: 0, puddles: [], skid: 0, braids: [], tangled: 0,
+    lid: 0, dent: 0, bare: 0, swap: 0, puddles: [], skid: 0, braids: [], tangled: 0, fought: 0, cut: 0,
   };
 }
 

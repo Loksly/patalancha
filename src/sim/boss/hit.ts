@@ -4,7 +4,7 @@ import { gainCharge } from '../combat';
 import { fireRate } from '../shooting';
 import type { Game } from '../state';
 import { covered, dentLid } from './grease';
-import { BRAID_AHEAD, braidAt, hurtBraid } from './hair';
+import { BRAID_AHEAD, braidAt, headShare, hurtBraid } from './hair';
 import { BOSS_RADIUS, vulnerable, type Boss } from './state';
 
 /** A droplet at (x, s) has reached the boss. It stops there even when it does no good. */
@@ -41,8 +41,8 @@ export function hitBoss(g: Game, damage: number, cause: Cause, x: number): void 
   }
   // With the fork stuck the lid is down and the whole of him is soft.
   const weak = !hair && b.mood === 'open' && (b.id === 'grease' || Math.abs(x - b.x) < WEAK_REACH);
-  // All that hair cushions the head, except in splash.
-  const soft = lid || (hair && g.difficulty !== 'splash') ? 0.5 : 1;
+  // All that hair cushions the head, less and less as it comes undone, and not at all in splash.
+  const soft = lid ? 0.5 : hair && g.difficulty !== 'splash' ? headShare(b) : 1;
   const d = damage * soft * (weak ? WEAK_BONUS : 1) * mercy;
   const removed = Math.min(d, b.hp);
   b.hp -= removed;

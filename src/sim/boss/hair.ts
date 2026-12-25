@@ -7,7 +7,9 @@ import { gainCharge } from '../combat';
 import { DT, EDGE } from '../constants';
 import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
+import { K_FLUFF, KIND_HP } from '../pools';
 import type { Game } from '../state';
+import { hordeLayout } from '../world';
 import { enter, sendGifts } from './moves';
 import { DURATIONS, type Boss, type Braid } from './state';
 
@@ -18,9 +20,9 @@ export const BRAID_AHEAD = 4;
 /** The two lanes of plaits that fall at once leave a corridor this far to each side of the middle. */
 const CORRIDOR = 1.4;
 /** Share of the ducks a plait knocks out of its lane. */
-const BRAID_BITE = 1, BIG_BITE = 0.72;
+const BRAID_BITE = 0.72, BIG_BITE = 0.72;
 /** What a plait takes to undo, and what undoing it takes off the head, as shares of the head's health. */
-const BRAID_HP = 0.022;
+const BRAID_HP = 0.019;
 export const BRAID_COST = 0.12;
 /** Seconds a plait stays stuck; splash has all the time it needs. */
 export const BRAID_SECONDS = 2.5, SPLASH_SECONDS = 4;
@@ -30,15 +32,26 @@ export const TANGLE_SECONDS = 2;
 /** A tangled flock's share of its sideways speed and of its fire. */
 export const TANGLE_SPEED = 1 / 3, TANGLE_FIRE = 0.6;
 /** A flock smaller than this gets bigger gifts. Not in storm. */
-const SMALL_FLOCK = 150, GIFT_HELP = 40, GIFT_STINT = -18;
+const SMALL_FLOCK = 150, GIFT_HELP = 40, GIFT_STINT = -20, GIFT_FADE = 6, GIFT_LEAST = -20;
+/** Loose tufts that come off him with the gifts, per step of mess. */
+const TUFTS = 110;
+/** A plait undone musses him as much as this many seconds of fighting; a step of mess is this many. */
+const CUT_WORTH = 3, MESS_EVERY = 12;
+export const MESS_STEPS = 3;
+/** How dishevelled he is, 0 to `MESS_STEPS`. The less hair in order, the less it cushions the head. */
+export const mess = (b: Boss): number => Math.min(MESS_STEPS, Math.floor((b.fought + b.cut * CUT_WORTH) / MESS_EVERY));
+/** Share of a blow that gets through to the head. */
+export const headShare = (b: Boss): number => 0.5 + (0.5 * mess(b)) / MESS_STEPS;
+
 /** Seconds he spends preening between one move and the next. */
-export const PREEN = 2.8;
+export const preen = (b: Boss): number => 3.6 - 0.75 * mess(b);
 
 export function hairRage(b: Boss): void {
   b.braids.length = 0;
 }
 
-export function hairTick(b: Boss): void {
+export function hairTick(g: Game, b: Boss): void {
+  if (b.mood !== 'waiting' && b.mood !== 'entering' && b.mood !== 'dying') musses(g, b, () => { b.fought += DT; });
   if (b.tangled > 0) b.tangled -= DT;
   for (const p of b.braids) p.age += DT;
 }
@@ -49,7 +62,8 @@ const lane = (x: number): number => Math.max(BRAID_HALF - EDGE, Math.min(EDGE - 
 export function hairMove(g: Game, b: Boss): void {
   const f = g.flock;
   if (b.move === 'gifts') {
-    sendGifts(g, b, f.n < SMALL_FLOCK && g.difficulty !== 'storm' ? GIFT_HELP : GIFT_STINT);
+    sendGifts(g, b, (g.difficulty === 'splash' ? GIFT_STINT : Math.max(GIFT_LEAST, GIFT_STINT - GIFT_FADE * mess(b))) + (f.n < SMALL_FLOCK && g.difficulty !== 'storm' ? GIFT_HELP : 0));
+    if (mess(b)) shed(g, b, TUFTS * mess(b));
     enter(b, 'rest');
     return;
   }
@@ -58,6 +72,14 @@ export function hairMove(g: Game, b: Boss): void {
   if (b.move === 'both') b.marks = [-CORRIDOR - BRAID_HALF, CORRIDOR + BRAID_HALF];
   else b.marks = [b.move === 'tangle' ? f.x : lane(f.x)];
   warn(g, b);
+}
+
+/** Tufts of loose hair swim off his head at the flock: Pelusas, as quick as ever. */
+function shed(g: Game, b: Boss, n: number): void {
+  hordeLayout({ t: 'horde', s: b.s - 1, x: 0, w: 7.5, n, kind: 'fluff' }, 1, g.rng, (_kind, x, at, phase) => {
+    const i = g.enemies.spawn(K_FLUFF, x, at, KIND_HP[K_FLUFF], phase, -1);
+    if (i >= 0) g.enemies.awake[i] = 1;
+  });
 }
 
 function warn(g: Game, b: Boss): void {
@@ -123,12 +145,20 @@ export function hurtBraid(g: Game, b: Boss, p: Braid, damage: number, cause: Cau
   g.events.push(Ev.BossHit, p.x, g.flock.s + BRAID_AHEAD, Math.min(damage, damage + p.hp), 0, cause);
   if (p.hp > 0) return;
   b.braids.splice(b.braids.indexOf(p), 1);
+  musses(g, b, () => { b.cut++; });
   const removed = Math.min(b.hp, Math.round(b.max * BRAID_COST));
   b.hp -= removed;
   b.flash = 1;
   g.score += removed * 4 * g.combo;
   gainCharge(g, removed * 0.15);
   g.events.push(Ev.Braid, p.x, g.flock.s + BRAID_AHEAD, removed);
+}
+
+/** Tells whoever is watching when something leaves him a step more dishevelled. */
+function musses(g: Game, b: Boss, how: () => void): void {
+  const was = mess(b);
+  how();
+  if (mess(b) > was) g.events.push(Ev.Mess, b.x, b.s, mess(b));
 }
 
 /** Changing formation shakes the yarn off. */
