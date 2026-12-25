@@ -4,6 +4,7 @@ import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
+import { BRAID_AHEAD } from '../../sim/boss/hair';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
 import type { LeapKind } from '../../sim/types';
 import { LEAP_LOAD } from '../../sim/spans';
@@ -56,6 +57,10 @@ const SPUN = 0.2, GONE = 0.81, FIRST_POP = 0.84, POP_GAP = 0.05, POP = 0.035;
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
 const SLOW = 0.45, SLOW_SECONDS = 0.7;
+/** How much of the distance a wide screen gives back facing a boss, or he is small with water to spare. */
+const WIDE_CLOSER = 0.25;
+/** And how far the camera steps back along the lane with it, so the flock does not sink off the bottom. */
+const WIDE_BACK = 1.5;
 /** How far round the camera swings during a leap, in radians from dead behind. */
 const SWING = 1.25;
 
@@ -118,6 +123,8 @@ export class GameView {
   /** The worlds whose part is on stage, and the ones being put there. */
   private readonly worlds = new Map<World, { boss?: BossStage; scenery?: WorldScenery }>();
   private readonly mounting = new Map<World, Promise<void>>();
+  private readonly summoning = new Map<World, Promise<void>>();
+  private readonly sculpted = new Set<World>();
   private boss?: BossStage;
   private scenes?: WorldScenery;
   private readonly things: Things;
@@ -256,13 +263,22 @@ export class GameView {
       return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
     });
   }
-  mounted(world: World): boolean { return this.worlds.has(world); }
+  /** Whether a level of this world can be played: one with its boss also needs him sculpted. */
+  mounted(world: World, boss = false): boolean { return this.worlds.has(world) && (!boss || this.sculpted.has(world)); }
 
   /** Puts a world's share on stage, sculpted and compiled, ahead of its levels. */
-  mount(world: World, part: WorldPart): Promise<void> {
+  mount(world: World, part: WorldPart, boss = false): Promise<void> {
     let done = this.mounting.get(world);
     if (!done) this.mounting.set(world, done = this.build(world, part));
-    return done;
+    if (!boss) return done;
+    let fit = this.summoning.get(world);
+    if (!fit) this.summoning.set(world, fit = done.then(async () => {
+      if (this.sculpted.has(world)) return;
+      await this.forge.settled(true);
+      await this.stage.compile();
+      this.sculpted.add(world);
+    }));
+    return fit;
   }
 
   private async build(world: World, part: WorldPart): Promise<void> {
@@ -437,7 +453,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
-        // A boss goes out in every colour of the shelf.
+        // A boss goes out in every colour of the shelf; Pelukraken in shampoo.
+        else if (game.boss?.mood === 'dying' && game.boss.id === 'hairkraken') palette = [0xff8fd8, 0xffffff];
         else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
         Object.assign(this.blast, { x, z, radius: e.a, age: 0 });
@@ -524,7 +541,8 @@ export class GameView {
         break;
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + 1, z + 7, 2.4);
+        // Pelukraken greets with his face, so his name goes over his head.
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : 1), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -580,7 +598,8 @@ export class GameView {
         break;
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
-        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
+        // Half as many round Pelukraken: his hairpins have to be seen popping out.
+        for (let k = 0; k < (e.a ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;
@@ -724,7 +743,8 @@ export class GameView {
     // Facing a boss, the camera steps forward so both sides of the fight are well in the picture.
     const fighting = !!game.boss && present(game.boss);
     this.facing += ((fighting ? 1 : 0) - this.facing) * Math.min(1, dt * 1.6);
-    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2);
+    const wideFight = portrait ? 0 : this.facing * smooth((this.stage.camera.aspect - 0.9) / 0.6);
+    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2) - wideFight * WIDE_BACK;
     this.fx.calm = this.reducedMotion;
     this.fx.update(dt);
     this.crown.update(dt);
@@ -734,7 +754,7 @@ export class GameView {
     // It does lean after the flock up the wall, or a narrow screen would lose it.
     const climbed = this.scenes?.wall?.(s, game.flock.x);
     const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER, this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -751,7 +771,7 @@ export class GameView {
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
-    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
+    this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion, !!this.aside);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
     if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
@@ -801,9 +821,15 @@ export class GameView {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
-    if (game.boss?.mood === 'open') {
+    // Pelukraken has no weak spot to flag: what counts is the braids, and how much is left of each.
+    if (game.boss?.id === 'hairkraken') {
+      for (const [i, braid] of game.boss.braids.entries()) {
+        const s = game.flock.s + BRAID_AHEAD, p = this.at(s);
+        this.labels.tag(`braid${i}`, String(Math.ceil(braid.hp)), 'hp brute', braid.x + p.x, p.y + 2.2, -s, camera);
+      }
+    } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6), at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);

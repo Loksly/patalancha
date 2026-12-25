@@ -8,6 +8,7 @@ import type { GreasePiece } from './greaseModels';
 import { decorGeometry, type DecorKind } from './decor';
 import type { KitchenKind } from './kitchenDecor';
 import type { JourneyModel } from './journeyModels';
+import type { KrakenPiece } from './krakenModels';
 import { eggShellGeometry, toyBoxGeometry } from './props';
 import { shapes } from './shapes';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, patosaurioGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
@@ -34,7 +35,8 @@ export type Recipe =
   | ['toybox']
   | ['bathbomb']
   | ['shell']
-  | ['journey', JourneyModel];
+  | ['journey', JourneyModel]
+  | ['kraken', KrakenPiece];
 
 export function build(recipe: Recipe): BufferGeometry {
   switch (recipe[0]) {
@@ -58,5 +60,6 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');
     case 'shell': return eggShellGeometry();
     case 'journey': return shapes.journey!.journeyGeometry(recipe[1]);
+    case 'kraken': return shapes.kraken!.krakenPiece(recipe[1]);
   }
 }

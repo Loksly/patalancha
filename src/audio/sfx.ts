@@ -212,7 +212,64 @@ const plin: Effect = (rig, out, p) => {
   tone(rig, out, { at: p.at, from: f * 2.76, peak: 0.02 * p.level, attack: 0.002, decay: 0.06 });
 };
 
+/** Pelukraken's entrance: the breaker trips, something breathes under the water, and ta-daa. */
+const showtime: Effect = (rig, out, p) => {
+  crack(rig, out, p);
+  for (let i = 0; i < 6; i++) tone(rig, out, { at: p.at + 0.35 + i * 0.14 + (i % 2) * 0.03, from: 180 + i * 40, to: 620 + i * 60, glide: 0.1, peak: 0.12 * p.level, attack: 0.01, decay: 0.1 });
+  [67, 72, 76].forEach((n, i) => marimba(rig, out, p.at + 1.3 + i * 0.09, midi(n), 0.2 * p.level));
+  for (const n of [79, 84]) tone(rig, out, { type: 'triangle', at: p.at + 1.62, from: midi(n), peak: 0.13 * p.level, attack: 0.02, decay: 0.7 });
+};
+
+/** A braid slung down the channel: a swish and a wet slap. */
+const whip: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 500, to: 3600, q: 1.6, peak: 0.3 * p.level, attack: 0.07, decay: 0.06 });
+  noise(rig, out, { at: p.at + 0.1, filter: 'lowpass', from: 3000, to: 400, peak: 0.55 * p.level, attack: 0.004, decay: 0.26 });
+  tone(rig, out, { at: p.at + 0.1, from: 140, to: 55, peak: 0.45 * p.level, attack: 0.004, decay: 0.22 });
+};
+
+/** A braid coming undone: springs letting go, one after another, each lower than the last. */
+const unravel: Effect = (rig, out, p) => {
+  for (let i = 0; i < 6; i++) tone(rig, out, { type: 'triangle', at: p.at + i * 0.07, from: 1100 - i * 130, to: 380 - i * 35, glide: 0.09, peak: 0.22 * p.level * (1 - i * 0.1), attack: 0.004, decay: 0.1 });
+};
+
+/** Yarn winding round and round the flock. */
+const yarn: Effect = (rig, out, p) => {
+  for (let i = 0; i < 7; i++) noise(rig, out, { at: p.at + i * 0.055, filter: 'bandpass', from: 700 + i * 230, to: 1100 + i * 260, q: 5, peak: 0.26 * p.level, attack: 0.012, decay: 0.04 });
+};
+
+/** My hair! A short operatic shriek with plenty of vibrato. */
+const shriek: Effect = (rig, out, p) => {
+  for (let i = 0; i < 7; i++) {
+    const f = (i % 2 ? 1180 : 1050) + i * 45;
+    tone(rig, out, { type: 'triangle', at: p.at + i * 0.05, from: f, to: f * 1.12, peak: 0.13 * p.level, attack: 0.01, decay: 0.07 });
+  }
+};
+
+/** Hair on end, like the front row of a concert: two power chords. */
+const concert: Effect = (rig, out, p) => {
+  for (const [at, root, long] of [[0, 40, 0.18], [0.22, 43, 0.7]] as const) {
+    const amp = rig.ctx.createBiquadFilter();
+    amp.type = 'lowpass';
+    amp.frequency.setValueAtTime(3200, p.at + at);
+    amp.frequency.exponentialRampToValueAtTime(700, p.at + at + long);
+    amp.connect(out);
+    for (const n of [root, root + 7, root + 12, root + 19]) tone(rig, amp, { type: 'sawtooth', at: p.at + at, from: midi(n), to: midi(n) * 1.006, peak: 0.16 * p.level, attack: 0.008, decay: long });
+  }
+};
+
+/** A great lather: fizzing that swells and dies, full of little pops. */
+const lather: Effect = (rig, out, p) => {
+  noise(rig, out, { at: p.at, filter: 'bandpass', from: 2500, to: 5200, q: 0.8, peak: 0.28 * p.level, attack: 0.9, decay: 1.2 });
+  for (let i = 0; i < 16; i++) tone(rig, out, { at: p.at + 0.2 + i * 0.11 + (i % 3) * 0.02, from: 500 + ((i * 431) % 900), to: 1500, glide: 0.05, peak: 0.08 * p.level, attack: 0.003, decay: 0.05 });
+};
+
+/** The pompom, delighted. */
+const giggle: Effect = (rig, out, p) => {
+  [84, 88, 86, 91, 89, 93].forEach((n, i) => tone(rig, out, { at: p.at + 0.15 + i * 0.085, from: midi(n - 2), to: midi(n), glide: 0.04, peak: 0.14 * p.level, attack: 0.008, decay: 0.07 }));
+};
+
 export const EFFECTS = {
+  showtime, whip, unravel, yarn, shriek, concert, lather, giggle,
   plin, gong,
   hose, blow, toss, soak, squeak, bloop, windup, siren, tweet,
   quack, bigquack, plop, bomb, pop, merge, pearl, avalanche, crack, tick, munch, tap,

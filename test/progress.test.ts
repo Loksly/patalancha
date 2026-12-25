@@ -160,7 +160,7 @@ describe('what comes next', () => {
       expect(upNext(p)).toMatchObject({ kind: 'level', level: { id } });
       book(p, won(id, 3), LEVELS);
     }
-    // Chef Grasa goes down the drain as well.
+    // Pelukraken goes down the drain as well.
     expect(nextRun(p, LEVELS).kind).toBe('slide');
     ride();
     const first = upNext(p);
@@ -170,6 +170,16 @@ describe('what comes next', () => {
     book(p, { ...won(first.level.id, 2), kind: first.kind }, LEVELS);
     expect(upNext(p).level.tips).not.toEqual(first.level.tips);
     expect(p.stars[String(first.level.id)]).toBeUndefined();
+  });
+
+  it('takes whoever had finished the kitchen, and was on the courses, to the pool', () => {
+    const p = fresh();
+    for (let id = 1; id <= 12; id++) {
+      book(p, won(id, 2), LEVELS);
+      if (slidesDue(p, LEVELS).length) book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    }
+    if (slidesDue(p, LEVELS).length) book(p, won(0, 0, { kind: 'slide', rings: 1 }), LEVELS);
+    expect(upNext(validate({ v: 3, active: p.id, profiles: [p] })!.profiles[0]!)).toMatchObject({ kind: 'level', level: { id: 13 } });
   });
 });
 

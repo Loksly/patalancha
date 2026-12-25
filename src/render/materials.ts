@@ -34,17 +34,17 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
         outgoingLight = mix(outgoingLight, vec3(2.2), vFlash);
         #include <opaque_fragment>`);
     if (!o.tone) return;
-    // Repainted by brightness, so the models keep their shading; the whites of the eyes are left to see,
-    // and turn to gold on the darkest.
+    // Repainted by brightness, so the models keep their shading; the whites of the eyes are left to see.
+    // Gold is only ever a thin edge: a golden body would pass for a duck.
     s.uniforms.uTone = o.tone;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uTone;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lum = dot(diffuseColor.rgb, vec3(.299, .587, .114)), eye = smoothstep(.8, .93, lum);
-        if (uTone > 1.5) diffuseColor.rgb = mix(vec3(.03, .018, .04) * (.5 + 2.2 * lum), vec3(1., .6, .05), eye);
+        if (uTone > 1.5) diffuseColor.rgb = mix(vec3(.03, .018, .04) * (.5 + 2.2 * lum), vec3(.8, .78, 1.), eye);
         else if (uTone > .5) diffuseColor.rgb = mix(vec3(.46, .013, .2) * (.4 + 2.2 * lum), diffuseColor.rgb, eye);`)
       .replace('#include <opaque_fragment>', `
-        if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 2.6) * 1.1;
+        if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 5.0) * 1.1;
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `toy-${rim}-${bleed}${o.tone ? '-tone' : ''}`;

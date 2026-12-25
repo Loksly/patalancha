@@ -17,7 +17,8 @@ export interface BossStage {
   /** Where the weak point is in the world, for the sign over it. */
   readonly target: Vector3;
   load(game: Game): void;
-  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean): void;
+  /** `endless`: the channel goes on past the finish, as in the river. */
+  update(game: Game, at: Offset, dt: number, time: number, fx: Fx, calm: boolean, endless: boolean): void;
   /** The show goes on for a moment after the fight is over. */
   depart(): void;
 }

@@ -269,16 +269,16 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game', spore
       // Spread evenly over the ball, leaving the face clear.
       const up = 1 - (2 * (i + 0.5)) / curls, ring = Math.sqrt(1 - up * up), turn = i * 2.39996;
       const x = Math.cos(turn) * ring, z = Math.sin(turn) * ring, front = z > 0.55 && Math.abs(up) < 0.6;
-      const r = front ? 0.47 : 0.38, tint = [0xffffff, 0xd9d2f5, 0xbfe9ff][i % 3]!;
+      const r = front ? 0.47 : 0.38, tint = [0xe4dcfa, 0xcfc6ee, 0xb4dcf4][i % 3]!;
       return front ? null : tinted(new TorusGeometry(0.15, 0.035, 3, lod === 'far' ? 6 : 8), tint,
         place(x * r, 0.48 + up * r, z * r, turn * 1.7, Math.atan2(x, z) + 0.7, up));
     }).filter((loop): loop is BufferGeometry => !!loop);
     // Coarser than the rest of the Grime: they come by the hundred and the curls hide the heart.
     return fuse(
-      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xffffff, 0.95), ao: 0.4 }),
+      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xe4dcfa, 0.95), ao: 0.4 }),
       ...loops,
       // A tuft on top, which is what bounces in one's eye.
-      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xffffff, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
+      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xe4dcfa, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
       ...face(0.56, 0.34, 1.12, 0x6a5f9a));
   }
   if (kind === 'crust') {

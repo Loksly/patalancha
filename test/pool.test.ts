@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels';
-import { report, routes } from '../src/levels/balance';
+import { routes } from '../src/levels/balance';
 import { LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17 } from '../src/levels/world3';
 import { EDGE } from '../src/sim/constants';
 import { edgeAt } from '../src/sim/narrow';
@@ -14,8 +13,6 @@ import type { HazardItem, LeapItem, Level } from '../src/sim/types';
 const tube = LEVEL_13.items.find((i): i is LeapItem => i.t === 'leap')!;
 
 describe('level 13', () => {
-  it('stays out of the list until the pool opens', () => expect(LEVELS.some((l) => l.id === LEVEL_13.id)).toBe(false));
-
   it('has an expert who aims where a sliding gate is going to be', () => {
     for (const route of routes(LEVEL_13)) {
       const g = createGame(LEVEL_13), bot = createBot('expert', 1, route), taken: string[] = [];
@@ -30,8 +27,6 @@ describe('level 13', () => {
       expect(taken).toEqual(route ? ['add 40', 'add 30', 'mul 2', 'add 60'] : ['add 40', 'add 30', 'add 60']);
     }
   });
-
-  it('holds the invariants of the other levels', () => expect(report(LEVEL_13).failures).toEqual([]), 120_000);
 });
 
 describe('El Tubo', () => {
@@ -51,10 +46,6 @@ describe('El Tubo', () => {
 });
 
 describe('level 15', () => {
-  it('stays out of the list until the pool opens', () => expect(LEVELS.some((l) => l.id === LEVEL_15.id)).toBe(false));
-
-  it('holds the invariants of the other levels', () => expect(report(LEVEL_15).failures).toEqual([]), 120_000);
-
   it('slings whoever skims an eddy towards its spin, and nobody else', () => {
     /** Where the flock ends up, steering dead straight at `x` past one drain. */
     const drift = (x: number, spin?: HazardItem['spin']) => {
@@ -72,11 +63,6 @@ describe('level 15', () => {
 });
 
 describe('levels 16 and 17', () => {
-  const both = [LEVEL_16, LEVEL_17];
-  it('stay out of the list until the pool opens', () => expect(LEVELS.some((l) => both.some((b) => b.id === l.id))).toBe(false));
-
-  it('hold the invariants of the other levels', () => expect(both.flatMap((l) => report(l).failures)).toEqual([]), 240_000);
-
   it('closes the lane gently and opens it again', () => {
     const lane = [{ t: 'narrow' as const, s: 100, length: 40, half: 2.9 }];
     expect([90, 105, 120, 135, 150].map((s) => +edgeAt(lane, s).toFixed(2))).toEqual([EDGE, 3.63, 2.9, 3.63, EDGE]);
@@ -102,10 +88,6 @@ describe('levels 16 and 17', () => {
 });
 
 describe('level 14, the whistle', () => {
-  it('stays out of the list until the pool opens', () => expect(LEVELS.some((l) => l.id === LEVEL_14.id)).toBe(false));
-
-  it('holds the invariants of the other levels', () => expect(report(LEVEL_14).failures).toEqual([]), 120_000);
-
   it('keeps the lifeguard out of harm while there are ducklings to take it', () => {
     const g = createGame({ ...LEVEL_14, items: [gate(10, 0, role('whistle'), { w: 9 })], tips: [] });
     while (g.flock.s < 12) step(g, { x: 0, formation: -1, avalanche: false });

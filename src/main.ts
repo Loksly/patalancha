@@ -25,10 +25,9 @@ async function start(): Promise<void> {
     // ?level=3&bot=expert&t=12[&after=2][&freeze][&difficulty=splash] jumps straight to a moment of play.
     const name = q.get('level');
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
-    // The pool's levels are not in the list yet.
-    const pool = ['13', '14', '15', '16', '17'].includes(name!) ? (await import('./levels/world3'))[`LEVEL_${name as '13' | '14' | '15' | '16' | '17'}`] : null;
+    // The sewer's levels are not in the list yet.
     const sewer = (await import('./levels/world4')).WORLD4.find((l) => String(l.id) === name) ?? null;
-    const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : pool ?? sewer ?? Number(name);
+    const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : sewer ?? Number(name);
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
     const slide = q.get('slide')?.split('.').map(Number);
     if (slide) {
