@@ -5,17 +5,22 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const runs = Number(process.argv[2]) || 24, bosses = (process.argv[3] || '6,12').split(',').map(Number);
-const MOST = 40;
+/** Nobody should get past 30: stop there. */
+const MOST = 31, CHUNKS = 3;
 
-async function measure(kind) {
+async function measure(kind, chunk) {
   const server = await createServer({ configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
   try {
     const river = await server.ssrLoadModule('/src/levels/river.ts');
     const { LEVELS } = await server.ssrLoadModule('/src/levels/index.ts');
     const { createBot, step } = await server.ssrLoadModule('/src/sim/index.ts');
     const { Rng } = await server.ssrLoadModule('/src/sim/rng.ts');
+    const store = await server.ssrLoadModule('/src/store/river.ts');
+    // For trying things out: TUNE='{"ramp":1.2}' CAPS='{"damage":1}'.
+    Object.assign(river.TUNING, JSON.parse(process.env.TUNE ?? '{}'));
+    Object.assign(store.DOOR_MAX, JSON.parse(process.env.CAPS ?? '{}'));
     const beaten = LEVELS.filter((l) => bosses.includes(l.id)), out = [];
-    for (let i = 1; i <= runs; i++) {
+    for (let i = 1 + chunk; i <= runs; i += CHUNKS) {
       let run = river.newRun(i * 7919, 'normal', 0);
       const picks = new Rng(i);
       while (run.stretch < MOST) {
@@ -33,13 +38,13 @@ async function measure(kind) {
   }
 }
 
-if (process.send) process.send(await measure(process.argv[4]), () => process.disconnect());
+if (process.send) process.send(await measure(process.argv[4], Number(process.argv[5])), () => process.disconnect());
 else {
-  const results = await Promise.all(['clumsy', 'expert'].map((kind) => new Promise((done, fail) => {
-    const child = fork(fileURLToPath(import.meta.url), [String(runs), bosses.join(','), kind]);
+  const results = await Promise.all((process.env.BOTS?.split(',') ?? ['clumsy', 'expert']).map((kind) => Promise.all([...Array(CHUNKS)].map((_, chunk) => new Promise((done, fail) => {
+    const child = fork(fileURLToPath(import.meta.url), [String(runs), bosses.join(','), kind, String(chunk)]);
     child.on('message', done);
     child.on('exit', (code) => code && fail(new Error(`${kind}: ${code}`)));
-  }).then((list) => [kind, list])));
+  }))).then((parts) => [kind, parts.flat()])));
   console.log(`${runs} runs each, bosses ${bosses.join(',')}; stretch where the flock falls`);
   for (const [kind, list] of results) {
     const mid = (a) => (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2;
