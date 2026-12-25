@@ -44,7 +44,7 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
         if (uTone > 1.5) diffuseColor.rgb = mix(vec3(.03, .018, .04) * (.5 + 2.2 * lum), vec3(1., .6, .05), eye);
         else if (uTone > .5) diffuseColor.rgb = mix(vec3(.4, .012, .045) * (.3 + 2.4 * lum), diffuseColor.rgb, eye);`)
       .replace('#include <opaque_fragment>', `
-        if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 2.0) * 1.4;
+        if (uTone > 1.5) outgoingLight += vec3(1.2, .72, .1) * pow(1.0 - facing, 2.6) * 1.1;
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `toy-${rim}-${bleed}${o.tone ? '-tone' : ''}`;

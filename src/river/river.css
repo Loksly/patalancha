@@ -2,19 +2,22 @@
 .foam-curtain {
   position: fixed; inset: -60px 0 0; z-index: 5; pointer-events: none; transform: translateY(105%); transition: transform .4s ease-in;
   background:
-    radial-gradient(circle at 50% 100%, #fff 0 68%, transparent 71%) 0 0 / 90px 120px repeat-x,
-    radial-gradient(circle at 30% 30%, rgb(190 232 255 / .9) 0 9px, transparent 11px) 0 80px / 74px 66px,
-    radial-gradient(circle at 70% 60%, rgb(190 232 255 / .7) 0 15px, transparent 17px) 20px 100px / 118px 96px,
-    linear-gradient(transparent 0 59px, #eef9ff 60px);
+    radial-gradient(circle at 50% 62px, #fff 0 44px, transparent 46px) 0 0 / 76px 128px repeat-x,
+    radial-gradient(circle at 50% 48px, #e3f6ff 0 30px, transparent 32px) 38px 0 / 76px 96px repeat-x,
+    radial-gradient(circle, rgb(255 255 255 / .9) 0 30px, rgb(150 214 255 / .55) 32px 35px, transparent 37px) 0 60px / 108px 94px,
+    radial-gradient(circle, rgb(255 255 255 / .95) 0 17px, rgb(160 220 255 / .6) 19px 22px, transparent 24px) 40px 96px / 71px 67px,
+    radial-gradient(circle, rgb(255 255 255 / .9) 0 9px, rgb(170 225 255 / .7) 10px 12px, transparent 14px) 15px 75px / 43px 39px,
+    linear-gradient(transparent 0 79px, #d4f0ff 80px, #b9e6ff);
 }
 .foam-curtain.on { transform: translateY(0); }
 body.calm .foam-curtain { transform: none; opacity: 0; transition: opacity .4s; }
 body.calm .foam-curtain.on { opacity: 1; }
 
 .count.lock { font-size: clamp(26px, 7vmin, 48px); color: var(--yellow); }
+.count.cheer { font-size: clamp(22px, 6vmin, 38px); color: #ff8fd8; }
 
 /* The lock: the water stays in sight above the two doors. */
-.screen.lock { place-items: end center; }
+.screen.pause.lock { place-items: end center; background: none; }
 .screen.lock .panel { margin: auto auto 0; gap: 8px; }
 .lock-done { font-weight: 800; }
 .lock-harder { font: 400 clamp(19px, 5vmin, 24px) 'Lilita One', system-ui, sans-serif; color: #9c1430; }
@@ -34,4 +37,12 @@ body.calm .foam-curtain.on { opacity: 1; }
   .screen.lock .panel { margin: auto 0 auto auto; width: min(100%, 340px); }
   .count.lock { margin-left: 0; }
 }
-@media (max-height: 560px) { .btn.door { min-height: 64px; padding: 6px 4px; } .screen.lock h2 { font-size: 28px; } }
+@media (min-aspect-ratio: 5/4) { .screen.pause.lock { place-items: center end; } }
+/* On a short screen the panel must leave the docks and their count in sight. */
+@media (max-height: 700px) {
+  .screen.pause.lock .panel { gap: 4px; padding: 8px 12px; }
+  .screen.lock h2 { font-size: 28px; }
+  .screen.lock p { line-height: 1.2; font-size: 15px; }
+  .screen.lock .lock-harder { font-size: 18px; }
+  .btn.door { min-height: 64px; padding: 6px 4px; }
+}

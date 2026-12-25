@@ -172,6 +172,6 @@ export class RiverShow implements Aside {
     if (!this.locking) return;
     const o = at(s);
     if (this.caption) labels.tag('lockSafe', this.caption, 'count lock', o.x, o.y + 4.2, -this.where - 4, camera);
-    if (this.cheer) labels.tag('lockCheer', this.cheer, 'shout', o.x, o.y + 2.4, -this.where - 3, camera);
+    if (this.cheer) labels.tag('lockCheer', this.cheer, 'count cheer', o.x, o.y + 2.5, -this.where - 3, camera);
   }
 }

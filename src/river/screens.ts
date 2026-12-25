@@ -41,7 +41,7 @@ export function river(ctx: Ctx): View {
             h('p', {}, `${t('river.safe', { n: run.safe })} · ${t(run.difficulty)}`),
             ...[picked(run.picks)].filter((n) => n !== null))]
           : [h('p', { class: 'note' }, t(p.difficulty)), ...(tacticSlots(p.unlocked) ? [tacticPicker(ctx)] : [])])),
-      main(button(`▶  ${run ? t('river.resume') : t('river.go')}`, 'primary big', () => ctx.actions.river(false), { 'data-key': 'play' })),
+      main(button(`▶  ${run ? t('river.resumeAt', { n: run.stretch + 1 }) : t('river.go')}`, 'primary big', () => ctx.actions.river(false), { 'data-key': 'play' })),
       ...(other ? [other] : []),
     ],
   };
