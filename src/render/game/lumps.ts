@@ -25,6 +25,14 @@ export class Lumps implements BossStage {
   constructor() {
     this.worn = Array.from({ length: 5 }, (_, i) => new Mesh(new BoxGeometry(0.8, 0.8, 0.8), flat([0xd8dce6, 0xff8a3d, 0x2fd3ff][i % 3]!)));
     this.group.add(this.body, this.mouth, this.pipe, ...this.worn, ...Object.values(this.junk));
+    // Over the ducks: a tall one in the lead would otherwise hide what has to be shot.
+    for (const m of Object.values(this.junk)) {
+      const material = m.material as MeshStandardMaterial;
+      material.depthTest = false;
+      material.transparent = true;
+      material.opacity = 0.9;
+      m.renderOrder = 6;
+    }
     this.group.visible = false;
   }
 
