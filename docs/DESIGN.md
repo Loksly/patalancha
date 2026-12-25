@@ -310,12 +310,13 @@ Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es
 - **Tramos y esclusas.** El río es una cadena de tramos de unos 45 s. Al final de cada uno hay una **esclusa**: los patos que llegan **se quedan a salvo** en la orilla y suman al marcador, y sale un grupo nuevo de voluntarios, los que pida el tramo siguiente (de 20 a 30). Así cada tramo vuelve a empezar con pocos y a crecer, que es lo divertido.
 - **Lo salvado no se pierde nunca.** Si la bandada cae, se pierden solo los de ese tramo. El récord son los **patos a salvo**; al lado, los tramos superados.
 - **Una mejora por esclusa.** Antes de salir, dos puertas doradas a elegir: cadencia, alcance, daño, atravesar u oficio. **Duran todo el río y se acumulan**: cada partida acaba con una bandada distinta. Nunca salen dos iguales, ni una que ya no pueda subir más.
-- **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido. Desde ahí, siempre los de Leyenda y con la Mugre cada vez más dura. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
+- **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido; después, siempre los de Leyenda. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
+- **La Mugre se endurece desde el tercer tramo:** no salen más bichos (el móvil no podría con ellos), sino que **cada uno aguanta más**. Se ve: pasa de violeta a granate y de ahí a casi negra con brillo dorado, y la esclusa avisa.
 - **Medida con los robots** (con mejoras elegidas al azar): el torpe cae hacia el cuarto tramo; el experto, entre el 12 y el 20, y ninguno pasa del 30. En Chapoteo la bandada nunca se acaba, así que allí el río tiene un final: el tramo 10, con fiesta.
 - **La esclusa.** Es el respiro: 4 s sin peligro. Las compuertas se cierran detrás, los patos salvados saltan a la orilla y saludan mientras el marcador sube, el agua se levanta con espuma y las compuertas de delante se abren a **otro paisaje**. Esa espuma tapa el cambio de tramo: no se puede ver un parón.
 - **Tu marca.** Al pasar el récord propio, una boya con tu pato pita y lo dice, una vez.
 - **Se puede dejar a medias.** Al cruzar una esclusa se guarda el río. Si se cierra el juego o llaman por teléfono, el botón dice «Seguir el río · tramo 6». Solo uno por perfil, y sin caducidad.
-- **Premio.** Las perlas recogidas y 15 plumas por tramo superado. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
+- **Premio.** Las perlas recogidas y 15 plumas por tramo superado, al acabar; si se empieza otro río con uno a medias, se paga antes el viejo. Cuentan para las insignias que miran la partida (Escoba, Patosaurio, Dominó…), no para las de ganar. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
 - Se abre al vencer a Don Tapón. No lleva fantasma, ni reto por enlace, ni estrellas.
 
 ### Formato de nivel
