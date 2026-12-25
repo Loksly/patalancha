@@ -549,7 +549,7 @@ export class GameView {
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
         // Pelukraken greets with his face, so his name goes over his head.
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : game.boss!.id === 'clog' ? 10 : 1), z + 7, 2.4);
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x + (game.boss!.id === 'clog' && this.stage.camera.aspect >= 0.9 ? 10 : 0), y + (game.boss!.id === 'hairkraken' ? 6 : game.boss!.id !== 'clog' ? 1 : this.stage.camera.aspect >= 0.9 ? 4 : 10), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -805,7 +805,9 @@ export class GameView {
   /** Words over the head of the boss. */
   private cry(game: Game, key: 'clog.mine0' | 'clog.mine1' | 'clog.mine2' | 'clog.patalancha', seconds: number): void {
     const boss = game.boss!, o = this.at(boss.s);
-    this.labels.pop(t(key), 'shout boss', o.x + boss.x, o.y + 10, -boss.s + 3, seconds);
+    // On a wide screen the boss bar is where the words would go: they stand beside him instead.
+    const wide = this.stage.camera.aspect >= 0.9;
+    this.labels.pop(t(key), key === 'clog.patalancha' ? 'shout boss huge' : 'shout boss', o.x + boss.x + (wide ? 10 : 0), o.y + (wide ? 4 : 10), -boss.s + 3, seconds);
   }
 
   /** The camera, the sea and the clock during a leap. */
