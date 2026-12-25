@@ -106,7 +106,7 @@ export class Hud {
     let tip = '';
     for (const sign of game.level.tips ?? []) if (f.s >= sign.s && f.s < sign.s + 30) tip = sign.key;
     // The first thing the last boss throws says what to do with it.
-    if (boss?.id === 'clog' && boss.thrown === 1 && boss.junk.length) tip = 'tip.junk';
+    if (boss?.id === 'clog' && boss.thrown === 1) tip = 'tip.junk';
     this.set('tip', tip, (v) => { this.tip.textContent = v ? t(v) : ''; this.tip.classList.toggle('on', !!v); });
   }
 
