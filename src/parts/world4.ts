@@ -21,8 +21,8 @@ export const part: WorldPart = {
       soakLift: sewer.lift,
       show: (on) => { sewer.group.visible = on; },
       lips: () => {},
-      update: (game, time, seaY, at, arriving, _fx, { s, portrait, calm, endless }) =>
-        sewer.update(game, s, endless ? Infinity : game.level.length - 4, seaY, at, time, arriving, portrait, calm),
+      update: (game, time, seaY, at, arriving, fx, { s, portrait, calm, endless }) =>
+        sewer.update(game, s, endless ? Infinity : game.level.length - 4, seaY, at, time, arriving, portrait, calm, fx),
     };
   },
 };

@@ -3,7 +3,7 @@
  * off: purple brick, copper pipes, mushrooms, paper boats and the ducks who were lost down a plughole.
  */
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, TubeGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, LatheGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry,
   Vector2, Vector3,
 } from 'three';
 import { place } from './models';
@@ -29,7 +29,7 @@ export function pier(height = 12): BufferGeometry {
       for (const side of [-1.27, 1.27]) parts.push(tinted(new BoxGeometry(0.12, course - 0.1, w), BRICKS[Math.floor(hash(row + 40, i + side) * 4)]!, place(side, row * course + 0.32, x)));
     }
   }
-  parts.push(tinted(new BoxGeometry(3.2, 0.7, 3.2), 0x9a60b8, place(0, height + 0.2, 0)), tinted(new BoxGeometry(2.8, 0.35, 2.8), 0x4a2070, place(0, height - 0.3, 0)));
+  parts.push(tinted(new BoxGeometry(3.2, 0.7, 3.2), 0x5e3478, place(0, height + 0.2, 0)), tinted(new BoxGeometry(2.8, 0.35, 2.8), 0x341650, place(0, height - 0.3, 0)));
   return fuse(...parts);
 }
 
@@ -100,37 +100,78 @@ export function caps(): BufferGeometry {
   return fuse(...parts);
 }
 
-/** Where the lantern stands on a ledge or a boat, to one side of the duck. Its light hangs 2.1 above the deck. */
-export const LANTERN_X = 0.8;
-function lanternPole(deck: number): BufferGeometry[] {
-  const at = (y: number, z: number, rx = 0) => place(LANTERN_X, deck + y * 0.9, z * 0.9, rx, 0, 0, 0.9);
+/** Where the lantern stands on a ledge and on a boat, to one side of the ducks. */
+export const LANTERN_X = 1.45, BOAT_LANTERN_X = 1.6;
+function lanternPole(deck: number, x: number): BufferGeometry[] {
+  const at = (y: number, z: number, rx = 0) => place(x, deck + y * 0.9, z * 0.9, rx, 0, 0, 0.9);
   return [
     tinted(new CylinderGeometry(0.08, 0.08, 2.6, 6), DARK, at(1.3, -0.35)),
     tinted(new CylinderGeometry(0.06, 0.06, 0.5, 6), DARK, at(2.55, -0.15, FLAT)),
-    tinted(new ConeGeometry(0.42, 0.26, 8), COPPER, at(2.45, 0.05)),
-    tinted(new CylinderGeometry(0.3, 0.26, 0.1, 8), COPPER, at(1.8, 0.05)),
+    tinted(new ConeGeometry(0.5, 0.32, 8), COPPER, at(2.55, 0.05)),
+    tinted(new CylinderGeometry(0.34, 0.3, 0.1, 8), COPPER, at(1.6, 0.05)),
   ];
 }
 
-/** A folded paper boat, big enough for a duck and a lantern. The deck is at 0.6. */
+type Point = [number, number, number];
+/** A flat piece of paper, seen from both sides. */
+function fold(color: number, a: Point, b: Point, c: Point): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array([...a, ...b, ...c, ...a, ...c, ...b]), 3));
+  g.computeVertexNormals();
+  return tinted(g, color);
+}
+
+/**
+ * A folded paper boat: a long hull with its prow and stern turned up, a crease down the middle and the
+ * pointed fold standing amidships, which is what says "paper" from above. The deck is at 0.6.
+ */
 export function paperBoat(): BufferGeometry {
-  const paper = 0xf6f0ff, shade = 0xd8ccf4;
-  return fuse(
-    ...lanternPole(0.6),
-    tinted(new CylinderGeometry(2.6, 1.1, 1, 4, 1, true), paper, place(0, 0.5, 0, 0, 0, 0, 1.25, 1, 0.72)),
-    tinted(new CircleGeometry(2.4, 4), shade, place(0, 0.55, 0, -FLAT, 0, 0, 1.25, 0.72, 1)),
-    tinted(new ConeGeometry(1.25, 2.6, 4, 1, true), shade, place(-0.5, 1.85, 0, 0, FLAT / 2, 0, 1, 1, 0.14)));
+  const white = 0xe8e2f8, shade = 0xa99ad0, deep = 0x7c6cab;
+  const bow: Point = [3.1, 1.75, 0], stern: Point = [-3.1, 1.75, 0], keel: Point = [0, 0.45, 0];
+  const parts: BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const rail: Point = [0, 0.95, side * 1.5], front: Point = [1.6, 0, 0], back: Point = [-1.6, 0, 0];
+    // The hull outside, then the two sloping halves of the hold.
+    parts.push(fold(white, stern, rail, back), fold(shade, back, rail, front), fold(white, front, rail, bow));
+    parts.push(fold(side > 0 ? shade : deep, bow, rail, keel), fold(side > 0 ? deep : shade, keel, rail, stern));
+  }
+  for (const side of [-1, 1]) parts.push(fold(side > 0 ? white : shade, [-0.45, 0.5, side * 0.75], [1.15, 0.5, side * 0.75], [0.35, 2.3, 0]));
+  parts.push(tinted(tube([[-3.1, 1.75, 0], [-1.4, 0.55, 0], [0, 0.48, 0], [1.4, 0.55, 0], [3.1, 1.75, 0]], 0.07, 20, 5), deep));
+  return fuse(...parts, ...lanternPole(0.6, BOAT_LANTERN_X));
 }
 
 /** A ledge of brick on a corbel, high on a post, for a lost duck to wait on. Its top is at 7. */
 export function ledge(): BufferGeometry {
   const parts: BufferGeometry[] = [tinted(new CylinderGeometry(0.5, 0.8, 6.4, 8), 0x4a2070, place(0, 3.2, 0))];
   for (let i = 0; i < 5; i++) parts.push(tinted(new BoxGeometry(0.72, 0.5, 2.3), BRICKS[i % 4]!, place((i - 2) * 0.76, 6.72, 0)));
-  parts.push(tinted(new BoxGeometry(2.6, 0.4, 1.6), MORTAR, place(0, 6.3, 0)), ...lanternPole(7));
+  parts.push(tinted(new BoxGeometry(2.6, 0.4, 1.6), MORTAR, place(0, 6.3, 0)), ...lanternPole(7, LANTERN_X));
   return fuse(...parts);
 }
 
-export const lanternGlass = (): BufferGeometry => fuse(tinted(new SphereGeometry(0.3, 10, 8), 0xffc860, place(0, 2.1, 0.05, 0, 0, 0, 1, 1.15, 1)));
+export const lanternGlass = (): BufferGeometry => fuse(tinted(new SphereGeometry(0.42, 10, 8), 0xffc860, place(0, 0, 0.05, 0, 0, 0, 1, 1.15, 1)));
+
+/** Small mushrooms, to finish off the top of a pier. */
+export function tuft(): BufferGeometry {
+  const parts: BufferGeometry[] = [], colors = [0xff5a78, 0x30e0d8, 0xffa02c];
+  for (const [n, [x, h, z, r]] of ([[-0.35, 1.3, -0.2, 0.95], [0.8, 0.8, 0.3, 0.65], [-0.1, 0.6, 0.85, 0.5]] as const).entries()) {
+    parts.push(tinted(new CylinderGeometry(r * 0.18, r * 0.26, h, 8), 0xc8b4c0, place(x, h / 2, z)));
+    parts.push(tinted(new SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, FLAT), colors[n]!, place(x, h - 0.05, z, 0, 0, 0, 1, 0.72, 1)));
+    for (let i = 0; i < 4; i++) parts.push(ball(r * 0.14, 0xffffff, x + Math.cos(i * 2.4) * r * 0.62, h - 0.05 + r * 0.55, z + Math.sin(i * 2.4) * r * 0.62, 1, 0.6, 1));
+  }
+  return fuse(...parts);
+}
+
+/** A soft round of light lying flat, bright in the middle and gone at the rim: added on, never a lamp. */
+export function halo(): BufferGeometry {
+  const g = new RingGeometry(0.001, 1, 20, 4).rotateX(-FLAT), at = g.getAttribute('position');
+  tinted(g, 0);
+  const color = g.getAttribute('color');
+  for (let i = 0; i < at.count; i++) {
+    const k = Math.max(0, 1 - Math.hypot(at.getX(i), at.getZ(i))) ** 2;
+    color.setXYZ(i, k, k, k);
+  }
+  return g;
+}
 
 /** A red hand wheel for the side of the channel. It turns about +Y at its own origin. */
 export function valve(): BufferGeometry {
@@ -148,15 +189,15 @@ export const clamp = (): BufferGeometry => fuse(
   tinted(new TorusGeometry(0.72, 0.12, 6, 20), BRASS),
   tinted(new BoxGeometry(0.34, 0.26, 0.5), 0xffd890, place(0, 0.8, 0)));
 
-/** The geyser: a ring of brick and copper round the pool, `a` by `b` across and along. */
+/** The geyser: a ring of purple stones round the pool, `a` by `b` across and along, with a lime lip. */
 export function geyserRim(a: number, b: number): BufferGeometry {
-  const parts: BufferGeometry[] = [], count = 30;
+  const parts: BufferGeometry[] = [], count = 26;
   for (let i = 0; i < count; i++) {
-    const t = (i / count) * Math.PI * 2;
-    parts.push(ball(0.34 + hash(i, 5) * 0.12, i % 2 ? COPPER : 0xff7058, Math.cos(t) * (a + 0.15), 0.12, Math.sin(t) * (b + 0.15), 1, 0.8, 1));
+    const t = (i / count) * Math.PI * 2, size = 0.46 + hash(i, 5) * 0.2;
+    parts.push(tinted(new DodecahedronGeometry(size), i % 2 ? 0x6a3390 : 0x9a60b8, place(Math.cos(t) * (a + 0.2), 0.1, Math.sin(t) * (b + 0.2), hash(i, 8) * 3, hash(i, 9) * 3, 0, 1, 0.72, 1)));
   }
-  const points = Array.from({ length: 40 }, (_, i) => new Vector3(Math.cos((i / 40) * Math.PI * 2) * (a - 0.2), 0.16, Math.sin((i / 40) * Math.PI * 2) * (b - 0.2)));
-  parts.push(tinted(new TubeGeometry(new CatmullRomCurve3(points, true), 72, 0.12, 6, true), BRASS));
+  const points = Array.from({ length: 40 }, (_, i) => new Vector3(Math.cos((i / 40) * Math.PI * 2) * (a - 0.22), 0.24, Math.sin((i / 40) * Math.PI * 2) * (b - 0.22)));
+  parts.push(tinted(new TubeGeometry(new CatmullRomCurve3(points, true), 72, 0.14, 6, true), 0xa8ff20));
   return fuse(...parts);
 }
 
