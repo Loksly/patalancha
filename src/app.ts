@@ -79,6 +79,10 @@ export class App {
   private readonly screens: Screens;
   private quality!: AutoQuality;
   private qualityPref = '';
+  /** Settings changed on their own, to be put in place just before a frame is drawn. */
+  private regrade = false;
+  /** Whether a change of size has left the canvas empty: the next frame has to be drawn. */
+  private wiped = false;
   private hudLang = '';
   private readonly skip = h('div', { class: 'skip', hidden: '' });
   private readonly toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite', hidden: '' });
@@ -302,7 +306,7 @@ export class App {
     const pref = this.forced ?? s.quality;
     if (pref !== this.qualityPref) {
       this.qualityPref = pref;
-      this.quality = new AutoQuality(() => this.applyQuality(), pref === 'auto' ? deviceQuality() : pref, pref !== 'auto', devicePixelRatio || 1);
+      this.quality = new AutoQuality(() => { this.regrade = true; }, pref === 'auto' ? deviceQuality() : pref, pref !== 'auto', devicePixelRatio || 1);
       if (this.view) this.applyQuality();
     }
     if (!this.view) return;
@@ -317,6 +321,7 @@ export class App {
 
   private applyQuality(): void {
     if (!this.view) return;
+    this.regrade = false;
     this.view.setQuality(this.quality.level);
     this.resize();
   }
@@ -325,6 +330,7 @@ export class App {
     if (!this.view) return;
     const w = innerWidth, height = innerHeight;
     this.view.resize(w, height, this.quality.ratio);
+    this.wiped = true;
     // A swipe across most of the narrow side covers the whole channel.
     this.controls.unitsPerPixel = 9 / Math.max(280, Math.min(w, height * 0.6));
   }
@@ -756,8 +762,11 @@ export class App {
       const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : DT;
       this.last = now;
       this.controls.poll(this.mode === 'play' && !this.ride ? this.game : null, dt, this.mode === 'play' && this.ride ? EDGE : 0);
+      // Before drawing and never after, or the player would see the emptied canvas flash.
+      if (this.regrade) this.applyQuality();
       // Nothing is drawn or simulated behind the menu until its shaders are built.
-      rest = this.covered() && !rest;
+      rest = this.covered() && !rest && !this.wiped;
+      this.wiped = false;
       owed += dt;
       if (!rest && !this.hidden3d()) {
         if (this.view.ready || this.mode !== 'menu') this.frame(Math.min(0.1, owed));
