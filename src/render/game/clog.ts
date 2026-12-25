@@ -191,10 +191,11 @@ export class Puppet {
       });
       for (let i = 0; i < SPARES; i++) {
         const body = new Mesh(shape.body, this.plain), edge = new Mesh(shape.edge, new MeshBasicMaterial({ color: 0xfff4cf, side: BackSide }));
-        const paint = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-        // The whole round dark, and what is left of it bright on top: it reads as emptying.
-        const track = new Mesh(new RingGeometry(0.76, 1.04, 48).rotateX(-Math.PI / 2), paint(0x0a1e3c, 0.6));
-        const ring = new Mesh(new RingGeometry(0.78, 1.02, 64).rotateX(-Math.PI / 2), paint(0xfff27a, 1));
+        const paint = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, toneMapped: false });
+        // The whole round dark, and what is left of it bright on top: it reads as emptying. Drawn over
+        // the flock, as it lands right ahead of it.
+        const track = new Mesh(new RingGeometry(0.7, 1.12, 48).rotateX(-Math.PI / 2), paint(0x120826, 0.9));
+        const ring = new Mesh(new RingGeometry(0.76, 1.06, 64).rotateX(-Math.PI / 2), paint(0xffe21f, 1));
         track.renderOrder = 2;
         ring.renderOrder = 3;
         this.group.add(body, edge, track, ring);
