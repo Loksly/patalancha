@@ -4,9 +4,7 @@
 
 Los anuncios enseñan un juego que luego no existe. Este sí: ese juego, jugable de verdad, libre, sin anuncios, sin compras y sin conexión.
 
-| Batalla (vertical) | Jefes |
-|---|---|
-| ![](img/lookdev-battle.jpg) | ![](img/lookdev-bosses.jpg) |
+![](img/lookdev-battle.jpg)
 
 ![](img/lookdev-landscape.jpg)
 
