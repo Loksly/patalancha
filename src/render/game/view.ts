@@ -52,6 +52,10 @@ const DUCK_SCALE = [0.6, 2.9];
 const FAR = 25;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
 const SLOW = 0.45, SLOW_SECONDS = 0.7;
+/** How much of the distance a wide screen gives back facing a boss, or he is small with water to spare. */
+const WIDE_CLOSER = 0.25;
+/** And how far the camera steps back along the lane with it, so the flock does not sink off the bottom. */
+const WIDE_BACK = 1.5;
 /** How far round the camera swings during a leap, in radians from dead behind. */
 const SWING = 1.25;
 
@@ -724,7 +728,8 @@ export class GameView {
     // Facing a boss, the camera steps forward so both sides of the fight are well in the picture.
     const fighting = !!game.boss && present(game.boss);
     this.facing += ((fighting ? 1 : 0) - this.facing) * Math.min(1, dt * 1.6);
-    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2);
+    const wideFight = portrait ? 0 : this.facing * smooth((this.stage.camera.aspect - 0.9) / 0.6);
+    const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2) - wideFight * WIDE_BACK;
     this.fx.calm = this.reducedMotion;
     this.fx.update(dt);
     this.crown.update(dt);
@@ -734,7 +739,7 @@ export class GameView {
     // It does lean after the flock up the wall, or a narrow screen would lose it.
     const climbed = this.scenes?.wall?.(s, game.flock.x);
     const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
-    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
+    this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08) - wideFight * WIDE_CLOSER, this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
     if (this.shown) this.closeUp(s);
@@ -809,7 +814,7 @@ export class GameView {
       }
     } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6), at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
