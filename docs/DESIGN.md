@@ -464,6 +464,8 @@ Una partida buena en el rango Huevo es una casilla o más; en Campeón hacen fal
 
 **Qué partida toca.** Jugar abre el siguiente nivel de la lista que no se haya superado. Cuando no quedan, da un **recorrido**: un nivel generado de 40–50 s, distinto cada vez y con la dificultad del rango. Así el viaje no se acaba. Los recorridos usan todas las piezas (puertas, caminos, saltos, armas, bichos) y sus semillas se comprueban antes con los robots: solo se ofrecen las que el experto gana y cumplen el equilibrio. Hay siete temas (la gran marea, jardín de bombas, pesos pesados, pasos estrechos, elige tu juguete, noche de baño y cataratas) y 21 recorridos aprobados por rango, sin repetir tema dos veces seguidas y cada tema con su propio final. El que se pierde vuelve a salir hasta superarlo. Un recorrido aprobado no cambia nunca: los enlaces y los fantasmas apuntan a él; lo nuevo va en una versión aparte del generador.
 
+Desde el rango Cristal se alternan con los de **La Piscina**: 14 más por rango, con cuatro temas propios (puertas que se mueven, remolinos, el tubo y el silbato). En los perfiles que ya existían, la alternancia empieza después del recorrido que tenían pendiente, así que a nadie se le cambia. Sus semillas viven en un tramo de números aparte, y cada mundo nuevo tendrá el suyo.
+
 **Niveles.** Lista por mundos con número, nombre, estrellas y caminos hechos, para repetir el que se quiera. Cada mundo tiene dos cofres: con 9 estrellas, perlas; con 15, además un aspecto o una estela. Lo que aún no existe aparece una sola vez: «Próximamente» y la silueta del mundo.
 
 **Insignias.** Dieciséis, cada una en bronce, plata y oro. En la **vitrina** se ven todas, también las que faltan, con lo que piden y cuánto llevas:
