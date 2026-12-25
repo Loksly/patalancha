@@ -64,7 +64,7 @@ html, body { height: 100%; overflow: hidden; background: #9fe3fb; font-family: '
 body.calm .boss-bar.angry i { animation: none; }
 .weak { color: var(--yellow); font-size: clamp(24px, 7vmin, 44px); }
 .float.boss { font-size: clamp(34px, 10vmin, 64px); color: #ff7a5c; }
-.float.boss.huge { font-size: clamp(44px, 13vmin, 92px); }
+.float.cry { font-size: clamp(46px, 14vmin, 112px); color: var(--yellow); -webkit-text-stroke-width: 9px; }
 .progress i { display: block; height: 100%; width: 0; background: linear-gradient(#ffe85c, #ffb800); border-radius: 6px; }
 .purse { display: flex; align-items: center; gap: 5px; font: 400 clamp(18px, 4.6vmin, 26px) 'Lilita One', system-ui, sans-serif; color: var(--white); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 .purse b { font-weight: 400; }

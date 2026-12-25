@@ -610,7 +610,9 @@ export class GameView {
         break;
       case Ev.Avalanche:
         this.fx.trauma = Math.min(1, this.fx.trauma + 0.6);
-        this.labels.pop(t('avalanche'), 'shout', x, y + 7, z - 12, 1.2);
+        // The wave that unblocks the Clog shouts the name of the game instead.
+        if (game.boss?.id === 'clog' && (game.boss.mood === 'cling' || game.boss.mood === 'dying')) this.labels.cry(t('clog.patalancha'), 2.4);
+        else this.labels.pop(t('avalanche'), 'shout', x, y + 7, z - 12, 1.2);
         break;
       case Ev.Combo:
         this.labels.pop(t('chainBonus', { n: e.a }), 'shout', x, y + 4, z - 7, 1.2);
@@ -658,7 +660,7 @@ export class GameView {
         if (e.type === Ev.Junk) this.cry(game, `clog.mine${e.b as 0 | 1 | 2}`, 1.3);
         break;
       case Ev.Patalancha:
-        this.cry(game, 'clog.patalancha', 2.4);
+        this.labels.cry(t('clog.patalancha'), 2.4);
         break;
       case Ev.BossBlock:
         if (this.clonkWait <= 0) {
@@ -882,11 +884,11 @@ export class GameView {
   }
 
   /** Words over the head of the boss. */
-  private cry(game: Game, key: 'clog.mine0' | 'clog.mine1' | 'clog.mine2' | 'clog.patalancha', seconds: number): void {
+  private cry(game: Game, key: 'clog.mine0' | 'clog.mine1' | 'clog.mine2', seconds: number): void {
     const boss = game.boss!, o = this.at(boss.s);
     // On a wide screen the boss bar is where the words would go: they stand beside him instead.
     const wide = this.stage.camera.aspect >= 0.9;
-    this.labels.pop(t(key), key === 'clog.patalancha' ? 'shout boss huge' : 'shout boss', o.x + boss.x + (wide ? 10 : 0), o.y + (wide ? 4 : 10), -boss.s + 3, seconds);
+    this.labels.pop(t(key), 'shout boss', o.x + boss.x + (wide ? 10 : 0), o.y + (wide ? 4 : 10), -boss.s + 3, seconds);
   }
 
   /** The camera, the sea and the clock during a leap. */
@@ -935,7 +937,9 @@ export class GameView {
       }
     } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
-      this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6), at.z, camera);
+      // The Clog's weak spot is his open mouth, and the number stands in it, clear of his eyes.
+      const above = game.boss.id === 'clog' ? -0.4 : 2.3 - 1.5 * smooth((camera.aspect - 0.9) / 0.6);
+      this.labels.tag('weak', '×2', 'weak', at.x, at.y + above, at.z, camera);
     }
     // Ahead of the flock, except where it would cover a face: a patosaurio's, or a boss's on a wide screen.
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);

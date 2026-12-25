@@ -1,4 +1,4 @@
-/** La Alcantarilla is not in the list of levels yet: its balance is checked from its own, with the crowd counted too. */
+/** La Alcantarilla's balance is checked with the crowd counted too. */
 import { describe, expect, it } from 'vitest';
 import { createGame, step } from '../../src/sim';
 import { createBot } from '../../src/sim/bots';

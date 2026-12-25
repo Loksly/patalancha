@@ -3,8 +3,8 @@
  * wears is what he throws, so his skin and his hoard are kept apart, and each thing leaves its hollow.
  */
 import {
-  BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Euler, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector2, Vector3, type Material,
+  BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Euler, Quaternion, RingGeometry, SphereGeometry, Vector3, type Material,
 } from 'three';
 import { EYE, MOUTH, PIPE, type ClogPiece, type Junk, type Mouth } from '../clogModels';
 import { toyMaterial } from '../materials';
@@ -60,6 +60,8 @@ export const WORN: readonly { kind: Junk; at: [number, number, number]; turn: [n
 const RING: Record<Junk, [number, number]> = { can: [2.3, 2.1], sock: [3.1, 2.25], brush: [2.5, 2.35] };
 /** How many of a kind can be about at once. */
 const SPARES = 3;
+/** Bumps of foam in the column of the geyser and in its head. */
+const FOAM = 150, CROWN = 70;
 /** Drawn bigger than the circle the sim hits, which stays where his mouth is. */
 export const GIRTH = 1.14;
 const OUTLINE = 0.13;
@@ -78,31 +80,6 @@ function fatter(g: BufferGeometry): BufferGeometry {
   const out = g.clone(), p = out.getAttribute('position') as BufferAttribute, n = out.getAttribute('normal');
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * OUTLINE, p.getY(i) + n.getY(i) * OUTLINE, p.getZ(i) + n.getZ(i) * OUTLINE);
   return out;
-}
-
-/** A column of froth with a ragged edge: lime at the foot, clear water at the head, all of it `uClear` in the end. */
-function froth(time: { value: number }, clear: { value: number }): ShaderMaterial {
-  return new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uTime: time, uClear: clear },
-    vertexShader: `varying vec3 p; uniform float uTime;
-      float lump(vec3 q){ return sin(q.x * 3.1 + q.y * 17. - uTime * 9.) * sin(q.z * 3.7 - q.y * 11. + uTime * 7.); }
-      void main(){ p = position; vec3 q = position;
-        q.xz *= 1. + .2 * lump(position) + .09 * sin(position.y * 41. - uTime * 15. + atan(position.z, position.x) * 7.);
-        q.y *= 1. + .05 * sin(atan(position.z, position.x) * 9. + uTime * 12.) * step(.8, position.y);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.); }`,
-    fragmentShader: `varying vec3 p; uniform float uTime, uClear;
-      void main(){ float a = atan(p.z, p.x);
-        float run = sin(a * 9. + sin(p.y * 13. - uTime * 10.) * 2.) * sin(p.y * 29. - uTime * 16. + a * 3.);
-        // Streaks running up, thicker towards the top but never a solid lid.
-        float foam = max(smoothstep(.15, .65, run), .65 * smoothstep(.82, 1.1, p.y) * step(-.2, run));
-        // Torn at the very top.
-        if (p.y > .9 && sin(a * 13. + uTime * 8. + p.y * 31.) + sin(a * 23. - uTime * 5. - p.y * 19.) > .45) discard;
-        vec3 body = mix(vec3(.36, .86, .03), vec3(.2, .62, .95), max(smoothstep(.15, .75, p.y), uClear));
-        gl_FragColor = vec4(mix(body, vec3(.93, 1., .95), foam), .82 + .18 * foam);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
 }
 
 interface Loose { kind: Junk; body: Mesh; edge: Mesh; ring: Mesh; track: Mesh }
@@ -137,11 +114,8 @@ export class Puppet {
   private readonly boat: Mesh;
   private readonly loose: Loose[] = [];
   private readonly geyser = new Group();
-  private readonly column: Mesh;
-  private readonly head: Mesh;
+  private readonly foam: InstancedMesh;
   private readonly drops: InstancedMesh;
-  private readonly run = { value: 0 };
-  private readonly clear = { value: 0 };
   private readonly ducks: InstancedMesh;
   private readonly lanterns: InstancedMesh;
 
@@ -207,14 +181,15 @@ export class Puppet {
       }
     }
 
-    // The geyser that blows him out: a ragged column, a head that falls outwards and drops flung round it.
-    const foam = froth(this.run, this.clear);
-    const lathe = (points: [number, number][]) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 36);
-    this.column = new Mesh(lathe([[1.3, 0], [1.02, 0.12], [0.88, 0.3], [0.82, 0.48], [0.86, 0.64], [0.96, 0.78], [1.05, 0.9], [0.9, 1]]), foam);
-    this.head = new Mesh(lathe([[0.9, 0.82], [1.7, 0.92], [2.1, 0.99], [1.8, 1.06], [1.1, 1.1], [0.01, 1.12]]), foam);
+    // The geyser that blows him out: a heap of foam bumps climbing, and drops flung round it.
+    const froth = new MeshLambertMaterial({ emissive: 0x2f5c58 });
+    this.foam = new InstancedMesh(new SphereGeometry(1, 9, 7), froth, FOAM + CROWN);
     this.drops = new InstancedMesh(new SphereGeometry(0.34, 8, 6), new MeshBasicMaterial({ color: 0xffffff }), 48);
-    this.drops.frustumCulled = false;
-    this.geyser.add(this.column, this.head, this.drops);
+    for (const m of [this.foam, this.drops]) {
+      m.frustumCulled = false;
+      m.setColorAt(0, tint.setHex(0xffffff));
+    }
+    this.geyser.add(this.foam, this.drops);
     this.geyser.visible = false;
     this.home.add(this.geyser);
 
@@ -372,18 +347,45 @@ export class Puppet {
   private blow(height: number, clear: number, time: number): void {
     this.geyser.visible = height > 0.01;
     if (!this.geyser.visible) return;
-    this.run.value = time;
-    this.clear.value = clear;
     this.geyser.position.set(0, -0.5, -2.6);
-    this.column.scale.set(2.3, 13.5 * height, 1.7);
-    this.head.scale.set(1.9, 13.5 * height, 1.4);
-    for (let i = 0; i < this.drops.count; i++) {
-      const run = (i * 0.618 + time * 0.45) % 1, a = i * 2.4, out = 2 + run * run * 5.5;
-      const y = 13.5 * height * (0.55 + 0.55 * Math.sin(run * Math.PI * 0.8)) - run * run * 6;
-      stand(this.drops, i, Math.cos(a) * out, y, Math.sin(a) * out * 0.6, 0, 0, 0, (0.4 + (i % 4) * 0.25) * Math.min(1, height * 3));
-      this.drops.setColorAt(i, tint.setHex([clear > 0.5 ? 0xbfefff : 0xb6ff52, 0x3fe7df, 0xffffff][i % 3]!));
+    const top = 13.5 * height, thick = Math.min(1, height * 2.5);
+    for (let i = 0; i < FOAM + CROWN; i++) {
+      const a = i * 2.4, odd = (i * 0.618) % 1;
+      let x: number, y: number, z: number, size: number, up: number;
+      if (i < FOAM) {
+        // Wide where it leaves the water, a waist, and opening out again.
+        up = (i / FOAM + time * 0.55) % 1;
+        const wide = 2.3 - 2.6 * up + 2.4 * up * up, out = wide * (0.3 + 0.7 * odd);
+        x = Math.cos(a) * out;
+        z = Math.sin(a) * out * 0.7;
+        y = up * top + Math.sin(time * 7 + i) * 0.25;
+        size = 0.3 + 0.55 * ((i * 0.377) % 1);
+      } else {
+        // The head rolls over itself and falls away at the sides.
+        const roll = ((i - FOAM) / CROWN + time * 0.4) % 1, out = 0.3 + roll * 3.6;
+        up = 1;
+        x = Math.cos(a) * out;
+        z = Math.sin(a) * out * 0.65;
+        y = top + 0.8 * Math.sin(roll * Math.PI) - roll * roll * 2.6 + (odd - 0.5);
+        size = (0.8 - 0.55 * roll) * (0.6 + 0.8 * odd);
+      }
+      stand(this.foam, i, x, y, z, 0, 0, 0, size * thick);
+      // Lime where it comes out, then white and pale turquoise; it all runs clear in the end.
+      const green = up < 0.34 + 0.14 * odd && clear < 0.8;
+      this.foam.setColorAt(i, tint.setHex(green ? (i % 3 ? 0xa9f23c : 0xd6ff8a) : [0xffffff, 0xc4f6ee, 0xffffff, 0x8fe6dc][i % 4]!));
     }
-    this.drops.instanceColor!.needsUpdate = true;
+    for (let i = 0; i < this.drops.count; i++) {
+      const run = (i * 0.618 + time * 0.45) % 1, a = i * 2.4, out = 2.4 + run * 5.5;
+      const y = top * (0.85 + 0.3 * Math.sin(run * Math.PI)) - run * run * (top * 0.8);
+      const size = (0.45 + (i % 4) * 0.22) * thick;
+      // Stretched as they fall.
+      stand(this.drops, i, Math.cos(a) * out, y, Math.sin(a) * out * 0.6, 0, 0, 0, size, size * (1 + run * 0.9), size);
+      this.drops.setColorAt(i, tint.setHex([clear > 0.5 ? 0xbfefff : 0xc6ff6a, 0x9ff3ea, 0xffffff][i % 3]!));
+    }
+    for (const m of [this.foam, this.drops]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor!.needsUpdate = true;
+    }
   }
 
   /** Stands what is out of his hoard: in the water with its countdown, or on the way. */

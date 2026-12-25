@@ -1,4 +1,4 @@
-/** La Alcantarilla, levels 19 to 23. They stay out of the list of levels until the world opens. */
+/** La Alcantarilla, levels 19 to 24. */
 import type { BlockItem, Item, Level } from '../sim/types';
 import { L, R, add, arm, bomb, brute, chargeGate, fork3, gate, horde, jacuzzi, mul, pearls, pipes, role, sign, soap } from './helpers';
 
@@ -193,7 +193,7 @@ export const LEVEL_24: Level = {
     brute(240, 0, 220),
     horde(264, 0, 8.6, 300),
     gate(282, L, arm('hose'), { pair: 2404 }), gate(282, R, arm('torpedo'), { pair: 2404 }),
-    gate(302, L, arm('soap'), { pair: 2405 }), gate(302, R, arm('balloons'), { pair: 2405 }),
+    gate(302, L, arm('bubbles'), { pair: 2405 }), gate(302, R, arm('balloons'), { pair: 2405 }),
   ],
 };
 
