@@ -1,6 +1,6 @@
 /**
  * La Piscina. Level 13 teaches the gates that slide: one alone and slow, then two that cross, then one
- * in the thick of a horde. It stays out of the list of levels until the world opens.
+ * in the thick of a horde.
  */
 import type { GateItem, Level, Op } from '../sim/types';
 import { L, R, add, arm, bomb, brush, brute, fork, gate, horde, mul, pearls, role, sign } from './helpers';
@@ -196,7 +196,7 @@ export const LEVEL_14: Level = {
     bomb(146, -2.4, 10), bomb(150, 2.4, 10),
     horde(158, 0, 8.4, 80),
     tube(180),
-    pearls(202, 1.5, 8, 'wave'),
+    pearls(204, 1.5, 8, 'wave'),
     slider(212, 0, add(30), 2.6, 5, { w: 4 }),
     horde(232, 0, 8.4, 240, 'fluff'),
     fork(244, 56,
@@ -256,3 +256,5 @@ export const LEVEL_18: Level = {
     gate(334, L, arm('torpedo'), { pair: 1803 }), gate(334, R, arm('hose'), { pair: 1803 }),
   ],
 };
+
+export const WORLD3: Level[] = [LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17, LEVEL_18];
