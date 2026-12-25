@@ -15,7 +15,9 @@ import { Portraits } from './render/portraits';
 import type { Quality } from './render/stage';
 import { slideFor } from './levels/slide';
 import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot } from './sim/slide';
+import type { Finale } from './render/slide/finale';
 import type { SlideShow } from './render/slide/show';
+import { homeDue } from './progress/slides';
 import type { SlideHud } from './ui/slideHud';
 import type { RiverTrip } from './river/trip';
 import { ALL_PARTS, EVERY_PART, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
@@ -43,8 +45,12 @@ const storage = (): Storage | null => { try { return localStorage; } catch { ret
 export class App {
   private mode: Mode = 'menu';
   private game: Game;
+  /** The last page's scene, while it is up. */
+  private ending?: { show: Finale; words: HTMLElement; head: HTMLElement };
+  /** The words of the last page whose scene is being made. */
+  private staging?: HTMLElement;
   /** The slide being ridden, if the run in the water is one. */
-  private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number };
+  private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number; home?: boolean };
   private slideHud?: SlideHud;
   /** Set once the river has been entered. */
   private trip?: RiverTrip;
@@ -103,6 +109,9 @@ export class App {
         choose: (level) => this.choose(level),
         play: (level) => this.play(level),
         ride: () => this.ridden(),
+        showFinale: (words, head) => this.stageFinale(words, head),
+        leaveFinale: (to) => this.leaveFinale(to),
+        finale: () => this.screens.show('finale'),
         surf: () => this.surf(),
         resume: () => this.resume(),
         river: (fresh) => this.river(fresh),
@@ -214,8 +223,22 @@ export class App {
       await new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 500 }) : setTimeout(done, 200)));
       // Nobody is waiting yet: a failure here is dealt with when the part is wanted.
       await parts.load(part).catch(() => {});
+      // A slide already due is wanted before the worlds are.
+      if (part === 'slide') void this.readyNext();
     }
     await this.settleWorlds();
+  }
+
+  /** Make the slide that is due while nobody is in a hurry: its start is then only a change of picture. */
+  private async readyNext(): Promise<void> {
+    await this.prepared;
+    const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind !== 'slide' || !this.view || this.ride) return;
+    // As with the other parts fetched ahead, a failure is dealt with when it is wanted.
+    if (!await parts.load('slide').then(() => true, () => false)) return;
+    this.view.slideScene = parts.get('slide')!.SlideShow;
+    // Not while a level is being swum: its frames are all spoken for.
+    await this.view.readySlide(createSlide(slideFor(run.rank, run.n)), homeDue(this.store.profile, LEVELS), () => this.mode === 'play' && !this.ride);
   }
 
   /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
@@ -354,13 +377,18 @@ export class App {
     this.screens.show('home');
     // A part that arrived during a run could not be staged then.
     void this.settleWorlds();
+    void this.readyNext();
   }
 
   private next(): void {
     const run = nextRun(this.store.profile, LEVELS);
     if (run.kind === 'slide') {
       // The first time, a line says why the water is running away.
-      if (!this.store.profile.rides) this.screens.show('drain');
+      if (!this.store.profile.rides) {
+        this.screens.show('drain');
+        // Made while the line is read.
+        void this.readyNext();
+      }
       else this.slide(run.rank, run.n);
       return;
     }
@@ -404,7 +432,7 @@ export class App {
   }
 
   private retry(): void {
-    if (this.ride) this.slide(this.ride.rank, this.ride.n);
+    if (this.ride) this.slide(this.ride.rank, this.ride.n, this.ride.home);
     else if (!this.wave) this.play(this.game.level, this.against);
     else if (this.wave === dayKey(new Date())) this.surf();
     // Midnight has gone by: a new run belongs to the new day, which says first what it brings.
@@ -416,20 +444,28 @@ export class App {
     if (run.kind === 'slide') this.slide(run.rank, run.n);
   }
 
-  /** Down the slide of this rank. */
-  slide(rank: number, n: number): void {
+  /** Down the slide of this rank; `home`, up it, after the last boss. */
+  slide(rank: number, n: number, home = homeDue(this.store.profile, LEVELS)): void {
     if (!this.view) return;
     const got = parts.get('slide');
     if (!got) {
       const visit = this.screens.wait();
       void this.need('slide').then((ok) => {
         if (visit !== this.screens.visit) return;
-        if (ok) this.slide(rank, n);
+        if (ok) this.slide(rank, n, home);
         else this.screens.idle();
       });
       return;
     }
     this.view.slideScene = got.SlideShow;
+    if (!this.view.slideReady(home)) {
+      const visit = this.screens.wait();
+      void this.view.readySlide(createSlide(slideFor(rank, n)), home).then(() => {
+        if (visit === this.screens.visit) this.slide(rank, n, home);
+      });
+      this.view.hurry();
+      return;
+    }
     if (!this.slideHud) {
       this.slideHud = new got.SlideHud(() => this.pause());
       this.screens.root.before(this.slideHud.root);
@@ -438,11 +474,13 @@ export class App {
     this.quality.calm();
     this.controls.reset();
     const run = createSlide(slideFor(rank, n));
-    this.ride = { run, show: this.view.slide(run), rank, n };
+    this.ride = { run, show: this.view.slide(run, home), rank, n, home };
     this.acc = this.tense = 0;
     this.slideHud!.reset();
     this.setMode('play');
     this.sound.play('fall');
+    // The end of the story is made on the way up, so that it opens at once.
+    if (home) void this.view.readyFinale(got.Finale, () => !!this.ride);
   }
 
   private slideTick(): void {
@@ -475,14 +513,55 @@ export class App {
     const { run } = this.ride!;
     const { from, to, medals } = this.store.finish({ kind: 'slide', rings: ringShare(run), level: 0, won: true, stars: 0, score: 0, pearls: run.pearls });
     this.setMode('result');
+    // The first time home, the story ends before anything is counted on screen.
+    if (this.ride!.home) return this.screens.show('finale');
     this.screens.slideResult({ rings: run.caught, of: run.passed, best: run.best, pearls: run.pearls, ducks: run.ducks, from, to, medals });
   }
 
+  /** The clean tub behind the last page, in whatever part of the screen the words leave free. */
+  private stageFinale(words: HTMLElement | null, head?: HTMLElement): void {
+    const got = parts.get('slide');
+    if (!words || !this.view || !got) { this.ending = this.staging = undefined; return; }
+    // Asked once on opening, with the title, and again when the words come out.
+    if (this.ending || this.staging === words) return;
+    this.staging = words;
+    void this.view.readyFinale(got.Finale, () => !!this.ride).then(() => {
+      if (this.staging !== words) return;
+      // Until now the end of the ride stayed on screen.
+      this.ride = undefined;
+      this.ending = { show: this.view.finale(got.Finale), words, head: head! };
+    });
+    this.view.hurry();
+  }
+
+  private frameFinale(): void {
+    const { show, words, head } = this.ending!, w = innerWidth, h = innerHeight;
+    // The words hold their place before they show, so the picture does not jump when they come.
+    const top = head.offsetTop + head.offsetHeight;
+    if (w > h) show.frame(0, 0, words.offsetLeft / w, 1);
+    else show.frame(0, top / h, 1, (words.offsetTop - top) / h);
+  }
+
+  private leaveFinale(to: 'journey' | 'river'): void {
+    this.menu();
+    this.screens.show(to);
+  }
+
+  /** Development only: the end of the story at once. */
+  home(): void {
+    if (!import.meta.env.DEV) return;
+    this.setMode('result');
+    this.screens.show('finale');
+  }
+
   /** Development only: ride slide `n` of `rank` with a bot up to second `seconds`. */
-  slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number): void {
+  async slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number, home = false): Promise<void> {
     // Guarded so that the bots, which only tests and development use, stay out of the download.
     if (!import.meta.env.DEV) return;
-    this.slide(rank, n);
+    await parts.load('slide');
+    this.view.slideScene = parts.get('slide')!.SlideShow;
+    await this.view.readySlide(createSlide(slideFor(rank, n)), home);
+    this.slide(rank, n, home);
     this.ride!.bot = slideBot(kind);
     const frames = Math.round(seconds * 60);
     for (let i = 0; i < frames; i++) {
@@ -547,6 +626,8 @@ export class App {
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against ? this.against.nick || t('dare.mystery') : this.wave && t('wave.mine'), ducks: r.run.n, score: r.run.s, stale: r.stale },
       wave: this.wave ? { prize: !!prize } : undefined,
       send: run && answers && (g.level.course || LEVELS.includes(g.level)) ? { target: targetOf(g.level), run, back: !!this.against } : undefined });
+    // While the result is read.
+    void this.readyNext();
   }
 
   private tick(): void {
@@ -596,6 +677,11 @@ export class App {
 
   /** One frame. `render: false` advances the show without paying for pixels (fast-forward). */
   frame(dt: number, render = true): void {
+    if (this.ending) {
+      this.frameFinale();
+      if (render) this.view.drawFinale(dt);
+      return;
+    }
     if (this.ride && this.mode !== 'menu') {
       // Under the result the pool keeps bobbing.
       this.slideFrame(dt, render);
@@ -644,7 +730,7 @@ export class App {
 
   /** A panel hides most of the scene: half the frames are plenty, and the phone stays cool. */
   private covered(): boolean {
-    return this.mode !== 'play' && this.screens.name !== 'home' && this.screens.name !== 'wardrobe';
+    return this.mode !== 'play' && this.screens.name !== 'finale' && this.screens.name !== 'home' && this.screens.name !== 'wardrobe';
   }
 
   run(): void {

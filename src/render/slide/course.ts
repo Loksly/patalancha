@@ -22,8 +22,11 @@ export class Course {
   private readonly waves: { a: number; k: number; p: number }[];
   private readonly bank: number;
 
-  /** `calm`: gentle bends and a floor that stays level. */
-  constructor(private readonly def: SlideDef, calm: boolean) {
+  private readonly slope: number;
+
+  /** `calm`: gentle bends and a floor that stays level. `up`: it climbs, as the slide home does. */
+  constructor(private readonly def: SlideDef, calm: boolean, up = false) {
+    this.slope = up ? 0.3 : -0.2;
     const rng = new Rng(def.seed ^ 0xc0a57);
     const soft = calm ? 0.3 : 1;
     this.waves = [{ a: 7 * soft, k: 0.058, p: rng.range(0, 6) }, { a: 2 * soft, k: 0.105, p: rng.range(0, 6) }];
@@ -46,7 +49,7 @@ export class Course {
     }
     return x;
   }
-  private y(s: number): number { return -0.2 * s + 1.2 * Math.sin(s * 0.07) * this.ease(s); }
+  private y(s: number): number { return this.slope * s + 1.2 * Math.sin(s * 0.07) * this.ease(s); }
 
   /** Where the middle of the floor is at `s`, and which way is along, across and up. */
   frame(s: number, out: Frame): Frame {
