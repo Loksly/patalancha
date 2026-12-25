@@ -105,6 +105,8 @@ export class Fx {
   readonly group = new Group();
   /** 0..1, read by the camera rig. Decays by itself. */
   trauma = 0;
+  /** With less motion nothing flashes: a blast keeps its powder, its water and its bubbles. */
+  calm = false;
   private readonly puffs = new Pool(new IcosahedronGeometry(1, 3), puffMaterial(), 420);
   private readonly bits = new Pool(new PlaneGeometry(1, 1), bitMaterial(), 5000, ['iKind', 1]);
   private readonly lights = [0, 1].map(() => new PointLight(0xffffff, 0, 26, 1.6)); private nextLight = 0;
@@ -120,7 +122,7 @@ export class Fx {
   /** The signature blast: flash, coloured powder, water crown, sparks, bubbles, and dye left in the water. */
   bathBomb(x: number, z: number, radius: number, palette: [number, number]): void {
     const a = new Color(palette[0]), b = new Color(palette[1]), k = radius / 4, n = (q: number) => Math.round(q * this.density * Math.min(1.6, Math.sqrt(k)));
-    this.bit(5, [x, 1.2, z], [0, 0, 0], b, 0.22, radius * 3.4, 1, 0);
+    if (!this.calm) this.bit(5, [x, 1.2, z], [0, 0, 0], b, 0.22, radius * 3.4, 1, 0);
     this.bit(4, [x, 0.12, z], [0, 0, 0], b, 0.55, radius * 3.4, 1, 0); this.bit(4, [x, 0.14, z], [0, 0, 0], a, 0.8, radius * 2.5, 1, 0, 0.06);
     for (let i = 0; i < n(44); i++) {
       const t = rnd(0, 6.28), up = rnd(0.1, 1), r = rnd(4, 11) * k, c = Math.random() < 0.6 ? a : b;
@@ -138,7 +140,7 @@ export class Fx {
     this.field.dye(x, z, radius * 1.25, a, 0.95); this.field.dye(x + rnd(-1, 1), z + rnd(-1, 1), radius * 0.6, b, 0.6);
     for (let i = 0; i < 7; i++) { const t = rnd(0, 6.28); this.field.dye(x + Math.cos(t) * radius, z + Math.sin(t) * radius, radius * rnd(0.2, 0.45), a, 0.8); }
     this.field.foam(x, z, radius * 1.5, 1, 1);
-    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = 240 * k;
+    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = this.calm ? 0 : 240 * k;
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
   /** A soft cloud of spray. */

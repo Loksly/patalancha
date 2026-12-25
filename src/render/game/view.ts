@@ -672,6 +672,7 @@ export class GameView {
     const fighting = !!game.boss && present(game.boss);
     this.facing += ((fighting ? 1 : 0) - this.facing) * Math.min(1, dt * 1.6);
     const rel = showcase ? (portrait ? 0.6 : -1.6) : (portrait ? 0.4 : -1.2) + this.facing * (portrait ? 2 : 0.2);
+    this.fx.calm = this.reducedMotion;
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
