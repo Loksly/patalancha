@@ -382,9 +382,7 @@ export class GameView {
   /** Set once the slide's part has arrived; it has to be before `slide`. */
   slideScene?: typeof SlideShow;
   private slideSkin?: SkinId;
-  /** `home`: the one after the last boss, which climbs. */
-  slide(run: Slide, home = false): SlideShow {
-    this.labels.clear();
+  private orderSlide(home: boolean): SlideShow {
     if (!this.sliding) {
       const show = (this.sliding = new this.slideScene!(this.stage, this.labels, this.rubber));
       this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
@@ -396,15 +394,50 @@ export class GameView {
       this.forge.order(['sledder', this.skin], (g) => show.shape(g));
       this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
     }
-    if (home) {
+    if (home && !this.homeOrdered) {
+      this.homeOrdered = true;
       const parts = show.homeParts;
       this.forge.order(['tubGlass'], parts.glass);
       this.forge.order(['tubRim'], parts.rim);
       this.forge.order(['sledder', 'classic'], parts.duck);
     }
+    return show;
+  }
+  private homeOrdered = false;
+
+  /** Everything ordered so far, waiting for the worker rather than holding up the picture. */
+  private sculpture(): Promise<void> {
+    if (!this.forge.started) this.forge.finish();
+    return this.forge.settled();
+  }
+
+  private readonly readying = new Map<string, Promise<void>>();
+  private slideKey?: string;
+  /** Whether `slide` would start without a hitch. */
+  slideReady(home: boolean): boolean { return this.slideKey === `${this.skin}.${home}`; }
+  /** Sculpts, builds and compiles the slide ahead of its ride, standing aside while `hold` says so. */
+  readySlide(run: Slide, home: boolean, hold?: () => boolean): Promise<void> {
+    const key = `${this.skin}.${home}`;
+    if (this.slideKey === key) return Promise.resolve();
+    let done = this.readying.get(key);
+    if (!done) this.readying.set(key, done = (async () => {
+      const show = this.orderSlide(home);
+      await this.sculpture();
+      show.load(run, this.reducedMotion, this.stage.level === 'low', home);
+      await this.stage.warmScene(show.scene, show.camera, () => this.stage.repaint(), hold);
+      this.slideKey = key;
+      this.readying.delete(key);
+    })());
+    return done;
+  }
+
+  /** `home`: the one after the last boss, which climbs. */
+  slide(run: Slide, home = false): SlideShow {
+    this.labels.clear();
+    const show = this.orderSlide(home);
     // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
     this.stage.setWorld(BATHROOM);
-    // Asked for when the slide is: they cannot wait for the worker.
+    // Nothing left to do if it was made ready, as it should have been.
     this.forge.finish();
     show.load(run, this.reducedMotion, this.stage.level === 'low', home);
     return show;
@@ -414,8 +447,7 @@ export class GameView {
   /** The end of the story has a scene of its own too; like the slide's, it arrives with its part. */
   private ending?: Finale;
   private endingSkin?: SkinId;
-  finale(Scene: typeof Finale): Finale {
-    this.labels.clear();
+  private orderFinale(Scene: typeof Finale): Finale {
     const show = (this.ending ??= new Scene(this.stage, this.rubber));
     if (this.endingSkin !== this.skin) {
       this.endingSkin = this.skin;
@@ -424,8 +456,28 @@ export class GameView {
       this.forge.order(['tubRim'], parts.rim);
       this.forge.order(['duck', this.skin, 'mid'], parts.ducklings);
       this.forge.order(['sledder', this.skin], parts.duck);
-      this.forge.finish();
     }
+    return show;
+  }
+  private finaleMade?: { skin: SkinId; done: Promise<void> };
+  /** Sculpts and compiles the last scene ahead of its opening; `riding`: the slide is what is on screen. */
+  readyFinale(Scene: typeof Finale, riding: () => boolean): Promise<void> {
+    if (this.finaleMade?.skin !== this.skin) this.finaleMade = { skin: this.skin, done: this.makeFinale(Scene, riding) };
+    return this.finaleMade.done;
+  }
+  private async makeFinale(Scene: typeof Finale, riding: () => boolean): Promise<void> {
+    const show = this.orderFinale(Scene);
+    await this.sculpture();
+    // The reflections are part of what the shaders are built for.
+    show.start();
+    // Made during the ride, as a rule: its picture is put back over each draw.
+    const slide = this.sliding;
+    await this.stage.warmScene(show.scene, show.camera, () => (slide && riding() ? this.stage.gl.render(slide.scene, slide.camera) : this.stage.repaint()));
+  }
+  finale(Scene: typeof Finale): Finale {
+    this.labels.clear();
+    const show = this.orderFinale(Scene);
+    this.forge.finish();
     this.stage.setWorld(BATHROOM);
     show.start();
     return show;

@@ -47,6 +47,8 @@ export class App {
   private game: Game;
   /** The last page's scene, while it is up. */
   private ending?: { show: Finale; words: HTMLElement; head: HTMLElement };
+  /** The words of the last page whose scene is being made. */
+  private staging?: HTMLElement;
   /** The slide being ridden, if the run in the water is one. */
   private ride?: { run: Slide; show: SlideShow; bot?: SlideBot; rank: number; n: number; home?: boolean };
   private slideHud?: SlideHud;
@@ -223,6 +225,19 @@ export class App {
       await parts.load(part).catch(() => {});
     }
     await this.settleWorlds();
+    await this.readyNext();
+  }
+
+  /** Make the slide that is due while nobody is in a hurry: its start is then only a change of picture. */
+  private async readyNext(): Promise<void> {
+    await this.prepared;
+    const run = nextRun(this.store.profile, LEVELS);
+    if (run.kind !== 'slide' || !this.view || this.ride) return;
+    // As with the other parts fetched ahead, a failure is dealt with when it is wanted.
+    if (!await parts.load('slide').then(() => true, () => false)) return;
+    this.view.slideScene = parts.get('slide')!.SlideShow;
+    // Not while a level is being swum: its frames are all spoken for.
+    await this.view.readySlide(createSlide(slideFor(run.rank, run.n)), homeDue(this.store.profile, LEVELS), () => this.mode === 'play' && !this.ride);
   }
 
   /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
@@ -361,6 +376,7 @@ export class App {
     this.screens.show('home');
     // A part that arrived during a run could not be staged then.
     void this.settleWorlds();
+    void this.readyNext();
   }
 
   private next(): void {
@@ -437,6 +453,13 @@ export class App {
       return;
     }
     this.view.slideScene = got.SlideShow;
+    if (!this.view.slideReady(home)) {
+      const visit = this.screens.wait();
+      void this.view.readySlide(createSlide(slideFor(rank, n)), home).then(() => {
+        if (visit === this.screens.visit) this.slide(rank, n, home);
+      });
+      return;
+    }
     if (!this.slideHud) {
       this.slideHud = new got.SlideHud(() => this.pause());
       this.screens.root.before(this.slideHud.root);
@@ -450,6 +473,8 @@ export class App {
     this.slideHud!.reset();
     this.setMode('play');
     this.sound.play('fall');
+    // The end of the story is made on the way up, so that it opens at once.
+    if (home) void this.view.readyFinale(got.Finale, () => !!this.ride);
   }
 
   private slideTick(): void {
@@ -490,9 +515,16 @@ export class App {
   /** The clean tub behind the last page, in whatever part of the screen the words leave free. */
   private stageFinale(words: HTMLElement | null, head?: HTMLElement): void {
     const got = parts.get('slide');
-    if (!words || !this.view || !got) { this.ending = undefined; return; }
-    this.ride = undefined;
-    this.ending ??= { show: this.view.finale(got.Finale), words, head: head! };
+    if (!words || !this.view || !got) { this.ending = this.staging = undefined; return; }
+    // Asked once on opening, with the title, and again when the words come out.
+    if (this.ending || this.staging === words) return;
+    this.staging = words;
+    void this.view.readyFinale(got.Finale, () => !!this.ride).then(() => {
+      if (this.staging !== words) return;
+      // Until now the end of the ride stayed on screen.
+      this.ride = undefined;
+      this.ending = { show: this.view.finale(got.Finale), words, head: head! };
+    });
   }
 
   private frameFinale(): void {
@@ -516,9 +548,12 @@ export class App {
   }
 
   /** Development only: ride slide `n` of `rank` with a bot up to second `seconds`. */
-  slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number, home = false): void {
+  async slideForward(rank: number, n: number, kind: 'expert' | 'clumsy', seconds: number, home = false): Promise<void> {
     // Guarded so that the bots, which only tests and development use, stay out of the download.
     if (!import.meta.env.DEV) return;
+    await parts.load('slide');
+    this.view.slideScene = parts.get('slide')!.SlideShow;
+    await this.view.readySlide(createSlide(slideFor(rank, n)), home);
     this.slide(rank, n, home);
     this.ride!.bot = slideBot(kind);
     const frames = Math.round(seconds * 60);
@@ -584,6 +619,8 @@ export class App {
     this.screens.result({ level: id, won, stars: g.stars, score, pearls, ducks: g.flock.n, record, from, to, medals, rival: r && { id: r.id, own: r.own, name: this.against ? this.against.nick || t('dare.mystery') : this.wave && t('wave.mine'), ducks: r.run.n, score: r.run.s, stale: r.stale },
       wave: this.wave ? { prize: !!prize } : undefined,
       send: run && answers && (g.level.course || LEVELS.includes(g.level)) ? { target: targetOf(g.level), run, back: !!this.against } : undefined });
+    // While the result is read.
+    void this.readyNext();
   }
 
   private tick(): void {

@@ -7,7 +7,7 @@ import {
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, TorusGeometry, Vector3, type ShaderMaterial,
 } from 'three';
 import { Rng } from '../../sim/rng';
-import { SLIDE_SPEED, splitAt, type Slide } from '../../sim/slide';
+import { SLIDE_SPEED, splitAt, type Slide, type SlideDef } from '../../sim/slide';
 import type { DecorKind } from '../decor';
 import { clock, toyMaterial } from '../materials';
 import { Crown } from '../splash';
@@ -174,23 +174,13 @@ export class SlideShow {
     const def = slide.def, course = (this.course = new Course(def, calm, home));
     this.calm = calm;
     this.low = low;
-    this.unload();
-    const add = (geometry: BufferGeometry | null, material: MeshStandardMaterial | MeshBasicMaterial | ShaderMaterial) => {
-      if (!geometry) return;
-      const mesh = new Mesh(geometry, material);
-      mesh.frustumCulled = false;
-      this.built.push(mesh);
-      this.scene.add(mesh);
-    };
-    add(trough(course, def), this.materials.trough);
-    add(rims(course, def), this.materials.flat);
-    add(hoops(course, def), this.materials.paint);
-    add(splits(course, def), this.materials.paint);
-    const streams = jets(course, def);
-    add(streams?.water ?? null, this.materials.jet);
-    add(streams?.nozzles ?? null, this.materials.paint);
-    this.streams = streams?.mouths ?? [];
-    add(roofs(course, def), this.materials.roof);
+    // The one made ready ahead is kept: building it again would cost its hitch at the very start.
+    const built = `${def.seed}.${def.lip}.${calm}.${home}`;
+    if (built !== this.builtFor) {
+      this.unload();
+      this.builtFor = built;
+      this.build(course, def);
+    }
     course.frame(def.length + 3, this.g);
     this.landing.copy(this.g.at).setY(course.frame(def.lip, this.f).at.y - DROP);
     this.pool.position.copy(this.landing);
@@ -238,7 +228,28 @@ export class SlideShow {
     for (const crown of this.crowns) crown.group.visible = false;
   }
 
+  private builtFor = '';
+  private build(course: Course, def: SlideDef): void {
+    const add = (geometry: BufferGeometry | null, material: MeshStandardMaterial | MeshBasicMaterial | ShaderMaterial) => {
+      if (!geometry) return;
+      const mesh = new Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      this.built.push(mesh);
+      this.scene.add(mesh);
+    };
+    add(trough(course, def), this.materials.trough);
+    add(rims(course, def), this.materials.flat);
+    add(hoops(course, def), this.materials.paint);
+    add(splits(course, def), this.materials.paint);
+    const streams = jets(course, def);
+    add(streams?.water ?? null, this.materials.jet);
+    add(streams?.nozzles ?? null, this.materials.paint);
+    this.streams = streams?.mouths ?? [];
+    add(roofs(course, def), this.materials.roof);
+  }
+
   unload(): void {
+    this.builtFor = '';
     for (const mesh of this.built.splice(0)) { this.scene.remove(mesh); mesh.geometry.dispose(); }
   }
 
