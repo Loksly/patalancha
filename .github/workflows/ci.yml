@@ -22,6 +22,9 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      # The built game in the Chrome the image brings: menu, play, a later download and no network.
+      - run: npm run smoke
+        timeout-minutes: 3
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
