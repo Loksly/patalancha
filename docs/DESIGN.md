@@ -206,7 +206,7 @@ Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de
 |---|---|---|---|---|
 | 1 Bañera | **Don Tapón** | *Cadenazo*: barre medio canal. *Sumidero*: remolino que arrastra (toca Fila) | la anilla, tras el cadenazo (daño ×2, 2 s) | dos remolinos a la vez |
 | 2 Cocina | **Chef Grasa** | *Tapa*: bloquea los disparos del lado que cubre. *Aceitazo*: manchas que resbalan. *Tenedor*: pincha una columna | el lado sin tapa | se parte en dos mitades que se alternan |
-| 3 Piscina | **Pelukraken** | *Tentáculo*: aplasta un carril de 3. *Enredo*: pelo que frena la bandada 2 s | los tentáculos clavados (15 % de su vida cada uno) | dos tentáculos seguidos |
+| 3 Piscina | **Pelukraken** | *Trenzazo*: aplasta un carril de 3. *Enredo*: un ovillo que frena la bandada 2 s | la trenza clavada (deshacerla quita un 12 % de su vida) | dos trenzas: seguidas, o a la vez con pasillo en medio |
 | 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
 
 #### Chef Grasa (nivel 12)
@@ -227,6 +227,33 @@ Una gota de aceite de freír, enorme, dorada y brillante, con gorro de cocinero 
 **Final.** Las dos mitades se juntan de un tirón, el gorro sale volando, la sartén da la vuelta y revienta en una lluvia de perlas y palomitas.
 
 **Dificultad.** Media de 45–60 s de combate con un jugador atento. En Chapoteo la tapa deja pasar la mitad del daño, para que nadie se quede atascado por no entenderla. El bot torpe, en Normal, gana entre el 35 y el 50 % de las veces.
+
+#### Pelukraken (nivel 18)
+
+Todo el pelo que se ha perdido en la piscina, junto y con muy mal despertar: una maraña enorme de color berenjena con **mechas que brillan en rosa y turquesa**, dos ojazos asomando bajo el flequillo, horquillas amarillas, unas gafas de bucear en la frente y un **gorrito de baño con flores** que le queda diminuto. Pelea con **trenzas**. Vive pendiente de su peinado, y la gracia está en eso: se atusa entre golpe y golpe.
+
+**La idea del combate: no le pegues a él, deshazle las trenzas.** Don Tapón enseña a esquivar, Chef Grasa a elegir lado y este a **volver a donde acaba de caer el golpe**.
+
+- **El trenzazo.** Se marca en el agua un carril de 3 de ancho, donde esté la bandada, y a los 0,9 s cae la trenza. Se queda **clavada 2,5 s** delante de los patos, tirando y temblando. Entonces hay que volver a ese carril y dispararle: con daño suficiente **se deshace en rizos**, él chilla «¡mi peinado!» y pierde un **12 % de su vida**. Si da tiempo a que la recoja, vuelve entera.
+- **La maraña** amortigua: a la cabeza se le hace la mitad de daño. Se puede ganar sin entender las trenzas, pero se tarda.
+- **El enredo.** Lanza un ovillo con su sombra redonda (radio 2,2). Si pilla el centro de la bandada, durante 2 s se mueve a un tercio de velocidad y dispara menos. **Cambiar de formación lo sacude** y lo quita al momento. No hace daño por sí solo: el peligro es lo que viene después.
+- **Entre golpes** entran puertas y Pringues, como siempre; con menos de 150 patos, las puertas dan 40 más.
+
+**La entrada.** Se va la luz un momento, como en el nivel anterior. En lo oscuro se abren dos ojos bajo el agua, burbujas, y al volver la luz ya está ahí, con el gorrito puesto y saludando como una estrella.
+
+**Fase 2 (al 50 %).** El gorrito sale disparado y el pelo se le pone de punta, como en un concierto. Las trenzas van de dos en dos y se alternan dos jugadas:
+- **seguidas:** la segunda se marca donde hayas huido;
+- **a la vez,** una a cada lado, con un pasillo de 2,8 en medio: es el momento de la Fila. Las dos quedan clavadas y se puede elegir cuál deshacer.
+
+Un ovillo sale a veces justo antes, nunca durante.
+
+**Final.** Se le deshacen todas las trenzas a la vez, da vueltas, desaparece en una nube gigante de espuma de champú y horquillas… y de la espuma sale flotando un pompón limpio, esponjoso y con un lazo, encantado de la vida. Lluvia de perlas.
+
+**Dificultad.** De 50 a 65 s con un jugador atento. En Chapoteo las trenzas aguantan clavadas 4 s y la cabeza recibe el daño entero. El bot torpe, en Normal, gana entre el 30 y el 45 %. Quien deshace trenzas tiene que acabar bastante antes que quien solo dispara a la cabeza: se mide.
+
+**Imagen.** Es lo más grande de la escena más oscura: se lee por sus mechas y por un borde de luz, no por el relleno. Tiene que costar como Chef Grasa. Las trenzas que no pelean se mecen a los lados, fuera del canal. Con «menos movimiento», sin temblores y con un fundido en vez del apagón.
+
+**Antes de llegar,** el nivel repasa el mundo: puertas que se mueven, un remolino que empuja, un estrechamiento corto y, justo antes, elegir entre manguera y torpedos.
 
 ## 4. Mundos, niveles y modos
 
@@ -310,12 +337,13 @@ Cada día, un recorrido igual para todo el mundo y con dos tácticas puestas. Es
 - **Tramos y esclusas.** El río es una cadena de tramos de unos 45 s. Al final de cada uno hay una **esclusa**: los patos que llegan **se quedan a salvo** en la orilla y suman al marcador, y sale un grupo nuevo de voluntarios, los que pida el tramo siguiente (de 20 a 30). Así cada tramo vuelve a empezar con pocos y a crecer, que es lo divertido.
 - **Lo salvado no se pierde nunca.** Si la bandada cae, se pierden solo los de ese tramo. El récord son los **patos a salvo**; al lado, los tramos superados.
 - **Una mejora por esclusa.** Antes de salir, dos puertas doradas a elegir: cadencia, alcance, daño, atravesar u oficio. **Duran todo el río y se acumulan**: cada partida acaba con una bandada distinta. Nunca salen dos iguales, ni una que ya no pueda subir más.
-- **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido. Desde ahí, siempre los de Leyenda y con la Mugre cada vez más dura. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
+- **Dificultad.** Los tramos son los recorridos ya aprobados: dos de cada rango, del Huevo a la Leyenda, sin repetir tema seguido; después, siempre los de Leyenda. **Cada quinto tramo es un jefe** de los que ya se hayan vencido.
+- **La Mugre se endurece desde el tercer tramo:** no salen más bichos (el móvil no podría con ellos), sino que **cada uno aguanta más**. Se ve: pasa de violeta a granate y de ahí a casi negra con brillo dorado, y la esclusa avisa.
 - **Medida con los robots** (con mejoras elegidas al azar): el torpe cae hacia el cuarto tramo; el experto, entre el 12 y el 20, y ninguno pasa del 30. En Chapoteo la bandada nunca se acaba, así que allí el río tiene un final: el tramo 10, con fiesta.
 - **La esclusa.** Es el respiro: 4 s sin peligro. Las compuertas se cierran detrás, los patos salvados saltan a la orilla y saludan mientras el marcador sube, el agua se levanta con espuma y las compuertas de delante se abren a **otro paisaje**. Esa espuma tapa el cambio de tramo: no se puede ver un parón.
 - **Tu marca.** Al pasar el récord propio, una boya con tu pato pita y lo dice, una vez.
 - **Se puede dejar a medias.** Al cruzar una esclusa se guarda el río. Si se cierra el juego o llaman por teléfono, el botón dice «Seguir el río · tramo 6». Solo uno por perfil, y sin caducidad.
-- **Premio.** Las perlas recogidas y 15 plumas por tramo superado. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
+- **Premio.** Las perlas recogidas y 15 plumas por tramo superado, al acabar; si se empieza otro río con uno a medias, se paga antes el viejo. Cuentan para las insignias que miran la partida (Escoba, Patosaurio, Dominó…), no para las de ganar. Los patos a salvo no dan plumas, para que nadie tenga que repetir el principio.
 - Se abre al vencer a Don Tapón. No lleva fantasma, ni reto por enlace, ni estrellas.
 
 ### Formato de nivel
