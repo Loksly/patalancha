@@ -83,6 +83,9 @@ export interface Aside {
   labels(scene: AsideScene): void;
 }
 
+/** Lime, turquoise and pearl: how El Gran Atasco goes out. Nothing here may pass for blood. */
+const CLOG_OUT: readonly [number, number][] = [[0xa6f23a, 0xeaffc8], [0x22d8d0, 0xd6fffb], [0xfff2fb, 0xcfe8ff]];
+
 export class GameView {
   readonly stage: Stage;
   /** While there is one, a finished stretch is not celebrated with the bathtub: it has an end of its own. */
@@ -453,7 +456,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
-        // A boss goes out in every colour of the shelf; Pelukraken in shampoo.
+        // A boss goes out in every colour of the shelf; Pelukraken in shampoo, and the last one in no red at all.
+        else if (game.boss?.mood === 'dying' && game.boss.id === 'clog') palette = CLOG_OUT[game.boss.bursts % CLOG_OUT.length]!;
         else if (game.boss?.mood === 'dying' && game.boss.id === 'hairkraken') palette = [0xff8fd8, 0xffffff];
         else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
@@ -609,11 +613,12 @@ export class GameView {
         this.boss!.depart();
         this.crown.start(x, y, z);
         this.stage.field.foam(x, z, 7, 1, 1);
+        const last = game.boss?.id === 'clog';
         for (let k = 0; k < 40; k++) {
-          fx.bathBomb(x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 5, 1.6, k % 2 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
+          fx.bathBomb(x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 5, 1.6, last ? CLOG_OUT[k % CLOG_OUT.length]! : k % 2 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
           if (k > 5) break;
         }
-        for (let k = 0; k < 24; k++) fx.sparkle(x + (Math.random() - 0.5) * 8, y + 1 + Math.random() * 5, z + (Math.random() - 0.5) * 8, k % 2 ? GOLD : PINK);
+        for (let k = 0; k < 24; k++) fx.sparkle(x + (Math.random() - 0.5) * 8, y + 1 + Math.random() * 5, z + (Math.random() - 0.5) * 8, k % 2 ? (last ? WHITE : GOLD) : last ? BLUE : PINK);
         fx.trauma = Math.min(1, fx.trauma + 0.9);
         break;
       case Ev.Win:
