@@ -111,6 +111,8 @@ export class GameView {
   /** The worlds whose part is on stage, and the ones being put there. */
   private readonly worlds = new Map<World, { boss?: BossStage; scenery?: WorldScenery }>();
   private readonly mounting = new Map<World, Promise<void>>();
+  private readonly summoning = new Map<World, Promise<void>>();
+  private readonly sculpted = new Set<World>();
   private boss?: BossStage;
   private scenes?: WorldScenery;
   private readonly things: Things;
@@ -247,13 +249,22 @@ export class GameView {
       return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
     });
   }
-  mounted(world: World): boolean { return this.worlds.has(world); }
+  /** Whether a level of this world can be played: one with its boss also needs him sculpted. */
+  mounted(world: World, boss = false): boolean { return this.worlds.has(world) && (!boss || this.sculpted.has(world)); }
 
   /** Puts a world's share on stage, sculpted and compiled, ahead of its levels. */
-  mount(world: World, part: WorldPart): Promise<void> {
+  mount(world: World, part: WorldPart, boss = false): Promise<void> {
     let done = this.mounting.get(world);
     if (!done) this.mounting.set(world, done = this.build(world, part));
-    return done;
+    if (!boss) return done;
+    let fit = this.summoning.get(world);
+    if (!fit) this.summoning.set(world, fit = done.then(async () => {
+      if (this.sculpted.has(world)) return;
+      await this.forge.settled(true);
+      await this.stage.compile();
+      this.sculpted.add(world);
+    }));
+    return fit;
   }
 
   private async build(world: World, part: WorldPart): Promise<void> {
@@ -570,7 +581,8 @@ export class GameView {
         break;
       case Ev.BossRage:
         fx.trauma = Math.min(1, fx.trauma + 0.8);
-        for (let k = 0; k < 14; k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
+        // Half as many round Pelukraken: his hairpins have to be seen popping out.
+        for (let k = 0; k < (e.a ? 7 : 14); k++) fx.bubble(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 5, z + 3, 0.4 + Math.random() * 0.6);
         break;
       case Ev.BossDie:
         if (!this.reducedMotion) this.slow = 0.6;

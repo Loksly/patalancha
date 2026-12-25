@@ -71,8 +71,8 @@ export class KrakenShow {
   private bounce = 0;
 
   constructor(forge: Forge, private readonly water: WaterField) {
-    // All of him is ordered at once, so that he is ready before any level of the pool begins.
-    const order = (name: KrakenPiece, use: (g: BufferGeometry) => void) => forge.order(['kraken', name], use);
+    // All of him is ordered at once, but in the background: only the level he is in waits for him.
+    const order = (name: KrakenPiece, use: (g: BufferGeometry) => void) => forge.order(['kraken', name], use, false);
     this.puppet = new Puppet(order);
     const { plain, skin } = this.puppet;
     const mesh = (name: KrakenPiece, material = plain, parent: Group = this.group): Mesh => {
@@ -240,7 +240,7 @@ export class KrakenShow {
     if (off > 0) {
       this.hat.position.set(x - 0.9 - off * 6, y + 5.7 + off * 9 - off * off * 7, z + 1.6);
       this.hat.rotation.set(0.1, 0, 0.3 + (calm ? 0 : off * 9));
-      if (t < 0.6 && Math.random() < dt * 30) { fx.lift = y; fx.bubble(x + (Math.random() - 0.5) * 7, 2 + Math.random() * 4, z + 2.5, 0.4 + Math.random() * 0.5); }
+      if (t < 0.6 && Math.random() < dt * 15) { fx.lift = y; fx.bubble(x + (Math.random() - 0.5) * 7, 2 + Math.random() * 4, z + 2.5, 0.4 + Math.random() * 0.5); }
     }
     if (mood !== 'dying' && mood !== 'beaten') {
       // Loose ends stirring the water round him.

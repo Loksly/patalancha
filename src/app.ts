@@ -202,25 +202,25 @@ export class App {
   }
 
   /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
-  private async settleWorlds(): Promise<void> {
+  private async settleWorlds(bosses = false): Promise<void> {
     for (const world of [1, 2, 3] as const) {
       const got = parts.get(WORLD_PARTS[world]);
-      if (got && this.mode === 'menu') await this.view.mount(world, got.part);
+      if (got && this.mode === 'menu') await this.view.mount(world, got.part, bosses);
     }
   }
 
-  private async stage(world: World): Promise<boolean> {
+  private async stage(world: World, boss = false): Promise<boolean> {
     await this.booted;
     await this.prepared;
     if (!await this.need(WORLD_PARTS[world])) return false;
-    await this.view.mount(world, parts.get(WORLD_PARTS[world])!.part);
+    await this.view.mount(world, parts.get(WORLD_PARTS[world])!.part, boss);
     return true;
   }
 
   /** Development only: have everything at hand before jumping anywhere. */
   async loadAll(): Promise<void> {
     await Promise.all(EVERY_PART.map((part) => parts.load(part)));
-    await this.settleWorlds();
+    await this.settleWorlds(true);
   }
 
   /** A newer version is waiting. It is only ever offered on the home screen, so no run is cut short. */
@@ -364,10 +364,10 @@ export class App {
   play(level: Level, against?: Dare, wave?: string): void {
     if (!this.view) return;
     const world = worldNeeded(level);
-    if (!world || this.view.mounted(world)) { this.start(level, against, wave); return; }
+    if (!world || this.view.mounted(world, !!level.boss)) { this.start(level, against, wave); return; }
     if (this.screens.name !== 'prep') this.screens.show('prep', level);
     const visit = this.screens.wait();
-    void this.stage(world).then((ok) => {
+    void this.stage(world, !!level.boss).then((ok) => {
       if (visit !== this.screens.visit) return;
       if (ok) this.start(level, against, wave);
       else this.screens.idle();
@@ -497,6 +497,8 @@ export class App {
       this.trip ??= new (parts.get('river')!.RiverTrip)({
         store: this.store, view: () => this.view, screens: this.screens, sound: this.sound, say: (text) => this.say(text),
         setMode: (mode) => this.setMode(mode), put: (game) => this.load(game.level, undefined, undefined, game),
+        ready: (level) => { const world = worldNeeded(level); return !world || this.view.mounted(world, !!level.boss); },
+        fetch: async (level) => { const world = worldNeeded(level); return !world || this.stage(world, !!level.boss); },
       });
       this.trip.begin(fresh);
     });
