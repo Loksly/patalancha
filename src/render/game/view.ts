@@ -1,4 +1,5 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
+import { Ahead } from '../ahead';
 import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
@@ -34,6 +35,7 @@ import { edgeAt } from '../../sim/narrow';
 import { Forge } from '../forge';
 import { Labels } from './labels';
 import { Scenery } from './scenery';
+import type { Finale } from '../slide/finale';
 import type { SlideShow } from '../slide/show';
 import type { Slide } from '../../sim/slide';
 import type { TrailId } from '../../store/catalog';
@@ -399,8 +401,7 @@ export class GameView {
   /** Set once the slide's part has arrived; it has to be before `slide`. */
   slideScene?: typeof SlideShow;
   private slideSkin?: SkinId;
-  slide(run: Slide): SlideShow {
-    this.labels.clear();
+  private orderSlide(home: boolean): SlideShow {
     if (!this.sliding) {
       const show = (this.sliding = new this.slideScene!(this.stage, this.labels, this.rubber));
       this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
@@ -412,14 +413,92 @@ export class GameView {
       this.forge.order(['sledder', this.skin], (g) => show.shape(g));
       this.forge.order(['patosaurio', this.skin], (g) => show.king(g));
     }
+    if (home && !this.homeOrdered) {
+      this.homeOrdered = true;
+      const parts = show.homeParts;
+      this.forge.order(['tubGlass'], parts.glass);
+      this.forge.order(['tubRim'], parts.rim);
+      this.forge.order(['sledder', 'classic'], parts.duck);
+    }
+    return show;
+  }
+  private homeOrdered = false;
+
+  /** Everything ordered so far, waiting for the worker rather than holding up the picture. */
+  private sculpture(): Promise<void> {
+    if (!this.forge.started) this.forge.finish();
+    return this.forge.settled();
+  }
+
+  private readonly slideAhead = new Ahead();
+  private readonly finaleAhead = new Ahead();
+  /** Whether `slide` would start without a hitch. */
+  slideReady(home: boolean): boolean { return this.slideAhead.is(`${this.skin}.${home}`); }
+  /** Sculpts, builds and compiles the slide ahead of its ride, standing aside while `hold` says so. */
+  readySlide(run: Slide, home: boolean, hold?: () => boolean): Promise<void> {
+    return this.slideAhead.make(`${this.skin}.${home}`, async (urgent) => {
+      const show = this.orderSlide(home);
+      await this.sculpture();
+      show.load(run, this.reducedMotion, this.stage.level === 'low', home);
+      await this.stage.warmScene(show.scene, show.camera, () => this.stage.repaint(), urgent, hold);
+    });
+  }
+
+  /** The player is waiting for one of the above: no more going easy on the frames. */
+  hurry(): void {
+    this.slideAhead.hurry();
+    this.finaleAhead.hurry();
+  }
+
+  /** `home`: the one after the last boss, which climbs. */
+  slide(run: Slide, home = false): SlideShow {
+    this.labels.clear();
+    const show = this.orderSlide(home);
     // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
     this.stage.setWorld(BATHROOM);
-    // Asked for when the slide is: they cannot wait for the worker.
+    // Nothing left to do if it was made ready, as it should have been.
     this.forge.finish();
-    show.load(run, this.reducedMotion, this.stage.level === 'low');
+    show.load(run, this.reducedMotion, this.stage.level === 'low', home);
     return show;
   }
   drawSlide(alpha: number, dt: number, render: boolean): void { this.sliding!.draw(alpha, dt, this.width, this.height, render); }
+
+  /** The end of the story has a scene of its own too; like the slide's, it arrives with its part. */
+  private ending?: Finale;
+  private endingSkin?: SkinId;
+  private orderFinale(Scene: typeof Finale): Finale {
+    const show = (this.ending ??= new Scene(this.stage, this.rubber));
+    if (this.endingSkin !== this.skin) {
+      this.endingSkin = this.skin;
+      const parts = show.parts;
+      this.forge.order(['tubGlass'], parts.glass);
+      this.forge.order(['tubRim'], parts.rim);
+      this.forge.order(['duck', this.skin, 'mid'], parts.ducklings);
+      this.forge.order(['sledder', this.skin], parts.duck);
+    }
+    return show;
+  }
+  /** Sculpts and compiles the last scene ahead of its opening; `riding`: the slide is what is on screen. */
+  readyFinale(Scene: typeof Finale, riding: () => boolean): Promise<void> {
+    return this.finaleAhead.make(this.skin, async (urgent) => {
+      const show = this.orderFinale(Scene);
+      await this.sculpture();
+      // The reflections are part of what the shaders are built for.
+      show.start();
+      // Made during the ride, as a rule: its picture is put back over each draw.
+      const slide = this.sliding;
+      await this.stage.warmScene(show.scene, show.camera, () => (slide && riding() ? this.stage.gl.render(slide.scene, slide.camera) : this.stage.repaint()), urgent);
+    });
+  }
+  finale(Scene: typeof Finale): Finale {
+    this.labels.clear();
+    const show = this.orderFinale(Scene);
+    this.forge.finish();
+    this.stage.setWorld(BATHROOM);
+    show.start();
+    return show;
+  }
+  drawFinale(dt: number): void { this.ending!.draw(dt, this.width, this.height, this.reducedMotion); }
 
   get drawCalls(): number { return this.stage.gl.info.render.calls; }
   get triangles(): number { return this.stage.gl.info.render.triangles; }

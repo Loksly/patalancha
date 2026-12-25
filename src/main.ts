@@ -25,14 +25,16 @@ async function start(): Promise<void> {
     // ?level=3&bot=expert&t=12[&after=2][&freeze][&difficulty=splash] jumps straight to a moment of play.
     const name = q.get('level');
     const special = name === 'sandbox' || name === 'crowd' ? await import('./levels/sandbox') : null;
-    // The sewer's levels are not in the list yet.
-    const sewer = (await import('./levels/world4')).WORLD4.find((l) => String(l.id) === name) ?? null;
-    const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : sewer ?? Number(name);
+    const level = special ? (name === 'crowd' ? special.CROWD : special.SANDBOX) : Number(name);
+    // ?home rides the slide after the last boss, however the profile stands; ?home=end goes straight to
+    // the end of the story.
+    const home = q.get('home');
     // ?slide=rank.n[&bot=expert&t=12] rides a slide.
-    const slide = q.get('slide')?.split('.').map(Number);
+    const slide = home === '' ? [4, 0] : q.get('slide')?.split('.').map(Number);
+    if (home === 'end') app.home();
     if (slide) {
-      if (q.has('bot')) app.slideForward(slide[0] ?? 0, slide[1] ?? 0, q.get('bot') as 'expert' | 'clumsy', Number(q.get('t') ?? 0));
-      else app.slide(slide[0] ?? 0, slide[1] ?? 0);
+      if (q.has('bot')) await app.slideForward(slide[0] ?? 0, slide[1] ?? 0, q.get('bot') as 'expert' | 'clumsy', Number(q.get('t') ?? 0), home === '');
+      else app.slide(slide[0] ?? 0, slide[1] ?? 0, home === '');
     }
     if (level) app.fastForward(level, (q.get('bot') as BotKind | null) ?? 'expert', Number(q.get('t') ?? 0), Number(q.get('after') ?? 0), (q.get('difficulty') as Difficulty | null) ?? 'normal');
     if (!q.has('freeze')) app.run();

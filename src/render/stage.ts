@@ -1,4 +1,4 @@
-import {
+import { type Camera,
   Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial,
   PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
@@ -168,6 +168,53 @@ export class Stage {
     this.gl.setRenderTarget(null);
     return done;
   }
+  /**
+   * Compiles another scene and draws it once, a piece at a time: asked for all at once, the driver
+   * holds everything else up for over a second. That is the price of going straight on when `urgent`. `redraw` paints over each draw before the browser
+   * shows anything.
+   */
+  async warmScene(scene: Scene, camera: Camera, redraw: () => void, urgent: () => boolean, hold?: () => boolean): Promise<void> {
+    const meshes: Mesh[] = [];
+    scene.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+    // Asked for one a frame and waited for together: the driver builds several side by side.
+    const each = async (piece: (one: Mesh, alone: () => () => void) => void): Promise<void> => {
+      for (const one of meshes) {
+        // Nobody waiting: a piece a frame. Somebody is: all of it, one after another.
+        while (!urgent()) {
+          await nextFrame();
+          if (!hold?.()) break;
+        }
+        // Only this one, hidden or not, and as if it had something to draw; the returned call undoes it.
+        piece(one, () => {
+          const undo: (() => void)[] = [];
+          for (const mesh of meshes) if (mesh !== one && mesh.visible) { mesh.visible = false; undo.push(() => { mesh.visible = true; }); }
+          for (let o: Object3D | null = one; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
+          if (one.frustumCulled) { one.frustumCulled = false; undo.push(() => { one.frustumCulled = true; }); }
+          if (one instanceof InstancedMesh && one.count === 0) { one.count = 1; undo.push(() => { one.count = 0; }); }
+          return () => { for (const u of undo) u(); };
+        });
+      }
+    };
+    const built: Promise<unknown>[] = [];
+    await each((one, alone) => {
+      // The shader variant depends on what is drawn into.
+      this.gl.setRenderTarget(null);
+      const restore = alone();
+      built.push(this.gl.compileAsync(one, camera, scene));
+      restore();
+    });
+    await Promise.all(built);
+    // Waited for, its first picture draws them all at once soon enough.
+    if (urgent()) return;
+    await each((_, alone) => {
+      const restore = alone();
+      this.gl.render(scene, camera);
+      restore();
+      redraw();
+    });
+  }
+  /** The stage's own picture again. */
+  repaint(): void { this.draw(0); }
   private hurried = false;
   private shown: (() => void)[] = [];
   /**

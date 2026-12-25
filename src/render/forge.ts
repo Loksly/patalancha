@@ -44,6 +44,9 @@ export class Forge {
     }, 0));
   }
 
+  /** Whether the queue is being worked on: before that, waiting for it would wait for ever. */
+  get started(): boolean { return this.working; }
+
   /** Make here and now whatever cannot wait. */
   finish(): void {
     for (const job of [...this.waiting.values()]) if (job.urgent || !this.worker) this.make(job);
