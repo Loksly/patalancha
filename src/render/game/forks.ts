@@ -248,6 +248,17 @@ export class Forks {
   }
   private readonly pool = Array.from({ length: 12 }, () => new Vector3());
 
+  /** 0 to 1: how close the flock at `s` is to choosing among three, whose outer boards need the camera in the middle. */
+  crossroads(s: number): number {
+    let most = 0;
+    for (const b of this.built) {
+      if (b.fork.paths.length !== 3) continue;
+      const ahead = b.fork.s - s;
+      most = Math.max(most, Math.min(1, (45 - ahead) / 15, (ahead + 6) / 6));
+    }
+    return Math.max(0, most);
+  }
+
   choose(index: number, path: number): void {
     const b = this.built[index];
     if (b) b.chosen = path;

@@ -715,7 +715,9 @@ export class GameView {
 
     this.labels.begin(this.width, this.height);
     const portrait = this.stage.camera.aspect < 0.9;
-    this.camX += (fx - this.camX) * Math.min(1, dt * 6);
+    // A narrow screen leaves a flock that hugs one side without the far board of three.
+    const aim = portrait ? fx * (1 - 0.85 * this.forks.crossroads(s)) : fx;
+    this.camX += (aim - this.camX) * Math.min(1, dt * 6);
     const wide = Math.max(0, Math.min(0.28, (f.halfD - 1.4) / 9));
     this.zoom += (1 + wide - this.zoom) * Math.min(1, dt * 2);
     // Behind the menu the flock swims closer, in the part of the screen the panel leaves free.
