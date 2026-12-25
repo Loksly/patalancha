@@ -1,5 +1,5 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
-import { Color, Vector3, BufferGeometry, type ShaderMaterial } from 'three';
+import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
@@ -56,8 +56,22 @@ const SWING = 1.25;
 /** Past this many, nobody looks at them one by one. A margin keeps the choice from flickering. */
 const crowded = (was: boolean, n: number, from: number): boolean => n > (was ? from * 0.85 : from);
 
+/** What someone else may add to the channel: it can have the herds, and take the flock off the water. */
+export interface AsideScene {
+  game: Game; s: number; time: number; dt: number; fx: Fx; ducks: Herd; mates: Herd;
+  labels: Labels; camera: PerspectiveCamera; at: (s: number) => Offset; calm: boolean;
+}
+export interface Aside {
+  readonly group: Group;
+  readonly hidesFlock: boolean;
+  draw(scene: AsideScene): void;
+  labels(scene: AsideScene): void;
+}
+
 export class GameView {
   readonly stage: Stage;
+  /** While there is one, a finished stretch is not celebrated with the bathtub: it has an end of its own. */
+  private aside?: Aside;
   private readonly fx: Fx;
   private readonly labels: Labels;
   private readonly rubber = toyMaterial();
@@ -243,6 +257,13 @@ export class GameView {
     await this.forge.settled();
     await this.stage.compile();
     this.worlds.set(world, { boss, scenery });
+  }
+
+  setAside(aside: Aside | undefined): void {
+    if (aside === this.aside) return;
+    if (this.aside) this.stage.scene.remove(this.aside.group);
+    if (aside) this.stage.scene.add(aside.group);
+    this.aside = aside;
   }
 
   get gpuMs(): number { return this.stage.timer.ms; }
@@ -542,7 +563,7 @@ export class GameView {
         break;
       case Ev.Win:
         this.rival.finish(game, fx, this.reducedMotion);
-        this.cascade.start(game, this.stage.camera, this.look);
+        if (!this.aside) this.cascade.start(game, this.stage.camera, this.look);
         break;
       case Ev.Soak:
         for (let k = 0; k < 2; k++) fx.bubble(x + (Math.random() - 0.5) * 3, 0.8 + Math.random(), z + (Math.random() - 0.5) * 3, 0.25 + Math.random() * 0.25);
@@ -631,7 +652,7 @@ export class GameView {
     for (const h of this.herds()) h.begin();
     if (this.shown) this.drawModel(s);
     else {
-      if (!this.cascade.active) this.drawFlock(game, alpha, s);
+      if (!this.cascade.active && !this.aside?.hidesFlock) this.drawFlock(game, alpha, s);
       this.drawDrops(game, alpha);
     }
     this.weapons.draw(game, alpha, time, this.at, !this.shown && !this.cascade.active);
@@ -641,6 +662,11 @@ export class GameView {
     this.rival.draw(game, s, time, dt, (at, route, out) => this.track!.offset(at, route, out));
     this.drawWave(game);
     this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings);
+    const aside = this.aside && !this.shown ? { game, s, time, dt, fx: this.fx, ducks: this.ducks, mates: this.mates, labels: this.labels, camera: this.stage.camera, at: this.at, calm: this.reducedMotion } : undefined;
+    if (aside) {
+      this.cascade.group.visible = false;
+      this.aside!.draw(aside);
+    }
     this.falls.update(s, dt, this.fx, this.seaY);
     this.ducks.light = crowded(this.ducks.light, this.ducks.size, 70);
     const grime = this.near.reduce((n, h) => n + h.size, 0), heavy = crowded(this.near[0]!.light, grime, 130);
@@ -680,11 +706,12 @@ export class GameView {
     this.forks.update(s, time, dt, (at) => this.at(at).y);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
-    if (fighting) this.things.hideFinish();
+    if (fighting || aside) this.things.hideFinish();
     this.boss?.update(game, this.at(game.boss?.s ?? s), dt, time, this.fx, this.reducedMotion);
     const under = this.at(s);
     this.telegraph.update(game.boss, s, under.x, under.y);
-    if (!this.shown) this.tags(game, fx, s);
+    if (!this.shown && !this.aside?.hidesFlock) this.tags(game, fx, s);
+    if (aside) this.aside!.labels(aside);
     this.rival.tag(s, this.labels, camera);
     this.cascade.labels(game, this.labels, camera);
     this.labels.end(dt, camera);
