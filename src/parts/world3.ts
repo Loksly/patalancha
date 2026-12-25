@@ -4,8 +4,8 @@ import { POOL_NIGHT, Poolside } from '../render/game/poolside';
 import type { WorldPart } from '../render/game/worlds';
 
 export const part: WorldPart = {
-  scenery: () => {
-    const pool = new Poolside();
+  scenery: (_rubber, _forge, _cascade, tone) => {
+    const pool = new Poolside(tone);
     return {
       groups: [pool.group],
       look: POOL_NIGHT,
