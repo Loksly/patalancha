@@ -15,10 +15,14 @@ import { courseOf, RANK_COUNT, themeOf } from './courses';
 
 /** Two stretches of each rank, from Egg to Legend. */
 export const PER_RANK = 2;
-const CLIMB = PER_RANK * RANK_COUNT;
 export const BOSS_EVERY = 5;
-/** Past the Legend's two, how much tougher the Grime gets with each course. */
-export const RAMP = 0.15;
+/**
+ * From which course on the Grime toughens, by how much each time, and how much of that a boss takes (one
+ * long life would turn into a wall). The courses are made to be won: left as they are, the expert bot is
+ * still swimming after thirty stretches, so the toughening starts almost at once and not only past the
+ * Legend. Open to the measuring script.
+ */
+export const TUNING = { from: 2, ramp: 1.65, boss: 0.2 };
 /** In Splash the flock never runs out, so the river there ends, with a party. */
 export const SPLASH_END = 10;
 /** Only the first courses of each rank: the lists grow at their end, and a run left half way must not move. */
@@ -49,8 +53,8 @@ function courseAt(seed: number, k: number): Level {
 /** The `n`-th stretch. `bosses` are the levels of the bosses already beaten, in the order of the list. */
 export function stretchOf(seed: number, n: number, bosses: readonly Level[]): Stretch {
   const fights = bosses.length ? Math.floor(n / BOSS_EVERY) : 0, boss = bosses.length > 0 && n % BOSS_EVERY === 0;
-  const k = boss ? n - fights : n - fights - 1, grime = 1 + RAMP * Math.max(0, k - CLIMB + 1);
-  return { n, boss, grime, level: boss ? bosses[(fights - 1) % bosses.length]! : courseAt(seed, k) };
+  const k = boss ? n - fights : n - fights - 1, grime = TUNING.ramp ** Math.max(0, k - TUNING.from + 1);
+  return { n, boss, grime: boss ? grime ** TUNING.boss : grime, level: boss ? bosses[(fights - 1) % bosses.length]! : courseAt(seed, k) };
 }
 
 const left = (picks: readonly Door[], p: Door): boolean => picks.filter((q) => q === p).length < DOOR_MAX[p];

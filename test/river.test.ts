@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS } from '../src/levels';
+import { themeOf } from '../src/levels/courses';
+import { arrived, choose, cross, newRun, offer, SPLASH_END, startStretch, stretchOf } from '../src/levels/river';
+import { beatenBosses, endRiver, FEATHERS_PER_STRETCH, keepRiver, riverOpen } from '../src/progress/river';
+import { createBot, step, type BotKind } from '../src/sim';
+import { Rng } from '../src/sim/rng';
+import { newProfile } from '../src/store/data';
+import { cleanRiver, DOOR_MAX, DOORS, type Door, type RiverRun } from '../src/store/river';
+import { Store, type StorageLike } from '../src/store';
+
+const bosses = LEVELS.filter((l) => l.boss);
+const memory = (seed: Record<string, string> = {}): StorageLike => {
+  const map = new Map(Object.entries(seed));
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
+};
+
+/** A whole river swum by a bot that takes doors at random; returns the stretch where it fell. */
+function swim(kind: BotKind, seed: number, most = 31): number {
+  let run = newRun(seed * 7919, 'normal', 0);
+  const picks = new Rng(seed);
+  while (run.stretch < most) {
+    const g = startStretch(run, bosses), bot = createBot(kind, seed * 100 + run.stretch);
+    while (g.phase === 'play' && g.ticks < 60 * 300) step(g, bot(g));
+    if (g.phase !== 'won') break;
+    run = cross(run, g);
+    if (run.choosing) { const doors = offer(run); run = choose(run, doors[picks.int(doors.length)]!); }
+  }
+  return run.stretch + 1;
+}
+
+describe('the stretches of the river', () => {
+  it('climbs two courses a rank, fights every fifth, and never repeats a theme straight away', () => {
+    for (const seed of [1, 77, 4_000_000_000]) {
+      const list = Array.from({ length: 30 }, (_, i) => stretchOf(seed, i + 1, bosses));
+      expect(list.filter((s) => s.boss).map((s) => s.n)).toEqual([5, 10, 15, 20, 25, 30]);
+      const courses = list.filter((s) => !s.boss);
+      courses.forEach((s, k) => expect(s.level.course!.rank).toBe(Math.min(7, Math.floor(k / 2))));
+      courses.slice(1).forEach((s, i) => expect(themeOf(s.level.course!.seed)).not.toBe(themeOf(courses[i]!.level.course!.seed)));
+      expect(list[4]!.level.id).not.toBe(list[9]!.level.id);
+      courses.slice(1).forEach((s, i) => expect(s.grime).toBeGreaterThanOrEqual(courses[i]!.grime));
+      expect(list[0]!.grime).toBe(1);
+      expect(stretchOf(seed, 23, bosses)).toEqual(list[22]);
+    }
+  });
+
+  it('has no fights for whoever has beaten nobody', () => {
+    expect(Array.from({ length: 12 }, (_, i) => stretchOf(3, i + 1, [])).some((s) => s.boss)).toBe(false);
+  });
+});
+
+describe('the doors of a lock', () => {
+  const at = (stretch: number, picks: Door[] = [], tactics = 0) => ({ seed: 9, stretch, picks, tactics });
+
+  it('are two different ones, the same ones after a reload', () => {
+    for (let n = 1; n < 40; n++) {
+      const doors = offer(at(n));
+      expect(new Set(doors).size).toBe(2);
+      expect(offer(at(n))).toEqual(doors);
+    }
+  });
+
+  it('never offer what cannot go higher, and run out in the end', () => {
+    const full = DOORS.flatMap((d) => Array<Door>(DOOR_MAX[d]).fill(d));
+    expect(offer(at(30, full))).toEqual([]);
+    for (let n = 1; n < 20; n++) expect(offer(at(n, full.filter((d) => d !== 'range')))).toEqual(['range']);
+  });
+
+  it('give what they say to the next stretch', () => {
+    const plain = startStretch(newRun(5, 'normal', 0), bosses);
+    const run: RiverRun = { ...newRun(5, 'normal', 0), picks: ['rate', 'range', 'damage', 'pierce', 'fireman', 'umbrella', 'whistle'], charge: 10_000 };
+    const g = startStretch(run, bosses);
+    expect([g.flock.rate, g.flock.range, g.flock.damage, g.flock.pierce]).toEqual([1.2, 1.2, 1, 1]);
+    expect([g.flock.firemen.length, g.flock.shields.length, g.flock.n - plain.flock.n]).toEqual([1, 1, 3]);
+    expect(g.charge).toBeGreaterThan(0);
+    expect(g.charge).toBeLessThan(10_000);
+  });
+});
+
+describe('a run', () => {
+  const won = (run: RiverRun, ducks: number) => {
+    const g = startStretch(run, bosses);
+    g.flock.n = ducks;
+    g.pearlCount = 7;
+    return g;
+  };
+
+  it('banks the ducks of each stretch and takes only a door on offer', () => {
+    let run = newRun(11, 'normal', 0);
+    run = cross(run, won(run, 80));
+    expect([run.stretch, run.safe, run.pearls, run.choosing]).toEqual([1, 80, 7, true]);
+    const not = DOORS.find((d) => !offer(run).includes(d))!;
+    expect(choose(run, not)).toBe(run);
+    const chosen = choose(run, offer(run)[1]!);
+    expect([chosen.picks.length, chosen.choosing]).toEqual([1, false]);
+    expect(choose(chosen, offer(run)[0]!)).toBe(chosen);
+  });
+
+  it('pays perlas and fifteen feathers a stretch, never for the ducks', () => {
+    const p = newProfile('a');
+    let run = newRun(11, 'normal', 0);
+    run = cross(run, won(run, 80));
+    keepRiver(p, run);
+    expect([p.river.best.safe, p.river.run]).toEqual([80, run]);
+    const lost = won(run, 0);
+    const end = endRiver(p, run, 0, lost);
+    expect(end).toEqual({ safe: 80, stretches: 1, pearls: 14, feathers: FEATHERS_PER_STRETCH, record: true });
+    expect([p.river.run, p.river.best, p.pearls, p.feathers]).toEqual([null, { safe: 80, stretches: 1 }, 14, 15]);
+    expect(endRiver(p, newRun(1, 'normal', 0), p.river.best.safe).record).toBe(false);
+    expect(p.river.best.safe).toBe(80);
+  });
+
+  it('opens once the plug is out', () => {
+    const p = newProfile('a');
+    expect(riverOpen(p, LEVELS)).toBe(false);
+    p.stars['6'] = 1;
+    expect([riverOpen(p, LEVELS), beatenBosses(p, LEVELS).map((l) => l.id)]).toEqual([true, [6]]);
+  });
+
+  it('ends by itself only in Splash', () => {
+    expect(arrived({ ...newRun(1, 'splash', 0), stretch: SPLASH_END })).toBe(true);
+    expect(arrived({ ...newRun(1, 'normal', 0), stretch: SPLASH_END })).toBe(false);
+  });
+});
+
+describe('the river in a save', () => {
+  const run: RiverRun = { ...newRun(42, 'normal', 0), stretch: 3, safe: 250, picks: ['rate', 'damage', 'rate'], charge: 12, pearls: 30 };
+
+  it('comes back as it was written', () => {
+    const store = memory(), first = new Store(store);
+    keepRiver(first.profile, run);
+    first.save();
+    expect(new Store(store).profile.river).toEqual({ best: { safe: 250, stretches: 3 }, run });
+  });
+
+  it('is empty in a save from before there was a river, which keeps everything else', () => {
+    const old = { v: 3, active: 'a', profiles: [{ id: 'a', unlocked: 7, pearls: 55 }] };
+    const store = new Store(memory({ patalancha: JSON.stringify(old) }));
+    expect([store.recovered, store.profile.pearls, store.profile.river]).toEqual([false, 55, { best: { safe: 0, stretches: 0 }, run: null }]);
+  });
+
+  it('forgets a run that could not have happened, and only that', () => {
+    const best = { safe: 9, stretches: 1 };
+    for (const bad of [
+      7, 'x', [], { ...run, seed: -1 }, { ...run, stretch: 1.5 }, { ...run, safe: '9' }, { ...run, picks: ['gold'] },
+      { ...run, picks: Array(6).fill('rate'), stretch: 9 }, { ...run, picks: ['rate', 'rate', 'rate', 'rate'] },
+      { ...run, difficulty: 'hard' }, { ...run, tactics: 1e9 }, { ...run, choosing: 1 }, { ...run, charge: null },
+    ]) expect(cleanRiver({ best, run: bad }), JSON.stringify(bad)).toEqual({ best, run: null });
+    for (const bad of [null, 3, { best: { safe: -1, stretches: 0 } }, { best: 'all' }]) expect(cleanRiver(bad)).toEqual({ best: { safe: 0, stretches: 0 }, run: null });
+  });
+});
+
+describe('the bots on the river', () => {
+  // The whole table, 24 runs each, is `node scripts/river.mjs`; this only watches that nothing drifts far.
+  it('lets the clumsy one go early and the expert far, but not for ever', () => {
+    const middle = (kind: BotKind) => [1, 2, 3, 4, 5].map((seed) => swim(kind, seed)).sort((a, b) => a - b)[2]!;
+    const clumsy = middle('clumsy'), expert = middle('expert');
+    expect(clumsy).toBeGreaterThanOrEqual(3);
+    expect(clumsy).toBeLessThanOrEqual(6);
+    expect(expert).toBeGreaterThanOrEqual(12);
+    expect(expert).toBeLessThanOrEqual(20);
+  }, 180_000);
+});
