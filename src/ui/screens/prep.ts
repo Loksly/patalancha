@@ -35,12 +35,13 @@ export function prep(ctx: Ctx, level: Level, from: ScreenName): View {
         rival?.id ?? 'none', (pick) => { ctx.picks.set(id, pick); ctx.refresh(); }),
       ...(rival?.stale ? [h('p', { class: 'note' }, t('ghostStale'))] : []))]
     : [];
+  const name = t(level.course ? `course.${themeOf(level.course.seed)}` : `level.${id}`);
   return {
     cls: 'prep sheet', back: from,
     nodes: [
-      header(listed ? `${t('level')} ${id}` : t('course'), () => ctx.go(from)),
+      header(listed ? `${t('level')} ${id}` : t('course'), () => ctx.go(from), undefined, name),
       h('div', { class: 'scroll' },
-        h('h3', {}, t(level.course ? `course.${themeOf(level.course.seed)}` : `level.${id}`)),
+        h('h3', {}, name),
         h('div', { class: 'goal' }, h('span', { class: 'goal-stars' }, starsText(p.stars[String(id)] ?? 0)),
           h('span', {}, t('starsAt', { a: level.stars[0], b: level.stars[1] })),
           ...(best ? [h('span', {}, `${t('best')}: ${best}`)] : [])),

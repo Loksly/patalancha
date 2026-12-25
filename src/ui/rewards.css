@@ -176,7 +176,9 @@ body.calm .figures .old, body.calm .burst, body.calm .tile-up { display: none; }
   .screen.result .result-rewards:has(.duel) { gap: 2px; }
 }
 /* On its side there is no room for the name of the level and the goal on lines of their own. */
+h2 .aside { display: none; }
 @media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+  h2 .aside { display: inline; margin-left: .5em; font-size: .62em; color: var(--ink); }
   .prep .scroll h3 { display: none; }
   .prep .goal { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
 }
