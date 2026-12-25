@@ -167,6 +167,7 @@ export class SlideShow {
     this.slide = slide;
     this.home = home;
     homeward.uHome.value = home ? 1 : 0;
+    homeward.uRush.value = calm ? 0 : 1;
     homeward.uMorning.value = 0;
     this.materials.trough.uniforms.uLip!.value = slide.def.lip;
     (this.materials.trough.uniforms.uFog!.value as Color).set(SKY_LOW);
@@ -505,7 +506,7 @@ export class SlideShow {
     const camera = this.camera, tall = Math.tan((camera.fov * Math.PI) / 360), broad = tall * camera.aspect;
     this.place(s - TRAIL, x, 0.6, this.anchor);
     // At a split the two mouths matter more than the middle.
-    const side = 0.16 + 0.66 * fork, low = -0.3 - 0.4 * fork;
+    const side = 0.16 + 0.66 * fork, low = (this.home ? -0.56 : -0.3) - (this.home ? 0.14 : 0.4) * fork;
     for (let turn = 0; turn < 5; turn++) {
       camera.lookAt(this.w);
       camera.updateMatrixWorld();
@@ -543,7 +544,9 @@ export class SlideShow {
       if (k > fork) { fork = k; gate = p.s; }
     }
     fork = fork * fork * (3 - 2 * fork);
-    const up = ((portrait ? 9.6 : 6.2) * (1 - shut) + (portrait ? 6.6 : 5) * shut) * (1 - fork) + (portrait ? 13 : 8.4) * fork;
+    // Climbing, the camera sits low and looks almost level: the track then rises in front of it.
+    const open = this.home ? (portrait ? 6.8 : 4.8) : portrait ? 9.6 : 6.2, tubed = this.home ? (portrait ? 5.6 : 4.4) : portrait ? 6.6 : 5;
+    const up = (open * (1 - shut) + tubed * shut) * (1 - fork) + (portrait ? 13 : 8.4) * fork;
     const back = (portrait ? 13 : 11) - shut * 1.6;
     camera.fov = portrait ? 66 : 54;
     // Behind along the course itself, so bends come into view as they will be swum.
@@ -559,6 +562,12 @@ export class SlideShow {
       this.w.lerp(this.v.copy(this.g.at).addScaledVector(this.g.up, 2), fork);
     }
     camera.up.set(0, 1, 0).lerp(this.f.up, this.calm ? 0 : 0.75 * (1 - fork)).normalize();
+    if (this.home) {
+      // World level, but for a little of the lean into the bends, and an aim barely above the horizon.
+      camera.up.set(0, 1, 0).addScaledVector(this.f.right, this.calm ? 0 : this.f.up.dot(this.f.right.clone().setY(0))).normalize();
+      this.z.copy(this.w).sub(camera.position).setY(0).normalize().setY(Math.tan(0.07 + 0.16 * shut)).multiplyScalar(20).add(camera.position);
+      this.w.lerp(this.z, 1 - fork);
+    }
 
     if (fork) this.frameGate(gate, fork);
     this.hold(s, x, fork);
@@ -628,9 +637,12 @@ export class SlideShow {
     if (this.home) {
       homeward.uMorning.value = clamp((s / g.def.lip - 0.25) / 0.7);
       (this.materials.trough.uniforms.uFog!.value as Color).set(0x3a2168).lerp(this.fogDay, homeward.uMorning.value);
-      this.ride.update(this.time, this.calm);
     }
     this.shoot(s, x, dt);
+    if (this.home) {
+      this.camera.updateMatrixWorld();
+      this.ride.update(this.time, this.calm, this.camera);
+    }
     this.drawDucks(s, x, dt);
     this.drawRings(s);
     // Spray off both sides of the flock, and out of the nozzles coming up.

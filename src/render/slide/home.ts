@@ -5,7 +5,8 @@
  * drawn: the rules are those of any slide.
  */
 import {
-  AdditiveBlending, BufferGeometry, ConeGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Vector3, type MeshStandardMaterial,
+  AdditiveBlending, BufferGeometry, ConeGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial,
+  SphereGeometry, Vector3, type Camera, type MeshStandardMaterial,
 } from 'three';
 import type { SlideDef } from '../../sim/slide';
 import { bathtub, TUB, type Tub } from '../tub';
@@ -16,6 +17,11 @@ const DEPTH = TUB.height * 0.62;
 /** How far above the lip the water lies, and how far beyond it. */
 const RISE = 9, BEYOND = 17;
 const LOST = 24;
+/** Farther than this the tub is drawn this far off, along the same line of sight: the goal, seen from the start. */
+const GOAL = 90;
+/** What comes down the climb to meet the camera: drops, and puffs of cloud to either side. */
+const DROPS = 70, CLOUDS = 8, PUFFS = 5;
+const GOLDEN = 2.399963;
 /** The share of the flight spent getting under the tub, and how late the last duck sets off. */
 const UNDER = 0.34, STRAGGLE = 0.22;
 
@@ -28,6 +34,17 @@ export class HomeRide {
   private readonly glows: InstancedMesh;
   private readonly cords: InstancedMesh;
   private readonly seats: { at: Vector3; yaw: number; phase: number }[] = [];
+  private readonly halo = new Mesh(new PlaneGeometry(34, 34), new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uGlow: { value: 1 } },
+    vertexShader: 'varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uGlow; varying vec2 v; void main(){ float r = length(v), a = atan(v.y, v.x); gl_FragColor = vec4(vec3(1.0, 0.82, 0.42) * max(0.0, 1.0 - r) * (0.55 + 0.2 * sin(a * 12.0)) * uGlow, 1.0); }',
+  }));
+  private readonly drops = new InstancedMesh(new SphereGeometry(0.11, 8, 6).scale(1, 3.2, 1), new MeshBasicMaterial({ color: 0xdffcff, transparent: true, opacity: 0.8, depthWrite: false }), DROPS);
+  private readonly puffs = new InstancedMesh(new SphereGeometry(1, 12, 9), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), CLOUDS * PUFFS);
+  private readonly tilt = new Quaternion();
+  private readonly ahead = new Vector3();
+  private readonly right = new Vector3();
+  private readonly one = new Vector3(1, 1, 1);
   /** The middle of the water, where the flock ends up. */
   readonly landing = new Vector3();
   /** The hole in the floor of the tub it comes out of. */
@@ -50,7 +67,8 @@ export class HomeRide {
     }), LOST);
     this.cords = new InstancedMesh(new CylinderGeometry(0.03, 0.03, 1, 5), new MeshBasicMaterial({ color: 0x2a1650 }), LOST);
     for (const mesh of [this.ducks, this.lanterns, this.hoods, this.glows, this.cords]) { mesh.frustumCulled = false; mesh.count = 0; }
-    this.group.add(this.tub.group, this.ducks, this.lanterns, this.hoods, this.glows, this.cords);
+    for (const mesh of [this.drops, this.puffs]) mesh.frustumCulled = false;
+    this.group.add(this.halo, this.tub.group, this.ducks, this.lanterns, this.hoods, this.glows, this.cords, this.drops, this.puffs);
     this.group.visible = false;
   }
 
@@ -73,13 +91,23 @@ export class HomeRide {
     for (let i = 0; i < LOST; i++) {
       const s = 14 + (i * (def.lip - 30)) / LOST, side = i % 2 ? 1 : -1;
       course.frame(s, this.f);
-      const at = this.f.at.clone().addScaledVector(this.f.right, side * (RADIUS + 2.6 + (i % 3) * 0.9));
+      const at = this.f.at.clone().addScaledVector(this.f.right, side * (RADIUS + 1.5 + (i % 3) * 0.8));
       this.seats.push({ at, yaw: -side * 0.9, phase: (i * 0.618) % 1 });
     }
   }
 
   /** The lost ones go up, over and over, beside whatever part of the climb is in sight. */
-  update(time: number, calm: boolean): void {
+  update(time: number, calm: boolean, camera: Camera): void {
+    // The tub stands where it is once near; from afar it is brought closer, a little larger than life.
+    const far = camera.position.distanceTo(this.landing), k = Math.min(1, GOAL / far), size = 1 + 0.5 * Math.max(0, Math.min(1, (far - 45) / 70));
+    this.tub.group.position.copy(this.landing).sub(camera.position).multiplyScalar(k).add(camera.position);
+    this.tub.group.position.y -= DEPTH * size;
+    this.tub.group.scale.setScalar(size);
+    this.halo.position.copy(this.landing).sub(camera.position).multiplyScalar(k * 1.04).add(camera.position);
+    this.halo.quaternion.copy(camera.quaternion);
+    // The glow is what leads there; arriving, it gets out of the way.
+    this.halo.material.uniforms.uGlow!.value = Math.max(0.15, Math.min(1, (far - 45) / 80));
+    this.fall(time, calm, camera);
     this.seats.forEach((seat, i) => {
       const up = (seat.phase + time * (calm ? 0.04 : 0.11)) % 1, y = seat.at.y - 3 + up * 9, sway = calm ? 0 : Math.sin(time * 1.7 + i) * 0.25;
       // Small at both ends of the way, so none is seen to vanish.
@@ -90,6 +118,32 @@ export class HomeRide {
       this.cords.setMatrixAt(i, this.m.makeScale(size, 1.6 * size, size).setPosition(seat.at.x + sway * 1.3, y + 1.9 * size, seat.at.z));
     });
     for (const mesh of [this.ducks, this.lanterns, this.hoods, this.glows, this.cords]) { mesh.count = this.seats.length; mesh.instanceMatrix.needsUpdate = true; }
+  }
+
+  /** Drops and cloud coming down the climb and past the camera, clear of the middle where the flock is. */
+  private fall(time: number, calm: boolean, camera: Camera): void {
+    this.drops.visible = this.puffs.visible = !calm;
+    if (calm) return;
+    camera.getWorldDirection(this.ahead).setY(0).normalize();
+    this.right.set(-this.ahead.z, 0, this.ahead.x);
+    this.tilt.setFromAxisAngle(this.right, -0.45);
+    const at = (x: number, y: number, z: number) => this.v.copy(camera.position).addScaledVector(this.right, x).addScaledVector(this.ahead, z).setY(camera.position.y + y + z * 0.42);
+    for (let i = 0; i < DROPS; i++) {
+      const u = (i * 0.618 + time * (0.75 + (i % 4) * 0.12)) % 1, side = i % 2 ? 1 : -1;
+      at(side * (3 + ((i * GOLDEN) % 9)), -2 + (i % 7), 44 - u * 46);
+      this.drops.setMatrixAt(i, this.m.compose(this.v, this.tilt, this.one));
+    }
+    this.drops.instanceMatrix.needsUpdate = true;
+    for (let c = 0; c < CLOUDS; c++) {
+      const u = (c / CLOUDS + time * 0.22) % 1, side = c % 2 ? 1 : -1, x = side * (11 + (c % 3) * 3), y = -1 + (c % 4) * 1.8, z = 60 - u * 60;
+      const grow = Math.min(1, u * 5);
+      for (let j = 0; j < PUFFS; j++) {
+        const r = grow * (1.5 - Math.abs(j - 2) * 0.4);
+        at(x + (j - 2) * 1.2, y + (j % 2) * 0.35, z);
+        this.puffs.setMatrixAt(c * PUFFS + j, this.m.makeScale(r, r * 0.8, r).setPosition(this.v));
+      }
+    }
+    this.puffs.instanceMatrix.needsUpdate = true;
   }
 
   /**

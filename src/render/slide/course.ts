@@ -26,7 +26,7 @@ export class Course {
 
   /** `calm`: gentle bends and a floor that stays level. `up`: it climbs, as the slide home does. */
   constructor(private readonly def: SlideDef, calm: boolean, up = false) {
-    this.slope = up ? 0.17 : -0.2;
+    this.slope = up ? 0.3 : -0.2;
     const rng = new Rng(def.seed ^ 0xc0a57);
     const soft = calm ? 0.3 : 1;
     this.waves = [{ a: 7 * soft, k: 0.058, p: rng.range(0, 6) }, { a: 2 * soft, k: 0.105, p: rng.range(0, 6) }];

@@ -16,7 +16,7 @@ const vec = (hex: number): string => { const c = new Color(hex); return `vec3(${
  * On the slide home the sewer is left behind and morning comes: `uHome` says it is that one, `uMorning`
  * how far up it has got.
  */
-export const homeward = { uHome: { value: 0 }, uMorning: { value: 0 } };
+export const homeward = { uHome: { value: 0 }, uMorning: { value: 0 }, uRush: { value: 1 } };
 /** The sky as seen at height `h` of a direction: one gradient, wherever it is looked at from. */
 const SKY = `
   uniform float uHome, uMorning;
@@ -47,7 +47,7 @@ export const troughMaterial = () => new ShaderMaterial({
   uniforms: { ...fog(), ...homeward, uLip: { value: 1 } },
   vertexShader: pipeVertex,
   fragmentShader: `
-    uniform float uTime, uHome, uLip;
+    uniform float uTime, uHome, uLip, uRush;
     varying vec3 vPipe;
     ${FOG}
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -67,7 +67,12 @@ export const troughMaterial = () => new ShaderMaterial({
           // Lime out of the geyser, and clearer all the way up to the turquoise of the bathtub.
           vec3 lime = mix(vec3(0.12, 0.32, 0.0), vec3(0.42, 0.78, 0.02), smoothstep(0.0, line, side)) + vec3(0.5, 0.75, 0.15) * smoothstep(0.36, 0.62, streak);
           vec3 clear = mix(vec3(0.0, 0.5, 0.66), vec3(0.04, 0.82, 0.86), smoothstep(0.0, line, side)) + vec3(0.6, 0.9, 1.0) * smoothstep(0.36, 0.62, streak);
-          c = mix(mix(lime, clear, smoothstep(0.1, 0.8, s / uLip)), vec3(0.9, 1.0, 0.95), smoothstep(line - 0.07, line, side));
+          c = mix(lime, clear, smoothstep(0.1, 0.8, s / uLip));
+          // Arrowheads and streaks tearing up the climb, far faster than the flock: the water is going up.
+          float arrow = smoothstep(0.7, 0.98, fract((s + side * 7.0 - uTime * 30.0 * uRush) / 9.0));
+          float dart = smoothstep(0.55, 0.8, noise(vec2(a * 14.0, s * 0.13 - uTime * 5.5 * uRush)));
+          c += vec3(0.5, 0.6, 0.45) * (arrow * 0.55 + dart * 0.6 * uRush);
+          c = mix(c, vec3(0.9, 1.0, 0.95), smoothstep(line - 0.07, line, side));
         }
       } else {
         // Walls of glossy plastic in broad bands, with a white seam that shows the speed.
