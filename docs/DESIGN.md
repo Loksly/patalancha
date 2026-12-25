@@ -300,7 +300,7 @@ Cada mundo es un `WorldLook` (cielo, niebla, sol, agua, mar, bordes) más su dec
 | 2 | bombas de baño | | 14 | silbato |
 | 3 | parejas de puertas; primera táctica | | 15 | remolinos encadenados |
 | 4 | Grandullón | | 16 | dos Grandullones y poco sitio |
-| 5 | formaciones: remolinos | | 17 | todo de noche: solo iluminan bombas y puertas |
+| 5 | formaciones: remolinos | | 17 | el apagón: se va la luz y solo iluminan bombas, puertas y bandada |
 | 6 | **Don Tapón** | | 18 | **Pelukraken** |
 | 7 | Costras: las gotas no bastan | | 19 | Moho |
 | 8 | puertas cargables | | 20 | laberinto de jabón |

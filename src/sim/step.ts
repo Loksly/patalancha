@@ -2,19 +2,22 @@
 import { DT, EDGE, FORMATION_COOLDOWN, LATERAL, SPEED } from './constants';
 import { updateBoss } from './boss';
 import { greaseSteer } from './boss/grease';
+import { shake, TANGLE_SPEED } from './boss/hair';
 import { contact, moveBullets, moveWave, popKamikazes, startAvalanche } from './combat';
 import { shoot } from './shooting';
 import { moveToys } from './weapons';
 import { leaveBaths, updateBaths } from './jacuzzi';
 import { Cause, Ev } from './events';
 import { layout, merge, placeBodies, split } from './flock';
+import { edgeAt } from './narrow';
 import { holdAtShore, land, updateForks, updateLeaps } from './leap';
 import { DIFFICULTY, type Game, type Leap } from './state';
 import type { Input } from './types';
 import { collectPearls, crossGates, moveEnemies, moveGates, openBox, openDoors, spawn, specialists, updateBlocks, updateHazards, updateLobs } from './world';
 
 export function lateralLimit(g: Game): number {
-  return Math.max(1.6, Math.min(4, EDGE - g.flock.halfW * 0.8));
+  const edge = edgeAt(g.narrows, g.flock.s);
+  return Math.max(1.6 - (EDGE - edge), Math.min(4, edge - g.flock.halfW * 0.8));
 }
 
 export function step(g: Game, input: Input): void {
@@ -30,10 +33,11 @@ export function step(g: Game, input: Input): void {
   if (input.formation >= 0 && input.formation !== f.formation && f.formationCd <= 0) {
     f.formation = input.formation as Game['flock']['formation'];
     f.formationCd = FORMATION_COOLDOWN;
+    if (g.boss && g.boss.tangled > 0) shake(g, g.boss);
   }
   const limit = lateralLimit(g);
-  const speed = LATERAL * (f.formation === 2 ? 1.3 : 1) * g.mods.lateral * DT;
-  const want = Math.max(-limit, Math.min(limit, input.x));
+  const speed = LATERAL * (f.formation === 2 ? 1.3 : 1) * (g.boss && g.boss.tangled > 0 ? TANGLE_SPEED : 1) * g.mods.lateral * DT;
+  const want = Math.max(-limit, Math.min(limit, input.x + f.sweep));
   if (g.boss?.id === 'grease') greaseSteer(g, g.boss, want, speed);
   else f.x += Math.max(-speed, Math.min(speed, want - f.x));
   if (g.load > 0) {
@@ -43,6 +47,8 @@ export function step(g: Game, input: Input): void {
   if (g.boss && g.boss.mood !== 'beaten') f.s = Math.min(f.s, g.boss.stop);
   if (f.invuln > 0) f.invuln -= DT;
 
+  const lights = g.level.blackout;
+  if (lights) for (const [back, at] of lights.entries()) if (f.ps < at && f.s >= at) g.events.push(Ev.Blackout, f.x, f.s, back);
   updateForks(g);
   updateLeaps(g);
   spawn(g);

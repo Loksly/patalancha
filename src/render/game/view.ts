@@ -1,7 +1,7 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
 import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
-import { AVALANCHE_REACH, AVALANCHE_SPEED } from '../../sim/constants';
+import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
@@ -19,6 +19,7 @@ import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage'
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
+import { Whistle } from './whistle';
 import { Debris } from './debris';
 import { Falls } from './falls';
 import { hatch, HATCH_SECONDS, PLOP_AT, spiral, SPIRAL_DUCKS } from './hatch';
@@ -160,6 +161,7 @@ export class GameView {
   /** Seconds of hit-stop requested by what just happened. */
   hitStop = 0;
   reducedMotion = false;
+  private readonly whistle = new Whistle();
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, quality: Quality, mate: SkinId = 'classic') {
     this.stage = new Stage(canvas, BATHROOM, quality);
@@ -197,7 +199,7 @@ export class GameView {
     this.rival = new GhostFlock(this.forge);
     this.stage.scene.add(
       this.rival.mesh,
-      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group,
+      this.weapons.group, this.scenery.group, this.things.group, this.cascade.group, this.fx.group, this.wave, this.forks.group, this.falls.group, this.crown.group, this.telegraph.group, this.whistle.group,
       ...this.herds().map((h) => h.mesh),
     );
   }
@@ -286,18 +288,22 @@ export class GameView {
     this.flashes.clear();
     this.bruteShown.clear();
     this.threw.clear();
+    this.whistle.reset();
     this.plopped.clear();
     this.told = false;
     this.hush = 0;
     this.game = game;
     this.tone.value = toneOf(game.mods.grimeLife);
-    this.track = new Track(game.level);
+    this.track = new Track(game.level, this.reducedMotion);
     const kitchen = game.level.world === 2;
-    this.stage.setWorld(kitchen ? KITCHEN : BATHROOM);
-    this.scenery.group.visible = !kitchen;
     const world = this.worlds.get(game.level.world as World);
     this.scenes = world?.scenery;
     this.boss = world?.boss;
+    const look = this.scenes?.look;
+    this.stage.setWorld(look ?? (kitchen ? KITCHEN : BATHROOM));
+    this.scenery.group.visible = !kitchen && !look;
+    this.things.wrap = this.scenes?.wall;
+    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
       if (other.boss) other.boss.group.visible = false;
@@ -336,7 +342,7 @@ export class GameView {
     if (this.aside) for (const p of pieces) if (p.to > game.level.length) p.to = game.level.length + this.aside.past;
     this.stage.setPieces(pieces);
     this.falls.set(lips);
-    this.scenes?.lips(lips);
+    this.scenes?.lips(lips, this.at, this.reducedMotion);
     for (const g of this.ghosts) {
       g.route = [...game.choices];
       g.route[g.fork] = g.path;
@@ -471,6 +477,9 @@ export class GameView {
         for (let k = 0; k < 6; k++) fx.sparkle(x + (Math.random() - 0.5) * 2, 1.4, z + (Math.random() - 0.5) * 2, GOLD);
         break;
       }
+      case Ev.Whistle:
+        this.whistle.blow(game.time);
+        break;
       case Ev.Lob:
         this.threw.set(e.id, game.time);
         fx.sparkle(x, 2.2, z, GOLD);
@@ -529,6 +538,14 @@ export class GameView {
           this.clonkWait = 0.5;
           this.labels.pop(t('clonk'), 'quack', x, y + 2.4, z + 3.6, 0.6);
           fx.sparkle(x, y + 1.6, z + 3.6, WHITE);
+        }
+        break;
+      case Ev.Blackout:
+        if (e.a) this.labels.pop(t('lights'), 'shout', x, y + 6, z - 14, 1.8);
+        else {
+          this.labels.pop(t('clonk'), 'shout', x, y + 6, z - 14, 1.3);
+          this.labels.pop(t('uhoh'), 'quack', x + 1.4, y + 1.2, z, 1.6);
+          this.hush = game.time + 1.6;
         }
         break;
       case Ev.BossGong:
@@ -697,8 +714,11 @@ export class GameView {
     this.fx.update(dt);
     this.crown.update(dt);
     const trauma = this.reducedMotion ? 0 : this.fx.trauma;
-    const here = this.at(s), centre = here.x;
-    this.ride(game, s, here.y, dt);
+    this.ride(game, s, this.at(s).y, dt);
+    // In a tube the camera follows the bends from a distance, or it would be seasickness.
+    // It does lean after the flock up the wall, or a narrow screen would lose it.
+    const climbed = this.scenes?.wall?.(s, game.flock.x);
+    const centre = this.at(s).x - this.track!.sway(s, game.choices) * 0.5 + (climbed ? (climbed.x - game.flock.x) * 0.6 : 0);
     this.stage.frame(centre, this.camY, -s - rel, this.camX * (1 - this.facing * 0.6), trauma, time, showcase ? 0.72 : this.zoom + this.facing * (portrait ? 0.05 : 0.08), this.dive > 0.002 ? this.shot : null, this.seaY, this.facing);
     this.look.set(centre + this.camX * 0.2, this.camY, -s - rel - (portrait ? 7 : 8.5));
     const camera = this.stage.camera;
@@ -710,8 +730,9 @@ export class GameView {
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
     if (this.scenery.group.visible) this.scenery.update(s, time, this.aside ? Infinity : game.level.length - 4, this.seaY, (at) => this.at(at).x);
-    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, !!this.aside);
-    this.forks.update(s, time, dt, (at) => this.at(at).y);
+    this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, { s, portrait, calm: this.reducedMotion, endless: !!this.aside });
+    const span = game.level.blackout;
+    this.forks.update(s, time, dt, (at) => this.at(at).y, !!span && s >= span[0] && s < span[1], this.reducedMotion);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
@@ -731,7 +752,8 @@ export class GameView {
   private ride(game: Game, s: number, y: number, dt: number): void {
     const air = game.air, shot = this.shot;
     let amount = 0;
-    if (air) {
+    // A tube is watched from behind all the way down.
+    if (air && air.item.kind !== 'tube') {
       const u = (s - air.from) / (air.to - air.from);
       amount = smooth(u / 0.42) * smooth((1 - u) / 0.36);
       // While the spoon bends the camera is already on its way round, to watch it happen.
@@ -772,7 +794,8 @@ export class GameView {
     const bigs = game.bodies.tier.subarray(0, game.bodies.count).includes(1);
     // A long file would carry it off the bottom of the screen.
     const over = bigs || (this.facing > 0.5 && camera.aspect >= 0.9) ? Math.min(3.4, f.halfD + 0.4) : -f.halfD - (f.firemen.length ? 3 : 0.9);
-    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, fx + o.x, o.y + 1.6, -s + over, camera, this.forks.boards());
+    const wall = this.scenes?.wall?.(s, fx);
+    if (f.n > 0) this.labels.count(f.n, this.lost > 0, this.hop, (wall?.x ?? fx) + o.x, o.y + (wall?.y ?? 0) + (f.n && game.bodies.role.subarray(0, game.bodies.count).includes(3) ? 3.1 : 1.6), -s + over, camera, this.forks.boards());
     this.labels.weapon(game.weapon);
     // What the soak has given, counting up over the pool.
     game.baths.forEach((bath, k) => {
@@ -814,7 +837,7 @@ export class GameView {
       let o = this.at(bs), lift = o.y, drift = o.x;
       const born = tier && b.born[i]! > 0 ? hatch(game.time - b.born[i]!, this.reducedMotion) : null;
       if (born && !this.reducedMotion) this.hatching(game.time - b.born[i]!, id, x + drift, lift, z);
-      if (air && bs > air.from) {
+      if (air && air.item.kind !== 'tube' && bs > air.from) {
         // Each one leaves the lip a moment after the one before: a wave of ducks, not a slab.
         const span = air.to - air.from, lag = (id % 9) * 0.62 + (id % 4) * 0.2;
         const u = Math.max(0, Math.min(1, (bs - air.from - lag) / Math.max(1, span - lag)));
@@ -867,7 +890,15 @@ export class GameView {
       }
       const skinned = id % 5 === 4 || i === captain;
       const herd = tier ? this.kings : role ? this.roles[role - 1]! : soaking ? this.sleepers[skinned ? 1 : 0] : skinned ? this.mates : this.ducks;
-      const px = x + drift + spread, py = lift + bob * 0.045 + jump + float * (tier ? 2 : 1);
+      // Down a tube they ride its round wall.
+      const wall = this.scenes?.wall?.(bs, x);
+      if (wall) {
+        roll += wall.roll;
+        // Mostly the bend of the flock as a whole: each duck's own would draw it out into a string.
+        const whole = this.at(game.flock.s).x;
+        drift = whole + (drift - whole) * 0.25;
+      }
+      const px = (wall?.x ?? x) + drift + spread, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1);
       // The specialists swim further out when a patosaurio would stand between them and the player.
       herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
@@ -899,7 +930,8 @@ export class GameView {
   }
 
   private drawGrime(game: Game, alpha: number, fx: number, s: number): void {
-    const e = game.enemies, time = this.time;
+    const e = game.enemies, time = this.time, heard = game.bodies.role.subarray(0, game.bodies.count).includes(3), here = this.at(s);
+    this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion);
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
@@ -925,10 +957,18 @@ export class GameView {
       const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
-      const high = ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
-      herd.put(x, y + high, z, yaw, 0, Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
+      // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
+      const scared = heard && moving && Math.hypot(e.x[i]! - game.flock.x, es - game.flock.s) < WHISTLE_REACH;
+      const lean = scared ? -0.45 : 0, shake = scared && !this.reducedMotion ? Math.sin(time * 30 + p) * 0.14 : 0;
+      const high = scared ? 0 : ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = scared ? 0.82 : ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
+      herd.put(x, y + high, z, yaw, lean, scared ? shake : Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
       if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
+      // Every other one wears the face: all of them would be a wall of eyes.
+      if (scared && i % 2 === 0) this.whistle.scare(x, y + size * 0.52, z + size * 0.5, size * 1.15);
+      // The wake of the skid, thrown up in front of the flock's side of it.
+      if (scared && (i + this.frameCount) % 17 === 0) this.stage.field.foam(x, z - 0.4, 0.3, 0.09);
     }
+    this.whistle.commit();
   }
 
   /** The Grime waiting down a path that does not exist in the sim: it only stands there and bobs. */

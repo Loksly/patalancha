@@ -9,6 +9,7 @@ export function hashState(g: Game): string {
   const f = g.flock, e = g.enemies, b = g.bodies;
   for (const v of [g.ticks, g.rng.state, g.score, g.charge, g.kills, g.pearlCount, f.x, f.s, f.n, f.lost, f.formation, b.count, e.count, g.landed, g.air ? 1 : 0, g.load, ...g.choices]) add(v);
   if (g.boss) for (const v of [g.boss.hp, g.boss.time, g.boss.step, g.boss.phase]) add(v);
+  if (g.boss?.id === 'hairkraken') for (const v of [g.boss.tangled, g.boss.braids.length, ...g.boss.braids.map((p) => p.hp)]) add(v);
   if (g.boss?.id === 'grease') for (const v of [g.boss.lid, g.boss.dent, g.boss.bare, g.boss.swap, g.boss.skid, g.boss.puddles.length]) add(v);
   for (let i = 0; i < b.count; i++) { add(b.x[i]!); add(b.s[i]!); add(b.hp[i]!); }
   for (let i = 0; i < e.high; i++) if (e.alive[i]) { add(i); add(e.x[i]!); add(e.s[i]!); add(e.hp[i]!); }

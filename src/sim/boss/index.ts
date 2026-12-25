@@ -9,6 +9,7 @@ import { Cause, Ev } from '../events';
 import { damageBody } from '../flock';
 import { materialise, type Game, type Hazard } from '../state';
 import type { BossId } from '../types';
+import { hairAfter, hairMove, hairRage, hairStrike, hairTick, PREEN } from './hair';
 import { greaseMove, greaseRage, greaseRise, greaseStrike, greaseTick } from './grease';
 import { enter, sendGifts } from './moves';
 import { DURATIONS, type Boss, type Move } from './state';
@@ -17,7 +18,7 @@ import { DURATIONS, type Boss, type Move } from './state';
 const CYCLES: Record<BossId, [Move[], Move[]]> = {
   plug: [['gifts', 'chain', 'gifts', 'drain'], ['gifts', 'chain', 'drains', 'chain']],
   grease: [['gifts', 'fork', 'swap', 'fork', 'gifts', 'oil', 'fork'], ['fork', 'gifts', 'oil', 'fork', 'gifts']],
-  hairkraken: [['gifts', 'chain'], ['gifts', 'chain']],
+  hairkraken: [['braid', 'braid', 'gifts', 'tangle', 'braid', 'gifts'], ['seq', 'tangle', 'both', 'gifts', 'seq', 'both', 'gifts']],
   clog: [['gifts', 'chain'], ['gifts', 'chain']],
 };
 /** How close the flock must come for the boss to rise. */
@@ -38,6 +39,7 @@ export function updateBoss(g: Game): void {
   if (b.flash > 0) b.flash = Math.max(0, b.flash - DT * 6);
   fadeDrains(g);
   if (b.id === 'grease') greaseTick(g, b);
+  if (b.id === 'hairkraken') hairTick(b);
   if (b.mood === 'waiting') {
     if (g.flock.s >= b.stop - RISE_AT) {
       enter(b, 'entering');
@@ -53,6 +55,7 @@ export function updateBoss(g: Game): void {
       b.step = 0;
       clearDrains(g);
       if (b.id === 'grease') greaseRage(g, b);
+      if (b.id === 'hairkraken') hairRage(b);
       enter(b, 'rage');
       g.events.push(Ev.BossRage, b.x, b.s);
       return;
@@ -64,19 +67,21 @@ export function updateBoss(g: Game): void {
       if (b.time >= DURATIONS.entering && g.flock.s >= b.stop - 0.1) enter(b, 'idle');
       break;
     case 'idle':
-      if (b.time >= DURATIONS.idle) nextMove(g, b);
+      if (b.time >= (b.id === 'hairkraken' ? PREEN : DURATIONS.idle)) nextMove(g, b);
       break;
     case 'tell':
       if (b.time >= DURATIONS.tell) strike(g, b);
       break;
     case 'strike':
-      if (b.time >= DURATIONS.strike) {
+      if (b.id === 'hairkraken') hairAfter(g, b);
+      else if (b.time >= DURATIONS.strike) {
         enter(b, 'open');
         g.events.push(Ev.BossOpen, b.x, b.s);
       }
       break;
     case 'open':
-      if (b.time >= DURATIONS.open) enter(b, 'idle');
+      if (b.id === 'hairkraken') hairAfter(g, b);
+      else if (b.time >= DURATIONS.open) enter(b, 'idle');
       break;
     case 'rest':
       if (b.time >= DURATIONS.rest) enter(b, 'idle');
@@ -94,6 +99,7 @@ function nextMove(g: Game, b: Boss): void {
   const cycle = CYCLES[b.id][b.phase - 1]!;
   b.move = cycle[b.step++ % cycle.length]!;
   if (b.id === 'grease') return greaseMove(g, b);
+  if (b.id === 'hairkraken') return hairMove(g, b);
   const f = g.flock;
   if (b.move === 'gifts') {
     sendGifts(g, b);
@@ -113,6 +119,7 @@ function nextMove(g: Game, b: Boss): void {
 
 function strike(g: Game, b: Boss): void {
   if (b.id === 'grease') return greaseStrike(g, b);
+  if (b.id === 'hairkraken') return hairStrike(g, b);
   const f = g.flock;
   g.events.push(Ev.BossStrike, b.marks[0]!, f.s, b.side, b.move === 'chain' ? 0 : 1);
   if (b.move === 'chain') {
@@ -155,6 +162,8 @@ function die(g: Game, b: Boss): void {
   enter(b, 'dying');
   clearDrains(g);
   b.puddles.length = 0;
+  b.braids.length = 0;
+  b.tangled = 0;
   for (const gate of g.gates) if (gate.drift) gate.used = true;
   g.flock.invuln = DURATIONS.dying + 1;
   g.events.push(Ev.BossDie, b.x, b.s);

@@ -18,7 +18,7 @@ import { createSlide, ringShare, slideBot, stepSlide, type Slide, type SlideBot 
 import type { SlideShow } from './render/slide/show';
 import type { SlideHud } from './ui/slideHud';
 import type { RiverTrip } from './river/trip';
-import { ALL_PARTS, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
+import { ALL_PARTS, EVERY_PART, parts, WORLD_PARTS, worldNeeded, type PartName, type World } from './parts';
 import { recover } from './pwa/recover';
 import { tacticBits, tacticModifiers, tacticsOf, tacticSlots, type TacticId } from './sim/tactics';
 import { keepStorage, Store, type SkinId, type TrailId } from './store';
@@ -203,7 +203,7 @@ export class App {
 
   /** Stage the worlds that have arrived while nobody is playing: compiling must not cost a frame of play. */
   private async settleWorlds(): Promise<void> {
-    for (const world of [1, 2] as const) {
+    for (const world of [1, 2, 3] as const) {
       const got = parts.get(WORLD_PARTS[world]);
       if (got && this.mode === 'menu') await this.view.mount(world, got.part);
     }
@@ -219,7 +219,7 @@ export class App {
 
   /** Development only: have everything at hand before jumping anywhere. */
   async loadAll(): Promise<void> {
-    await Promise.all(ALL_PARTS.map((part) => parts.load(part)));
+    await Promise.all(EVERY_PART.map((part) => parts.load(part)));
     await this.settleWorlds();
   }
 

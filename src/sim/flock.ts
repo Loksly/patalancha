@@ -1,5 +1,6 @@
 /** The crowd: how ducks are counted, merged, split, hurt and arranged. */
 import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, MAX_DUCKS, MERGE_AT, MERGE_SECONDS, TIER_HP } from './constants';
+import { edgeAt } from './narrow';
 import { Cause, Ev } from './events';
 import type { Game } from './state';
 import type { RoleId } from './types';
@@ -140,6 +141,8 @@ const floor = (g: Game) => (g.difficulty === 'splash' ? 1 : 0);
 
 /** Takes up to `dmg` hp from body `i`. Returns the damage dealt; a body that dies is removed. */
 export function damageBody(g: Game, i: number, dmg: number, cause: Cause): number {
+  // The float keeps the lifeguard out of harm's way: while there are ducklings, one of them takes it.
+  if (g.bodies.role[i] === 3 && cause !== Cause.Gate) { const other = lastDuckling(g); if (other >= 0) i = other; }
   const b = g.bodies, f = g.flock;
   if (f.invuln > 0 && cause !== Cause.Gate) return 0;
   let d = Math.min(Math.floor(dmg), b.hp[i]!);
@@ -292,7 +295,8 @@ export function placeBodies(g: Game): void {
   const b = g.bodies, f = g.flock;
   for (let i = 0; i < b.count; i++) {
     const r = BODY_RADIUS[b.tier[i]!]!;
-    b.x[i] = Math.max(-EDGE + r * 0.6, Math.min(EDGE - r * 0.6, f.x + b.ox[i]!));
     b.s[i] = f.s + b.os[i]!;
+    const edge = g.narrows.length ? edgeAt(g.narrows, b.s[i]!) : EDGE;
+    b.x[i] = Math.max(-edge + r * 0.6, Math.min(edge - r * 0.6, f.x + b.ox[i]!));
   }
 }
