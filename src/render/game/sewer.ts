@@ -9,7 +9,8 @@ import {
 import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
 import type { Fx } from '../fx';
-import { Herd, toyMaterial } from '../materials';
+import { Batch } from '../batch';
+import { Herd, toyMaterial, type Placed } from '../materials';
 import { Pipes } from './pipes';
 import { poolGroup, type BathDress } from '../pool';
 import {
@@ -130,7 +131,14 @@ function dimmed(m: MeshStandardMaterial, centre: { value: number }, most = 0.66,
     s.uniforms.uCentre = centre;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAside; uniform float uCentre;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vAside = abs((modelMatrix * instanceMatrix * vec4(transformed, 1.)).x - uCentre);`);
+        vec4 aside = vec4(transformed, 1.);
+        #ifdef USE_BATCHING
+          aside = batchingMatrix * aside;
+        #endif
+        #ifdef USE_INSTANCING
+          aside = instanceMatrix * aside;
+        #endif
+        vAside = abs((modelMatrix * aside).x - uCentre);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAside;')
       .replace('#include <opaque_fragment>', `outgoingLight *= mix(${most.toFixed(2)}, ${least.toFixed(2)}, smoothstep(6., 15., vAside));
         #include <opaque_fragment>`);
@@ -249,22 +257,22 @@ export class Sewer {
   /** Froth that shoots up past the flock at the rim, and the flock's shadow, which stays on the water. */
   private readonly spouts: Mesh[];
   private readonly shadow: Mesh;
-  private readonly piers: Herd;
+  private readonly piers: Placed;
   private readonly arches: Herd;
-  private readonly pipes: Herd;
-  private readonly peekers: Herd;
+  private readonly pipes: Placed;
+  private readonly peekers: Placed;
   private readonly jets: Herd;
-  private readonly stems: Herd;
-  private readonly caps: Herd;
-  private readonly boats: Herd;
-  private readonly ledges: Herd;
-  private readonly glass: Herd;
+  private readonly stems: Placed;
+  private readonly caps: Placed;
+  private readonly boats: Placed;
+  private readonly ledges: Placed;
+  private readonly glass: Placed;
   private readonly lost: Herd;
-  private readonly valves: Herd;
-  private readonly clamps: Herd;
-  private readonly tufts: Herd;
+  private readonly valves: Placed;
+  private readonly clamps: Placed;
+  private readonly tufts: Placed;
   private readonly halos: Herd;
-  private readonly all: Herd[];
+  private readonly all: (Herd | Batch)[];
   private readonly shaft: Mesh;
   /** Where the one shaft of daylight falls in this level. */
   private sunny?: { level: Game['level']; s: number };
@@ -272,28 +280,26 @@ export class Sewer {
 
   constructor(private readonly rubber: MeshStandardMaterial, forge: Forge) {
     const brick = (): MeshStandardMaterial => dimmed(toyMaterial({ roughness: 0.75, rim: 0.4, bleed: 0.05 }), this.centre);
-    const matte = brick(), copper = toyMaterial({ roughness: 0.3, metalness: 0.55, rim: 0.5, bleed: 0.1 }), lit = lamp();
+    const matte = brick(), lit = lamp();
     const herd = (g: BufferGeometry, capacity: number, material = matte) => new Herd(g, material, capacity, false);
-    this.piers = herd(pier(), 16);
+    // What shares a material is drawn at once.
+    const bricks = new Batch([pier(), stems(), ledge()], matte, 48);
+    [this.piers, this.stems, this.ledges] = [bricks.part(0), bricks.part(1), bricks.part(2)];
+    const pipework = new Batch([pipeElbow(), clampGeometry()], dimmed(toyMaterial({ roughness: 0.3, metalness: 0.55, rim: 0.5, bleed: 0.1 }), this.centre, 0.78, 0.5), 44);
+    [this.pipes, this.clamps] = [pipework.part(0), pipework.part(1)];
+    const lamps = new Batch([eyes(), caps(), lanternGlass(), tuft()], lit, 64);
+    [this.peekers, this.caps, this.glass, this.tufts] = [lamps.part(0), lamps.part(1), lamps.part(2), lamps.part(3)];
+    const toys = new Batch([paperBoat(), valve()], rubber, 16);
+    [this.boats, this.valves] = [toys.part(0), toys.part(1)];
     this.arches = herd(arch(13), 10, fading(brick()));
-    this.pipes = herd(pipeElbow(), 10, dimmed(toyMaterial({ roughness: 0.3, metalness: 0.55, rim: 0.5, bleed: 0.1 }), this.centre, 0.78, 0.5));
-    this.peekers = herd(eyes(), 10, lit);
     this.jets = herd(jet(), 10, running(this.time));
-    this.stems = herd(stems(), 16);
-    this.caps = herd(caps(), 16, lit);
-    this.boats = herd(paperBoat(), 8, rubber);
-    this.ledges = herd(ledge(), 16);
-    this.glass = herd(lanternGlass(), 24, lit);
     this.lost = forge.later(new Herd(new BufferGeometry(), rubber, 56, false), ['duck', 'classic', 'far']);
-    this.tufts = herd(tuft(), 10, lit);
     // Not a lit material: the herd only needs something to draw with.
     this.halos = herd(halo(), 80, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }) as unknown as MeshStandardMaterial);
     this.halos.mesh.renderOrder = 2;
     // Drawn after the water: a faded arch still writes depth, and would punch a hole in whatever came later.
     this.arches.mesh.renderOrder = 4;
-    this.valves = herd(valve(), 6, rubber);
-    this.clamps = herd(clampGeometry(), 30, copper);
-    this.all = [this.piers, this.arches, this.pipes, this.peekers, this.jets, this.stems, this.caps, this.boats, this.ledges, this.glass, this.lost, this.tufts, this.valves, this.clamps, this.halos];
+    this.all = [bricks, pipework, lamps, toys, this.arches, this.jets, this.lost, this.halos];
     this.shaft = shaft();
     this.water = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), lake(this.time, this.centre));
     const rising = column(this.time), shape = froth();
@@ -416,11 +422,6 @@ export class Sewer {
       }
     };
 
-    // Round a fork the channels are the picture, and the draw calls go to them.
-    const forked = (s: number): boolean => game.level.items.some((i) => i.t === 'fork' && s > i.s - 40 && s < i.s + i.length + 30);
-    // A tall screen has what stands beside a fork pushed out of its sight, but would still pay for drawing it.
-    const unseen = (s: number): boolean => portrait && forked(s);
-
     // The vault: brick piers, every other one with an arch over to its twin, and something alive on top.
     along(SPAN_BAY, 0, (s, side, k, x) => {
       const px = x + side * 13.4;
@@ -430,7 +431,6 @@ export class Sewer {
         const left = at(s).x - 13.4 - room(s, -1), span = px - left;
         this.arches.put(left + span / 2, seaY + 12.6, -s, 0, 0, 0, span / 26, 0.72 + hash(k, 3) * 0.1);
       }
-      else if (unseen(s)) return;
       else if ((k + (side > 0 ? 1 : 0)) % 2) {
         this.tufts.put(px, seaY + PIER, -s, hash(k, side) * 6, 0, 0, 1.25, 1.25, 0, 0.75);
         glow(px, seaY + PIER + 1.2, -s + 0.6, 2.4, CORAL, 0.3, 0.95);
@@ -443,7 +443,6 @@ export class Sewer {
     });
     // Pipes that spit, with somebody looking out who ducks back in when the flock gets close.
     along(34, 17, (s, side, k, x) => {
-      if (forked(s)) return;
       const size = 0.95 + hash(k, side) * 0.12, yaw = -side * 0.55, px = x + side * 11.4, py = seaY + 9 * size;
       this.pipes.put(px, seaY, -s, yaw, 0, 0, size);
       const mx = px + Math.sin(yaw) * 0.85 * size, mz = -s + Math.cos(yaw) * 0.85 * size;
@@ -459,7 +458,6 @@ export class Sewer {
     });
     // Mushrooms that light up as the flock draws near, and spill their colour on the lime around.
     along(33, 6, (s, side, k, x) => {
-      if (unseen(s)) return;
       const size = 0.72 + hash(k, side + 5) * 0.3, mx = x + side * (9.6 + hash(k + 3, side) * 2.2);
       const lit = clamp01((34 - (s - near)) / 10), yaw = hash(k, side + 2) * 1.4 - 0.7 + (side > 0 ? Math.PI * 0.85 : 0);
       this.stems.put(mx, seaY, -s, yaw, 0, 0, size);
@@ -470,7 +468,6 @@ export class Sewer {
     });
     // The lost ducks, each huddle with its lantern: on a ledge or on a paper boat, waving.
     along(29, 20, (s, side, k, x) => {
-      if (unseen(s)) return;
       const boat = (k + (side > 0 ? 1 : 0)) % 2 === 0, px = x + side * (boat ? 8.6 : 7.6);
       const bob = calm ? 0 : Math.sin(time * 1.6 + k * 2 + side), wave = calm || s - near > 26 ? 0 : Math.sin(time * 7 + k) * 0.28;
       const z = -s - 7, y = boat ? seaY + 1 + bob * 0.12 : seaY + 7;
@@ -490,8 +487,11 @@ export class Sewer {
     });
 
     this.daylight(game, near, at, glow);
-    this.edges(game, near, end, until, at, time, calm, forked);
-    for (const h of this.all) { h.commit(); h.mesh.visible = h.mesh.count > 0; }
+    this.edges(game, near, end, until, at, time, calm);
+    for (const h of this.all) {
+      h.commit();
+      if (h instanceof Herd) h.mesh.visible = h.mesh.count > 0;
+    }
     this.geyser(game, at, fx, calm);
   }
 
@@ -513,7 +513,7 @@ export class Sewer {
   }
 
   /** Clamps and red wheels on the copper edge, wherever the channel is in one piece. */
-  private edges(game: Game, near: number, end: number, until: number, at: (s: number) => { x: number; y: number }, time: number, calm: boolean, forked: (s: number) => boolean): void {
+  private edges(game: Game, near: number, end: number, until: number, at: (s: number) => { x: number; y: number }, time: number, calm: boolean): void {
     const broken = (s: number): boolean => game.level.items.some((i) =>
       (i.t === 'fork' && s > i.s - 4 && s < i.s + i.length + 4) || (i.t === 'leap' && s > i.s - 2 && s < i.s + 34));
     const last = Math.min(until + 4, near + end);
@@ -524,7 +524,7 @@ export class Sewer {
     }
     for (let k = Math.floor((near - 12) / 27); k * 27 < last; k++) {
       const s = k * 27 + 14, side = k % 2 ? 1 : -1;
-      if (s < 0 || s > last || broken(s) || forked(s)) continue;
+      if (s < 0 || s > last || broken(s)) continue;
       const o = at(s), turn = calm ? 0.5 : clamp01((14 - (s - near)) / 18) * 6 + time * 0.3;
       this.valves.put(o.x + side * 5.85, o.y + 0.35, -s, turn * side, 0, 0, 1);
     }

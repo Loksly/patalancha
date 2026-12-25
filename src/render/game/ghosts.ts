@@ -11,8 +11,6 @@ export interface Ghost {
   brutes: { x: number; s: number; hp: number }[];
   /** The route through the level that leads here, to place it in the world. */
   route: number[];
-  /** With three ways only what says most is previewed: toys lying about would cost too many draw calls. */
-  slim: boolean;
 }
 
 export function ghosts(game: Game, forks: readonly ForkItem[]): Ghost[] {
@@ -20,7 +18,7 @@ export function ghosts(game: Game, forks: readonly ForkItem[]): Ghost[] {
   return forks.flatMap((fork, f) => fork.paths.map((items, path): Ghost => {
     const stock: Stock = { gates: [], blocks: [], hazards: [], pearls: [], pending: [], leaps: [], forks: [], baths: [] };
     const seeds = new Map(pathSeeds(game.level.seed, f, path, items));
-    const ghost: Ghost = { fork: f, path, stock, grime: [], brutes: [], route: [], slim: fork.paths.length === 3 };
+    const ghost: Ghost = { fork: f, path, stock, grime: [], brutes: [], route: [] };
     ghost.route[f] = path;
     for (const item of items) materialise(stock, item);
     for (const item of stock.pending) {

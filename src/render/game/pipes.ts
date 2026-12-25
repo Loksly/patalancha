@@ -49,7 +49,7 @@ function copper(): MeshStandardMaterial {
 /** The water going round at a mouth: two arms of foam that wind into a dark middle. */
 const whirl = (): ShaderMaterial => new ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } },
-  vertexShader: 'varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  vertexShader: 'varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform float uTime; varying vec2 q;
     void main(){
       float r = length(q), a = atan(q.y, q.x);
@@ -82,7 +82,7 @@ export class Pipes {
   private readonly sets: Set_[];
   private readonly collars: InstancedMesh;
   private readonly caps: InstancedMesh;
-  private readonly pools: Mesh[];
+  private readonly pools: InstancedMesh;
 
   constructor(rubber: MeshStandardMaterial) {
     this.sets = Array.from({ length: POOL }, () => {
@@ -93,13 +93,9 @@ export class Pipes {
     this.collars = new InstancedMesh(new TorusGeometry(1, 0.05, 8, 40), copper(), POOL * (COLLARS + 2));
     this.collars.renderOrder = 3;
     this.caps = new InstancedMesh(capped(), rubber, POOL * CAPPED);
-    const disc = new CircleGeometry(1, 40).rotateX(-Math.PI / 2);
-    this.pools = Array.from({ length: POOL * 2 }, () => {
-      const m = new Mesh(disc, this.whirl);
-      m.renderOrder = 1;
-      return m;
-    });
-    const all = [...this.sets.map((s) => s.mesh), this.collars, this.caps, ...this.pools];
+    this.pools = new InstancedMesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), this.whirl, POOL * 2);
+    this.pools.renderOrder = 1;
+    const all = [...this.sets.map((s) => s.mesh), this.collars, this.caps, this.pools];
     for (const o of all) { o.frustumCulled = false; o.visible = false; }
     this.group.add(...all);
   }
@@ -117,7 +113,8 @@ export class Pipes {
       const lip = mine[n];
       set.lip = lip;
       set.mesh.visible = false;
-      for (const pool of [this.pools[n * 2]!, this.pools[n * 2 + 1]!]) pool.visible = false;
+      for (const end of [0, 1]) this.pools.setMatrixAt(n * 2 + end, m.makeScale(0, 0, 0));
+      this.pools.instanceMatrix.needsUpdate = true;
       if (!lip) return;
       const position = new Float32Array((ALONG + 1) * (AROUND + 1) * 3), wall = new Float32Array((ALONG + 1) * (AROUND + 1) * 2), index: number[] = [];
       for (let i = 0, v = 0; i <= ALONG; i++) {
@@ -141,9 +138,8 @@ export class Pipes {
       collar(lip.s + lip.span, 1.04, 2.6);
       for (let k = 1; k <= COLLARS && k * COLLAR_EVERY < lip.span; k++) collar(lip.s + k * COLLAR_EVERY, 1);
       for (const [end, d] of [-1.5, lip.span + 0.5].entries()) {
-        const s = lip.s + d, o = at(s), pool = this.pools[n * 2 + end]!;
-        pool.position.set(o.x, o.y + 0.1, -s);
-        pool.scale.set(4.4, 1, 3.2);
+        const s = lip.s + d, o = at(s);
+        this.pools.setMatrixAt(n * 2 + end, m.compose(where.set(o.x, o.y + 0.1, -s), q.identity(), size.set(4.4, 1, 3.2)));
       }
       for (let k = 0; k < CAPPED; k++) {
         const s = lip.s + (k + 0.5) * (lip.span / CAPPED), o = at(s), aside = k % 2 ? 1 : -1;
@@ -161,12 +157,12 @@ export class Pipes {
     this.glass.uniforms.uFlow!.value = time;
     this.whirl.uniforms.uTime!.value = time;
     let any = false;
-    this.sets.forEach((set, n) => {
+    this.sets.forEach((set) => {
       const near = !!set.lip && set.lip.s - s < 65 && s - set.lip.s < set.lip.span + 2;
-      set.mesh.visible = this.pools[n * 2]!.visible = this.pools[n * 2 + 1]!.visible = near;
+      set.mesh.visible = near;
       any ||= near;
     });
     // Nothing of the pipes is drawn, or paid for, until one is close.
-    this.collars.visible = this.caps.visible = any;
+    this.collars.visible = this.caps.visible = this.pools.visible = any;
   }
 }

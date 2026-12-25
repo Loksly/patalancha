@@ -1,6 +1,6 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
+  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
   TorusGeometry, Vector3, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
@@ -172,13 +172,14 @@ function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, S
 }
 
 interface Neon { face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[] }
+const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 /** With three ways: how far apart the boards hang, how much smaller, and how much narrower each islet. */
 const APART3 = 3.25, BOARD3 = 0.68, ISLE3 = 0.5;
 
 /** Where the board of way `side` hangs, and where it drifts off to with its stretch of channel. */
 const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(side - 1) * APART3, (side - 1) * BRANCH3] : [side ? 3 : -3, side ? 3 + BRANCH : -3 - BRANCH]);
 
-interface Built { fork: ForkItem; boards: Group[]; neon: Neon[]; chosen: number; since: number; lit: number }
+interface Built { fork: ForkItem; boards: Group[]; posts?: InstancedMesh; neon: Neon[]; chosen: number; since: number; lit: number }
 
 export class Forks {
   readonly group = new Group();
@@ -206,13 +207,19 @@ export class Forks {
       isle.position.set(0, 0, -fork.s);
       this.group.add(isle);
       const neon: Neon[] = [];
+      const stick = () => fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45)));
+      // Three posts are drawn at once; each follows its board.
+      const posts = three ? new InstancedMesh(stick(), this.rubber, 3) : undefined;
+      if (posts) {
+        posts.frustumCulled = false;
+        this.group.add(posts);
+      }
       const boards = fork.signs.map((sign, side) => {
         const map = board(sign);
         this.textures.push(map);
         const face = new Mesh(new PlaneGeometry(BOARD, BOARD), new MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, side: DoubleSide, forceSinglePass: true, toneMapped: false }));
         face.position.y = 4;
         face.rotation.x = -0.45;
-        const post = new Mesh(fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45))), this.rubber);
         const g = new Group();
         // One halo behind the board and one spilt on the water under it.
         const tone = new Color(TONE[sign.tone][0]);
@@ -222,13 +229,13 @@ export class Forks {
         spill.position.set(0, 0.12, 1.5);
         spill.rotation.x = -Math.PI / 2;
         neon.push({ face, glows: [halo, spill] });
-        // Small boards hang on their own: three posts would be three more draw calls.
-        g.add(...(fork.paths.length === 3 ? [] : [post]), face, halo, spill);
+        if (!posts) g.add(new Mesh(stick(), this.rubber));
+        g.add(face, halo, spill);
         g.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
         this.group.add(g);
         return g;
       });
-      return { fork, boards, neon, chosen: -1, since: 0, lit: 0 };
+      return { fork, boards, posts, neon, chosen: -1, since: 0, lit: 0 };
     });
   }
 
@@ -251,6 +258,7 @@ export class Forks {
     for (const b of this.built) {
       const near = b.fork.s - s < 75 && s - b.fork.s < 40;
       for (const child of b.boards) child.visible = near;
+      if (b.posts) b.posts.visible = near;
       if (!near) continue;
       const height = y(b.fork.s);
       if (b.chosen >= 0) b.since += dt;
@@ -272,8 +280,13 @@ export class Forks {
         g.position.y = height + Math.sin(time * 2.4 + side * 2) * 0.08;
         g.scale.setScalar(small * (taken ? Math.max(0.001, 1 - b.since * 4) : 1));
         if (taken && b.since > 0.25) g.visible = false;
+        if (b.posts) {
+          g.updateMatrix();
+          b.posts.setMatrixAt(side, g.visible ? g.matrix : NOWHERE);
+          b.posts.instanceMatrix.needsUpdate = true;
+        }
       });
     }
-    for (const o of this.group.children) if (o instanceof Mesh) o.position.y = y(-o.position.z);
+    for (const o of this.group.children) if (o instanceof Mesh && !(o instanceof InstancedMesh)) o.position.y = y(-o.position.z);
   }
 }
