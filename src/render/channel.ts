@@ -1,5 +1,5 @@
 /** One stretch of inflatable channel: water and two rims, cut to a range of `s` and bent along a fork. */
-import { Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
+import { Color, ExtrudeGeometry, Group, Mesh, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, type Piece } from './game/track';
 import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
@@ -28,6 +28,9 @@ export const CHANNEL_VERTEX = `#include <begin_vertex>
   transformed.x += bendX(-(modelMatrix * vec4(transformed, 1.)).z);
   vW = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
+/** A rim stops where its stretch does, and where it would run over the other branch. */
+const trim = (half: string) => `if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} - .15) discard;`;
+
 export interface ChannelLook { water: WaterLook; rim: [number, number] }
 
 export class Channel {
@@ -46,6 +49,7 @@ export class Channel {
     surface.frustumCulled = false;
     this.rims = new Mesh(shapes.rims, this.rimMaterial(look));
     this.rims.castShadow = this.rims.receiveShadow = true;
+    this.rims.customDepthMaterial = this.rimShadow(look.water.halfWidth.toFixed(2));
     this.rims.frustumCulled = false;
     this.group.add(surface, this.rims);
     this.group.visible = false;
@@ -65,9 +69,23 @@ export class Channel {
     u.uBend.value.set(p.bend, p.s0, p.s1, BEND);
     u.uSibling.value = p.sibling;
     this.group.position.set(p.x, p.y, this.group.position.z);
-    // The shadow pass does not bend, so a branch would cast its rims in the wrong place.
-    // Nor does a stretch beyond the reach of the shadow map need to pay for the pass.
+    // A branch casts none, as it has always been; nor does a stretch beyond the reach of the shadow map need to pay for the pass.
     this.rims.castShadow = !p.bend && p.from < s + 24;
+  }
+
+  /** The shadow of a rim is cut like the rim: whole, it runs on past the end as long stripes on the sea. */
+  private rimShadow(half: string): MeshDepthMaterial {
+    const m = new MeshDepthMaterial();
+    m.onBeforeCompile = (p) => {
+      Object.assign(p.uniforms, this.uniforms);
+      p.vertexShader = p.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
+        .replace('#include <begin_vertex>', CHANNEL_VERTEX);
+      p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${trim(half)}`);
+    };
+    m.customProgramCacheKey = () => 'rim-shadow';
+    return m;
   }
 
   /** Inflatable candy-striped edge. Stripes are painted in world space, so it can follow the camera for ever. */
@@ -80,7 +98,7 @@ export class Channel {
         .replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
         .replace('#include <begin_vertex>', CHANNEL_VERTEX);
       p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 cA, cB;${CHANNEL_GLSL}`)
-        .replace('#include <color_fragment>', `if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} - .15) discard;
+        .replace('#include <color_fragment>', `${trim(half)}
           float seg = vW.z / 3.2; float f = fract(seg), aa = fwidth(seg) * 1.5; float st = smoothstep(.5 - aa, .5 + aa, f) * (1. - smoothstep(1. - aa, 1., f));
           diffuseColor.rgb = mix(cA, cB, st); float seam = min(min(abs(f - .5), f), 1. - f); diffuseColor.rgb *= mix(.72, 1., smoothstep(0., .05, seam));`)
         .replace('#include <normal_fragment_maps>', 'float sg = fract(vW.z / 1.6) - .5; normal = normalize(normal + (viewMatrix * vec4(0., 0., sg * abs(sg) * 1.5, 0.)).xyz);');
