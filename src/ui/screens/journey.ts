@@ -213,6 +213,24 @@ export function journey(ctx: Ctx): View {
   /** The scroll that puts a height of the road a little below the middle of the screen. */
   const scrollFor = (height: number) => road.offsetHeight - height - scroll.clientHeight * (scroll.clientHeight < 480 ? 0.68 : 0.55);
 
+  /**
+   * How much to move a scroll so that no landscape's sign is left half under the back button or the rank
+   * at the top: whichever is less of bringing it below them or taking it off the screen.
+   */
+  const dodge = (at: number): number => {
+    const view = scroll.getBoundingClientRect();
+    const held = [...top.querySelectorAll('button, .where')].map((el) => el.getBoundingClientRect());
+    const floor = Math.max(...held.map((r) => r.bottom)) - view.top + 8;
+    for (const sign of road.querySelectorAll('.rank-sign')) {
+      const box = sign.getBoundingClientRect(), y = box.top - view.top + scroll.scrollTop - at;
+      if (y >= floor || y + box.height <= 0 || !held.some((r) => r.left < box.right && r.right > box.left)) continue;
+      const down = y - floor, gone = y + box.height + 8;
+      // Not below zero: a road cannot be scrolled past its top.
+      return at + down >= 0 && -down < gone ? down : gone;
+    }
+    return 0;
+  };
+
   const say = () => {
     const bubble = h('button', { class: 'bubble', type: 'button', tabindex: '-1' }, t(`say.${1 + (((visits >> 1) + p.stats.wins + here.index) % SAYINGS)}`));
     // On the side of the duck with more room.
@@ -239,6 +257,7 @@ export function journey(ctx: Ctx): View {
         return { transform: `translate(${(bend(y) - bend(dest)) * amp}px, ${dest - y}px)` };
       }), { duration: ms, fill: 'backwards' }));
     }
+    const nudged = dodge(scrollFor(dest)), nudge = dodge(scrollFor(from));
     // Only the last fill is shown in full; the ones on the way just sweep past.
     const start = performance.now();
     let watching = true;
@@ -251,7 +270,7 @@ export function journey(ctx: Ctx): View {
       gauge(standing.into, standing.need);
       nextTile.textContent = String(tileNumber(standing.index + 1));
       whereAt(standing);
-      if (watching && dest > from) scroll.scrollTop = scrollFor(from + (dest - from) * e);
+      if (watching && dest > from) scroll.scrollTop = scrollFor(from + (dest - from) * e) + nudge + (nudged - nudge) * e;
       if (u < 1) frame = requestAnimationFrame(tick);
       else {
         meArt.replaceChildren(grown);
@@ -269,7 +288,7 @@ export function journey(ctx: Ctx): View {
     cleanups.push(() => portraits.stop());
     const dest = heightOf(here.index);
     if (start !== dest) me.style.transform = `translate(${(bend(start) - bend(dest)) * probe.offsetWidth}px, ${dest - start}px)`;
-    scroll.scrollTop = scrollFor(start);
+    scroll.scrollTop = scrollFor(start) + dodge(scrollFor(start));
     const watch = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         entry.target.classList.toggle('live', entry.isIntersecting);
