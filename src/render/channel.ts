@@ -41,7 +41,7 @@ export const CHANNEL_VERTEX = `#include <begin_vertex>
 /** A rim stops where its stretch does, and where it would run over the other branch. */
 const trim = (half: string) => `if (vW.z < uEnd || vW.z > uStart || abs(vW.x - otherX(-vW.z)) < ${half} - .15) discard;`;
 
-export interface ChannelLook { water: WaterLook; rim: [number, number]; /** The rims are lanes of cork floats that light up as they are reached. */ lanes?: boolean }
+export interface ChannelLook { water: WaterLook; rim: [number, number]; /** The rims are lanes of cork floats that light up as they are reached. */ lanes?: boolean; /** The rims are a copper pipe. */ copper?: boolean }
 
 /** How far down the channel the lane floats have been reached; one for every stretch. */
 export const laneFront = { value: 0 };
@@ -50,7 +50,7 @@ export class Channel {
   readonly group = new Group();
   readonly uniforms = channelUniforms();
   readonly water: WaterMaterial;
-  private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() }, uLanes: { value: 0 }, uFront: laneFront };
+  private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() }, uLanes: { value: 0 }, uCopper: { value: 0 }, uFront: laneFront };
   private readonly rims: Mesh;
 
   constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
@@ -58,6 +58,7 @@ export class Channel {
     this.stripes.cA.value.set(look.rim[0]);
     this.stripes.cB.value.set(look.rim[1]);
     this.stripes.uLanes.value = look.lanes ? 1 : 0;
+    this.stripes.uCopper.value = look.copper ? 1 : 0;
     const surface = new Mesh(shapes.surface, this.water);
     surface.receiveShadow = true;
     surface.frustumCulled = false;
@@ -74,6 +75,7 @@ export class Channel {
     this.stripes.cA.value.set(look.rim[0]);
     this.stripes.cB.value.set(look.rim[1]);
     this.stripes.uLanes.value = look.lanes ? 1 : 0;
+    this.stripes.uCopper.value = look.copper ? 1 : 0;
   }
 
   set(p: Piece, s: number): void {
@@ -112,10 +114,12 @@ export class Channel {
       p.vertexShader = p.vertexShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vW;${CHANNEL_GLSL}`)
         .replace('#include <begin_vertex>', CHANNEL_VERTEX);
-      p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 cA, cB; uniform float uLanes, uFront; vec3 laneLight; float laneCore;${CHANNEL_GLSL}`)
+      p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec3 cA, cB; uniform float uLanes, uCopper, uFront; vec3 laneLight; float laneCore;${CHANNEL_GLSL}`)
         .replace('#include <color_fragment>', `${trim(half)}
           float seg = vW.z / 3.2; float f = fract(seg), aa = fwidth(seg) * 1.5; float st = smoothstep(.5 - aa, .5 + aa, f) * (1. - smoothstep(1. - aa, 1., f));
           diffuseColor.rgb = mix(cA, cB, st); float seam = min(min(abs(f - .5), f), 1. - f); diffuseColor.rgb *= mix(.72, 1., smoothstep(0., .05, seam));
+          // Pipe: no stripes, a soft joint every so often.
+          if (uCopper > .5) diffuseColor.rgb = mix(cA, cB, .5 + .5 * sin(vW.z * .55 + sin(vW.z * 1.3))) * mix(.62, 1., smoothstep(0., .06, abs(fract(seg) - .5)));
           laneLight = vec3(0.);
           laneCore = 0.;
           if (uLanes > .5) {
@@ -128,6 +132,7 @@ export class Channel {
             laneLight = tone * body * mix(.08, .95, on);
             laneCore = body * on;
           }`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (uCopper > .5) metalnessFactor = .6;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += laneLight;\nif (laneCore > 0.) totalEmissiveRadiance += mix(diffuseColor.rgb * 6., vec3(1.), .8) * laneCore * smoothstep(.62, .97, saturate(dot(normal, normalize(vViewPosition)))) * 1.15;')
         .replace('#include <normal_fragment_maps>', 'float sg = fract(vW.z / 1.6) - .5; normal = normalize(normal + (viewMatrix * vec4(0., 0., sg * abs(sg) * 1.5, 0.)).xyz);');
     };

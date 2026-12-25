@@ -2,7 +2,8 @@
  * What a world brings on stage beyond what every level needs: its own surroundings and its boss. Each
  * world's share is a part of its own (see `parts/`), put on stage before its first level is played.
  */
-import type { Group, MeshStandardMaterial, Vector3 } from 'three';
+import type { Color, Group, MeshStandardMaterial, Vector3 } from 'three';
+import type { Herd } from '../materials';
 import type { WorldLook } from '../stage';
 import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
@@ -36,6 +37,11 @@ export interface WorldScenery {
   readonly look?: WorldLook;
   /** What the Grime is made of there, if not the usual rubber. */
   readonly grime?: MeshStandardMaterial;
+  /** Kinds of Grime that look different there, by their number: models of its own and the colour they burst in. */
+  readonly kinds?: Readonly<Partial<Record<number, { near: Herd; far: Herd; splat: Color }>>>;
+  /** The pool of this world, and how far off the water it holds the ducks in it. */
+  readonly bath?: (w: number, length: number) => Group;
+  readonly soakLift?: { readonly value: number };
   /** Null where the lane is flat. The result is only good until the next call. */
   wall?: (s: number, x: number) => Wall | null;
 }

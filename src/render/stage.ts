@@ -12,7 +12,7 @@ import { GpuTimer } from './timer';
 import { bakeCells, waterFocus, waterMaterial, WaterField, type WaterLook } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** Lane floats instead of inflatable edges. */ lanes?: boolean; /** A table lies below instead of the open water. */ table?: boolean; }
+export interface WorldLook { sky: [number, number]; fog: number; sun: number; sunPower: number; ambient: [number, number, number]; channel: WaterLook; sea: WaterLook; rim: [number, number]; /** Lane floats instead of inflatable edges. */ lanes?: boolean; /** A copper pipe instead. */ copper?: boolean; /** A table lies below instead of the open water. */ table?: boolean; }
 export const BATHROOM: WorldLook = {
   sky: [0x2f8fe0, 0xbdf1ff], fog: 0x9fe3fb, sun: 0xfff0d2, sunPower: 2.5, ambient: [0xd8f1ff, 0x4a7fd0, 0.85],
   channel: { shallow: 0x2fd0ea, deep: 0x0784d6, glow: 0x9ff4ff, flow: 2.2, scale: 1, halfWidth: 4.7 },
@@ -75,7 +75,7 @@ export class Stage {
     this.fill = new HemisphereLight(...world.ambient);
     this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
     const cells = bakeCells(), shapes = channelShapes(world.channel.halfWidth);
-    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim, lanes: world.lanes }, shapes, cells, this.field));
+    this.channels = Array.from({ length: CHANNELS }, () => new Channel({ water: world.channel, rim: world.rim, lanes: world.lanes, copper: world.copper }, shapes, cells, this.field));
     this.sea = new Mesh(new PlaneGeometry(520, 420).rotateX(-Math.PI / 2), waterMaterial(cells, world.sea)); this.sea.position.set(0, -9, -80); this.sea.receiveShadow = true;
     this.scene.add(this.sea, ...this.channels.map((c) => c.group));
   }
@@ -91,7 +91,7 @@ export class Stage {
     this.fill.color.set(w.ambient[0]);
     this.fill.groundColor.set(w.ambient[1]);
     this.fill.intensity = w.ambient[2];
-    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim, lanes: w.lanes });
+    for (const c of this.channels) c.repaint({ water: w.channel, rim: w.rim, lanes: w.lanes, copper: w.copper });
     this.sea.visible = !w.table;
     if (w.lanes && !this.halos) this.scene.add((this.halos = new LaneHalos(w.channel.halfWidth, w.rim, CHANNELS)).mesh);
     if (this.halos) this.halos.mesh.visible = !!w.lanes;

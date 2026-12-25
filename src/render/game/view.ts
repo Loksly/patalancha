@@ -97,6 +97,9 @@ export class GameView {
   private readonly roles: Herd[];
   private readonly near: Herd[];
   private readonly far: Herd[];
+  /** The Grime of the level in the water: a world may bring its own models for a kind. */
+  private nearGrime: Herd[] = [];
+  private farGrime: Herd[] = [];
   private readonly brutes: Herd;
   private readonly drops: Herd;
   /** The one big duck of the wardrobe. */
@@ -210,7 +213,8 @@ export class GameView {
   }
 
   private herds(): Herd[] {
-    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, this.brutes, this.drops, this.model];
+    const own = Object.values(this.scenes?.kinds ?? {}).flatMap((k) => [k!.near, k!.far]);
+    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, ...own, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -303,6 +307,9 @@ export class GameView {
     this.stage.setWorld(look ?? (kitchen ? KITCHEN : BATHROOM));
     this.scenery.group.visible = !kitchen && !look;
     this.things.wrap = this.scenes?.wall;
+    this.things.bath = this.scenes?.bath;
+    this.nearGrime = this.near.map((h, kind) => this.scenes?.kinds?.[kind]?.near ?? h);
+    this.farGrime = this.far.map((h, kind) => this.scenes?.kinds?.[kind]?.far ?? h);
     for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
@@ -400,7 +407,7 @@ export class GameView {
     fx.lift = y;
     switch (e.type) {
       case Ev.Kill: {
-        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
+        const kind = e.id, color = TONE_SPLAT[this.tone.value] ?? this.scenes?.kinds?.[kind]?.splat ?? GRIME_COLOR[kind]!, cause = e.b as Cause;
         if (kind === K_BRUTE) {
           for (let k = 0; k < 5; k++) fx.bathBomb(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 2.2, [0xc24bff, 0xff7ae0]);
           for (let k = 0; k < 22; k++) this.debris.throw(0, x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, x, z, 8, 0.6, y);
@@ -885,6 +892,7 @@ export class GameView {
       let float = 0;
       if (soaking) {
         float = Math.sin(time * 3.1 + id * 2.1) * 0.13 - 0.06;
+        float += this.scenes?.soakLift?.value ?? 0;
         pitch = 0.2 + Math.sin(time * 2.3 + id) * 0.08;
         roll = Math.sin(time * 1.9 + id * 3) * 0.14;
       }
@@ -954,7 +962,7 @@ export class GameView {
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
       // A heavy crowd goes low poly a little sooner.
-      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.far[kind]! : this.near[kind]!;
+      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.farGrime[kind]! : this.nearGrime[kind]!;
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
       // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
@@ -984,7 +992,7 @@ export class GameView {
         const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
         // Scenery until it is real: the low model, and half the crowd when it is far off.
         if ((passed || ahead > 40) && m.phase < Math.PI) continue;
-        this.far[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
+        this.farGrime[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }
       for (const b of g.brutes) {
         if (b.s - s < -12 || b.s - s > 70) continue;

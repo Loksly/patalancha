@@ -36,6 +36,8 @@ export class Things {
   private readonly seen = new Set<Object3D>();
   /** Set where the lane is not flat: where something `x` across it at `s` really sits. */
   wrap?: (s: number, x: number) => { x: number; y: number } | null;
+  /** The world's own pool, if it has one. */
+  bath?: (w: number, length: number) => Group;
 
   constructor(private readonly rubber: MeshStandardMaterial) {
     this.gates = new GateSet(rubber);
@@ -237,7 +239,7 @@ export class Things {
     for (const bath of stock.baths) {
       const { w, length } = bath.item, mid = bath.s + length / 2;
       if (mid - s < -length - 6 || bath.s - s > 70) continue;
-      const node = this.node(bath, () => poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
+      const node = this.node(bath, () => this.bath?.(w, length) ?? poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
       node.position.set(bath.x + o.x, o.y, -mid);
     }
 
