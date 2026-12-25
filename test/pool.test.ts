@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { report, routes } from '../src/levels/balance';
-import { LEVEL_13, LEVEL_15, LEVEL_16, LEVEL_17 } from '../src/levels/world3';
+import { LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17 } from '../src/levels/world3';
 import { EDGE } from '../src/sim/constants';
 import { edgeAt } from '../src/sim/narrow';
+import { damageBody, roleCount } from '../src/sim/flock';
+import { gate, horde, role } from '../src/levels/helpers';
 import { Track } from '../src/render/game/track';
-import { createBot, createGame, Ev, step } from '../src/sim';
+import { Cause, createBot, createGame, Ev, step } from '../src/sim';
 import { LEAP_SPAN } from '../src/sim/spans';
 import type { HazardItem, LeapItem, Level } from '../src/sim/types';
 
@@ -96,5 +98,33 @@ describe('levels 16 and 17', () => {
       for (let i = 0; i < g.events.length; i++) if (g.events.list[i]!.type === Ev.Blackout) lights.push([g.events.list[i]!.a, Math.round(g.flock.s)]);
     }
     expect(lights).toEqual([[0, 150], [1, 344]]);
+  });
+});
+
+describe('level 14, the whistle', () => {
+  it('stays out of the list until the pool opens', () => expect(LEVELS.some((l) => l.id === LEVEL_14.id)).toBe(false));
+
+  it('holds the invariants of the other levels', () => expect(report(LEVEL_14).failures).toEqual([]), 120_000);
+
+  it('keeps the lifeguard out of harm while there are ducklings to take it', () => {
+    const g = createGame({ ...LEVEL_14, items: [gate(10, 0, role('whistle'), { w: 9 })], tips: [] });
+    while (g.flock.s < 12) step(g, { x: 0, formation: -1, avalanche: false });
+    const guard = Array.from({ length: g.bodies.count }, (_, i) => i).find((i) => g.bodies.role[i] === 3)!, before = g.flock.n;
+    damageBody(g, guard, 1, Cause.Contact);
+    expect([roleCount(g, 3), g.flock.n]).toEqual([1, before - 1]);
+  });
+
+  it('blows when Grime comes within reach, and parts it down the middle', () => {
+    const items = [gate(10, 0, role('whistle'), { w: 9 }), horde(40, 0, 6, 200, 'fluff')];
+    const g = createGame({ ...LEVEL_14, items, tips: [] });
+    let blasts = 0;
+    while (!blasts && g.flock.s < 40) {
+      step(g, { x: 0, formation: -1, avalanche: false });
+      for (let i = 0; i < g.events.length; i++) if (g.events.list[i]!.type === Ev.Whistle) blasts++;
+    }
+    expect(blasts).toBe(1);
+    let apart = 0;
+    for (let i = 0; i < g.enemies.high; i++) if (g.enemies.alive[i] && g.enemies.kx[i]!) apart += Math.sign(g.enemies.kx[i]!) === Math.sign(g.enemies.x[i]! - g.flock.x) ? 1 : -1;
+    expect(apart).toBeGreaterThan(0);
   });
 });

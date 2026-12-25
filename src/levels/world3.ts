@@ -3,7 +3,7 @@
  * in the thick of a horde. It stays out of the list of levels until the world opens.
  */
 import type { GateItem, Level, Op } from '../sim/types';
-import { L, R, add, bomb, brush, brute, fork, gate, horde, mul, pearls, sign } from './helpers';
+import { L, R, add, bomb, brush, brute, fork, gate, horde, mul, pearls, role, sign } from './helpers';
 
 /** A gate that slides `amp` to each side of `x`, there and back every `period` seconds; a negative `amp` starts the other way. */
 const slider = (s: number, x: number, op: Op, amp: number, period: number, extra: Partial<GateItem> = {}): GateItem => gate(s, x, op, { move: { amp, period }, ...extra });
@@ -179,5 +179,45 @@ export const LEVEL_17: Level = {
     bomb(362, -2.4, 12), bomb(366, 0, 12),
     brute(376, 0, 260),
     pearls(392, 0, 14, 'wave'),
+  ],
+};
+
+/** A tide too fast to shoot down in time: the lifeguard's whistle wades it in treacle. Two on the brave side. */
+export const LEVEL_14: Level = {
+  id: 14, world: 3, start: 34, length: 404, seed: 1414, stars: [117, 297],
+  tips: [{ s: 28, key: 'tip.whistle' }],
+  items: [
+    gate(24, L, add(30), { pair: 1401 }), gate(24, R, add(20), { pair: 1401 }),
+    gate(46, 0, role('whistle'), { w: 9 }),
+    horde(78, 0, 8.4, 210, 'fluff'),
+    gate(100, L, mul(2), { pair: 1402 }), gate(100, R, add(30), { pair: 1402 }),
+    // The one the whistle is for.
+    horde(132, 0, 8.6, 480, 'fluff'),
+    bomb(146, -2.4, 10), bomb(150, 2.4, 10),
+    horde(158, 0, 8.4, 80),
+    tube(180),
+    pearls(202, 1.5, 8, 'wave'),
+    slider(212, 0, add(30), 2.6, 5, { w: 4 }),
+    horde(232, 0, 8.4, 240, 'fluff'),
+    fork(244, 56,
+      [sign('good', 'gate', 'pearls'), [
+        gate(262, 0, add(35), { w: 6 }),
+        pearls(268, -1, 8),
+        horde(282, 0, 6, 230, 'fluff'),
+        gate(292, 0, add(25), { w: 6 }),
+      ]],
+      [sign('brave', 'gate', 'big'), [
+        gate(258, 0, role('whistle'), { w: 9 }),
+        horde(274, 0, 8.6, 470, 'fluff'),
+        bomb(286, -2.4, 10),
+        gate(294, 0, mul(2), { w: 9 }),
+      ]]),
+    horde(318, 0, 8.4, 140),
+    gate(330, 0, add(40), { w: 5 }),
+    horde(354, 0, 8.6, 250),
+    horde(366, 0, 8.6, 660, 'fluff'),
+    brute(362, -1.5, 180),
+    bomb(348, 2.4, 12),
+    pearls(384, 0, 10, 'wave'),
   ],
 };

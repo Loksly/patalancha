@@ -14,6 +14,8 @@ export const enum Ev {
   Lob,
   /** The lights go out, or with `a` set come back. */
   Blackout,
+  /** The lifeguard blows: only heard with Grime in reach. `a` is how many carry a whistle. */
+  Whistle,
 }
 /** Why something died, carried in `b` of Kill and DuckLost. */
 export const enum Cause { Shot, Contact, Blast, Avalanche, Drain, Brush, Gate, Landing, Boss, Toy }

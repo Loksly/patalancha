@@ -1,5 +1,5 @@
 /** The things in the channel: spawning, gates, solid blocks, hazards, pearls and specialists. */
-import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT } from './constants';
+import { BODY_RADIUS, DT, EDGE, FIRE_PERIOD, FIRE_REACH, HOMING_AT, LOB_DAMAGE, LOB_FLIGHT, LOB_RADIUS, SPAWN_AHEAD, WAKE_AT, WHISTLE_EVERY, WHISTLE_PUSH, WHISTLE_REACH, WHISTLE_SPLIT } from './constants';
 import { detonate, enemyRadius, explode } from './combat';
 import { Cause, Ev } from './events';
 import { addDucks, addRole, damageBody, removeDucks, roleCount } from './flock';
@@ -71,6 +71,7 @@ export function openDoors(g: Game): void {
 export function moveEnemies(g: Game): void {
   const e = g.enemies, f = g.flock;
   const whistles = roleCount(g, 3), slow = [1, 0.75, 0.6, 0.5][whistles]!;
+  let heard = false;
   for (let i = 0; i < e.high; i++) {
     if (!e.alive[i]) continue;
     e.px[i] = e.x[i]!; e.ps[i] = e.s[i]!;
@@ -90,7 +91,7 @@ export function moveEnemies(g: Game): void {
     }
     const kind = e.kind[i]!, brute = kind === K_BRUTE;
     let speed = brute ? 1.2 + 1.2 * (1 - e.hp[i]! / e.max[i]!) : KIND_SPEED[kind]!;
-    if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < 8) speed *= slow;
+    if (whistles && Math.hypot(e.x[i]! - f.x, ahead) < WHISTLE_REACH) { speed *= slow; heard = true; }
     if (e.slow[i]! > 0) { e.slow[i]! -= DT; speed *= 0.5; }
     let dx = 0;
     if (ahead < HOMING_AT && ahead > -1 && !e.hold[i]) {
@@ -106,6 +107,17 @@ export function moveEnemies(g: Game): void {
     e.x[i] = Math.max(-edge, Math.min(edge, e.x[i]! + (dx + e.kx[i]!) * DT));
     e.s[i] = e.s[i]! + (ds + e.ks[i]!) * DT;
     e.kx[i]! *= 0.9; e.ks[i]! *= 0.9;
+  }
+  f.blast -= DT;
+  if (heard && f.blast <= 0) {
+    f.blast = WHISTLE_EVERY;
+    // The blast parts the Grime down the middle, so there is a way through.
+    for (let i = 0; i < e.high; i++) {
+      if (!e.alive[i] || e.kind[i] === K_BRUTE || e.door[i]! >= 0 || Math.hypot(e.x[i]! - f.x, e.s[i]! - f.s) >= WHISTLE_REACH) continue;
+      e.kx[i]! += e.x[i]! < f.x ? -WHISTLE_SPLIT : WHISTLE_SPLIT;
+      e.ks[i]! += WHISTLE_PUSH;
+    }
+    g.events.push(Ev.Whistle, f.x, f.s, whistles);
   }
 }
 
