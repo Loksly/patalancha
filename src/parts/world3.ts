@@ -1,9 +1,12 @@
-/** La Piscina's share: the night party round the pool, El Tubo and the marks under the sliding gates. */
+/** La Piscina's share: the night party round the pool, El Tubo, the marks under the sliding gates and Pelukraken. */
+import '../render/shapes/kraken';
 import { pinch } from '../render/channel';
+import { KrakenShow } from '../render/game/krakenShow';
 import { POOL_NIGHT, Poolside } from '../render/game/poolside';
 import type { WorldPart } from '../render/game/worlds';
 
 export const part: WorldPart = {
+  boss: (forge, water) => new KrakenShow(forge, water),
   scenery: (_rubber, _forge, _cascade, tone) => {
     const pool = new Poolside(tone);
     return {

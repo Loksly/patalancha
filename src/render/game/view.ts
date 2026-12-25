@@ -4,6 +4,7 @@ import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
 import { present } from '../../sim/boss/state';
+import { BRAID_AHEAD } from '../../sim/boss/hair';
 import { K_BRUTE, K_FLUFF, KINDS } from '../../sim/pools';
 import { LEAP_LOAD } from '../../sim/spans';
 import type { BossStage, WorldPart, WorldScenery } from './worlds';
@@ -424,7 +425,8 @@ export class GameView {
         if (e.a < 1.5) { fx.splat(x, 0.8, z, DUCK_YELLOW, 2.4); fx.sparkle(x, 0.8, z, GOLD); break; }
         let palette: [number, number] = [0x12c8ff, 0xb8f4ff];
         if (game.blocks.some((b) => b.type === 'bomb' && b.x === e.x && Math.abs(b.s - e.s) < 0.01)) palette = bombPalette(e.s);
-        // A boss goes out in every colour of the shelf.
+        // A boss goes out in every colour of the shelf; Pelukraken in shampoo.
+        else if (game.boss?.mood === 'dying' && game.boss.id === 'hairkraken') palette = [0xff8fd8, 0xffffff];
         else if (game.boss?.mood === 'dying') palette = bombPalette(game.boss.bursts);
         fx.bathBomb(x, z, e.a, palette);
         Object.assign(this.blast, { x, z, radius: e.a, age: 0 });
@@ -511,7 +513,8 @@ export class GameView {
         break;
       case Ev.BossEnter:
         fx.trauma = Math.min(1, fx.trauma + 0.7);
-        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + 1, z + 7, 2.4);
+        // Pelukraken greets with his face, so his name goes over his head.
+        this.labels.pop(t(`boss.${game.boss!.id}`), 'shout boss', x, y + (game.boss!.id === 'hairkraken' ? 6 : 1), z + 7, 2.4);
         break;
       case Ev.BossStrike:
         if (e.b === 0) {
@@ -786,7 +789,13 @@ export class GameView {
     const camera = this.stage.camera, f = game.flock, e = game.enemies;
     if (this.cascade.active || game.level.id === 0) return;
     const o = this.at(s);
-    if (game.boss?.mood === 'open') {
+    // Pelukraken has no weak spot to flag: what counts is the braids, and how much is left of each.
+    if (game.boss?.id === 'hairkraken') {
+      for (const [i, braid] of game.boss.braids.entries()) {
+        const s = game.flock.s + BRAID_AHEAD, p = this.at(s);
+        this.labels.tag(`braid${i}`, String(Math.ceil(braid.hp)), 'hp brute', braid.x + p.x, p.y + 2.2, -s, camera);
+      }
+    } else if (game.boss?.mood === 'open') {
       const at = this.boss!.target;
       this.labels.tag('weak', '×2', 'weak', at.x, at.y + 2.3, at.z, camera);
     }
