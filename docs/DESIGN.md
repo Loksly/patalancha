@@ -206,7 +206,7 @@ Cierran cada mundo. La bandada se detiene ante ellos y el combate es un duelo de
 |---|---|---|---|---|
 | 1 Bañera | **Don Tapón** | *Cadenazo*: barre medio canal. *Sumidero*: remolino que arrastra (toca Fila) | la anilla, tras el cadenazo (daño ×2, 2 s) | dos remolinos a la vez |
 | 2 Cocina | **Chef Grasa** | *Tapa*: bloquea los disparos del lado que cubre. *Aceitazo*: manchas que resbalan. *Tenedor*: pincha una columna | el lado sin tapa | se parte en dos mitades que se alternan |
-| 3 Piscina | **Pelukraken** | *Tentáculo*: aplasta un carril de 3. *Enredo*: pelo que frena la bandada 2 s | los tentáculos clavados (15 % de su vida cada uno) | dos tentáculos seguidos |
+| 3 Piscina | **Pelukraken** | *Trenzazo*: aplasta un carril de 3. *Enredo*: un ovillo que frena la bandada 2 s | la trenza clavada (deshacerla quita un 12 % de su vida) | dos trenzas: seguidas, o a la vez con pasillo en medio |
 | 4 Alcantarilla | **El Gran Atasco** | *Lanzamiento* de lata, calcetín y cepillo. *Vómito* de Pringues. *Embestida* | la boca abierta (×2) | 3 fases: pierde los trastos, se enfurece y revienta |
 
 #### Chef Grasa (nivel 12)
@@ -227,6 +227,33 @@ Una gota de aceite de freír, enorme, dorada y brillante, con gorro de cocinero 
 **Final.** Las dos mitades se juntan de un tirón, el gorro sale volando, la sartén da la vuelta y revienta en una lluvia de perlas y palomitas.
 
 **Dificultad.** Media de 45–60 s de combate con un jugador atento. En Chapoteo la tapa deja pasar la mitad del daño, para que nadie se quede atascado por no entenderla. El bot torpe, en Normal, gana entre el 35 y el 50 % de las veces.
+
+#### Pelukraken (nivel 18)
+
+Todo el pelo que se ha perdido en la piscina, junto y con muy mal despertar: una maraña enorme de color berenjena con **mechas que brillan en rosa y turquesa**, dos ojazos asomando bajo el flequillo, horquillas amarillas, unas gafas de bucear en la frente y un **gorrito de baño con flores** que le queda diminuto. Pelea con **trenzas**. Vive pendiente de su peinado, y la gracia está en eso: se atusa entre golpe y golpe.
+
+**La idea del combate: no le pegues a él, deshazle las trenzas.** Don Tapón enseña a esquivar, Chef Grasa a elegir lado y este a **volver a donde acaba de caer el golpe**.
+
+- **El trenzazo.** Se marca en el agua un carril de 3 de ancho, donde esté la bandada, y a los 0,9 s cae la trenza. Se queda **clavada 2,5 s** delante de los patos, tirando y temblando. Entonces hay que volver a ese carril y dispararle: con daño suficiente **se deshace en rizos**, él chilla «¡mi peinado!» y pierde un **12 % de su vida**. Si da tiempo a que la recoja, vuelve entera.
+- **La maraña** amortigua: a la cabeza se le hace la mitad de daño. Se puede ganar sin entender las trenzas, pero se tarda.
+- **El enredo.** Lanza un ovillo con su sombra redonda (radio 2,2). Si pilla el centro de la bandada, durante 2 s se mueve a un tercio de velocidad y dispara menos. **Cambiar de formación lo sacude** y lo quita al momento. No hace daño por sí solo: el peligro es lo que viene después.
+- **Entre golpes** entran puertas y Pringues, como siempre; con menos de 150 patos, las puertas dan 40 más.
+
+**La entrada.** Se va la luz un momento, como en el nivel anterior. En lo oscuro se abren dos ojos bajo el agua, burbujas, y al volver la luz ya está ahí, con el gorrito puesto y saludando como una estrella.
+
+**Fase 2 (al 50 %).** El gorrito sale disparado y el pelo se le pone de punta, como en un concierto. Las trenzas van de dos en dos y se alternan dos jugadas:
+- **seguidas:** la segunda se marca donde hayas huido;
+- **a la vez,** una a cada lado, con un pasillo de 2,8 en medio: es el momento de la Fila. Las dos quedan clavadas y se puede elegir cuál deshacer.
+
+Un ovillo sale a veces justo antes, nunca durante.
+
+**Final.** Se le deshacen todas las trenzas a la vez, da vueltas, desaparece en una nube gigante de espuma de champú y horquillas… y de la espuma sale flotando un pompón limpio, esponjoso y con un lazo, encantado de la vida. Lluvia de perlas.
+
+**Dificultad.** De 50 a 65 s con un jugador atento. En Chapoteo las trenzas aguantan clavadas 4 s y la cabeza recibe el daño entero. El bot torpe, en Normal, gana entre el 30 y el 45 %. Quien deshace trenzas tiene que acabar bastante antes que quien solo dispara a la cabeza: se mide.
+
+**Imagen.** Es lo más grande de la escena más oscura: se lee por sus mechas y por un borde de luz, no por el relleno. Tiene que costar como Chef Grasa. Las trenzas que no pelean se mecen a los lados, fuera del canal. Con «menos movimiento», sin temblores y con un fundido en vez del apagón.
+
+**Antes de llegar,** el nivel repasa el mundo: puertas que se mueven, un remolino que empuja, un estrechamiento corto y, justo antes, elegir entre manguera y torpedos.
 
 ## 4. Mundos, niveles y modos
 
