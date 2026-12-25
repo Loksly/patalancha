@@ -37,6 +37,8 @@
 /* A layer over a screen, for what must be looked at once. */
 .veil { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; overflow: auto; padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l)); background: rgba(8, 30, 80, .72); pointer-events: auto; }
 .veil[hidden] { display: none; }
+.trouble { position: fixed; z-index: 30; }
+.trouble p { margin: 0 6px 6px; font-weight: 800; }
 .welcome-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(100%, 420px); margin: auto; text-align: center; background: linear-gradient(#f4fbff, #d8eefc); border: 5px solid #fff; border-radius: 34px; padding: 18px; box-shadow: 0 10px 0 rgba(20, 70, 150, .45); animation: rise .4s cubic-bezier(.2, 1.5, .4, 1) both; }
 .welcome-card .framed { width: 120px; height: 120px; }
 .welcome-card p { font-weight: 800; max-width: 30ch; }
