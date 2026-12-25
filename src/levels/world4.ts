@@ -2,10 +2,12 @@
 import type { BlockItem, Item, Level } from '../sim/types';
 import { L, R, add, arm, bomb, brute, chargeGate, fork3, gate, horde, jacuzzi, mul, pearls, pipes, role, sign, soap } from './helpers';
 
+/** A horde of the maze: a third are Pelusas, quick to be upon whoever dawdles at a wall. */
+const swift = (s: number, x: number, w: number, n: number): Item => horde(s, x, w, n, 'gunk', { mix: { fluff: 0.33 } });
 /** Where the four bars of a wall of soap lie across the channel. */
 const BARS = [-3.45, -1.15, 1.15, 3.45];
 /** A wall of soap with one bar missing: the way round, at `gap` of the four places. */
-const wall = (s: number, gap: number, hp = 25): BlockItem[] => BARS.flatMap((x, i) => (i === gap ? [] : [soap(s, x, hp)]));
+const wall = (s: number, gap: number, hp = 60): BlockItem[] => BARS.flatMap((x, i) => (i === gap ? [] : [soap(s, x, hp)]));
 /** A gate that slides `amp` to each side of `x`, there and back every `period` seconds. */
 const slider = (s: number, x: number, v: number, amp: number, period: number, pair?: number): Item =>
   gate(s, x, add(v), { move: { amp, period }, w: 4, ...(pair ? { pair } : {}) });
@@ -48,26 +50,27 @@ export const LEVEL_19: Level = {
 
 /** The soap maze: walls of bars with the gap now on one side, now on the other. Break through or go round. */
 export const LEVEL_20: Level = {
-  id: 20, world: 4, start: 40, length: 404, seed: 2020, stars: [76, 178],
+  id: 20, world: 4, start: 40, length: 404, seed: 2020, stars: [78, 180],
   tips: [{ s: 40, key: 'tip.soapwall' }],
   items: [
     ...pair(24, 2001, 30, 20),
-    ...wall(58, 0), horde(72, 0, 8, 110),
-    ...wall(88, 3), horde(102, 0, 8, 130),
-    ...wall(118, 1), gate(130, 0, arm('balloons'), { w: 9 }),
-    ...wall(142, 2), horde(150, 0, 8.6, 260),
+    ...wall(56, 0), swift(61, 0, 8, 110),
+    ...wall(80, 3), swift(85, 0, 8, 130),
+    ...wall(104, 0), swift(109, 0, 8, 140), gate(120, 0, arm('balloons'), { w: 9 }),
+    ...wall(132, 3), swift(137, 0, 8.6, 160),
+    ...wall(150, 0), swift(154, 0, 8.6, 120),
     bomb(156, -2.4, 10), bomb(158, 2.4, 10),
     pipes(170, { dx: -4 }),
     ...pair(196, 2002, 40, 25),
-    ...wall(212, 0), horde(224, 0, 8, 150),
+    ...wall(212, 0), swift(224, 0, 8, 150),
     fork3(236, 56,
-      [sign('secret', 'mystery'), [gate(252, 0, arm('soap'), { w: 9 }), gate(262, 0, arm('soap'), { w: 9 }), horde(272, 0, 8, 150), gate(282, 0, add(65), { w: 9 })]],
-      [sign('good', 'gate', 'pearls'), [...pair(254, 2003, 50, 40), pearls(264, 0, 8), horde(274, 0, 6, 100), gate(286, 0, add(25), { w: 9 })]],
-      [sign('brave', 'big', 'gate'), [...wall(252, 2, 30), ...wall(264, 1, 30), horde(274, 0, 8.6, 220), gate(284, 0, add(95), { w: 9 })]]),
-    ...wall(306, 3), horde(316, 0, 8, 150),
+      [sign('secret', 'mystery'), [gate(252, 0, arm('soap'), { w: 9 }), gate(262, 0, arm('soap'), { w: 9 }), swift(272, 0, 8, 150), gate(282, 0, add(65), { w: 9 })]],
+      [sign('good', 'gate', 'pearls'), [...pair(254, 2003, 50, 40), pearls(264, 0, 8), swift(274, 0, 6, 100), gate(286, 0, add(25), { w: 9 })]],
+      [sign('brave', 'big', 'gate'), [...wall(252, 2), ...wall(264, 1), swift(274, 0, 8.6, 220), gate(284, 0, add(105), { w: 9 })]]),
+    ...wall(306, 3), swift(316, 0, 8, 150),
     ...wall(332, 0),
     brute(338, 0, 220),
-    horde(356, 0, 8.6, 420),
+    swift(356, 0, 8.6, 420),
     bomb(350, -2.4, 12), bomb(352, 2.4, 12),
     pearls(382, 0, 10, 'arc'),
   ],
@@ -112,26 +115,26 @@ export const LEVEL_22: Level = {
   id: 22, world: 4, start: 40, length: 412, seed: 2222, stars: [144, 365],
   tips: [{ s: 30, key: 'tip.reverse' }],
   items: [
-    ...reds(34, 2201, [-10, 45, 2], [-20, 30, 3]),
+    ...reds(34, 2201, [-13, 45, 2], [-27, 30, 3]),
     horde(60, 0, 8, 100),
-    ...reds(84, 2202, [-25, 60, 2], [-15, 40, 2]),
+    ...reds(84, 2202, [-34, 60, 2], [-20, 40, 2]),
     horde(106, 0, 8.4, 200),
     bomb(112, -2.4, 10),
-    ...reds(130, 2203, [-20, 40, 2], [-30, 70, 3]),
+    ...reds(130, 2203, [-27, 40, 2], [-40, 70, 3]),
     horde(150, 0, 8.6, 260),
     bomb(156, 2.4, 10),
     pipes(170, { dx: -3 }),
-    chargeGate(198, L, -30, 60, 3, { pair: 2204 }), gate(198, R, add(10), { pair: 2204 }),
+    chargeGate(198, L, -40, 60, 3, { pair: 2204 }), gate(198, R, add(10), { pair: 2204 }),
     horde(216, 0, 8.4, 200),
     brute(222, 0, 180),
     fork3(232, 56,
       [sign('good', 'gate', 'pearls'), [...pair(250, 2205, 35, 25), pearls(260, 0, 8), horde(270, 0, 6, 120)]],
-      [sign('brave', 'big', 'gate'), [chargeGate(252, 0, -30, 90, 3, { w: 6 }), horde(266, 0, 8.6, 240), bomb(272, -2.4, 10), bomb(274, 2.4, 10), chargeGate(284, 0, -15, 70, 3, { w: 6 })]],
+      [sign('brave', 'big', 'gate'), [chargeGate(252, 0, -40, 90, 3, { w: 6 }), horde(266, 0, 8.6, 240), bomb(272, -2.4, 10), bomb(274, 2.4, 10), chargeGate(284, 0, -20, 70, 3, { w: 6 })]],
       [sign('secret', 'mystery'), [bomb(258, -2.5, 4), bomb(259, 0, 4), bomb(260, 2.5, 4), horde(264, 0, 8.6, 200), pearls(276, 0, 20, 'wave'), gate(284, 0, add(35), { w: 9 })]]),
-    ...reds(304, 2206, [-35, 60, 3], [-25, 40, 3]),
+    ...reds(304, 2206, [-47, 60, 3], [-34, 40, 3]),
     horde(324, 0, 8.6, 260),
     bomb(330, -2.4, 12), bomb(332, 2.4, 12),
-    ...reds(344, 2207, [-30, 50, 3], [-40, 80, 3]),
+    ...reds(344, 2207, [-40, 50, 3], [-54, 80, 3]),
     horde(368, 0, 8.6, 430),
     brute(372, 0, 250),
     pearls(392, 0, 10, 'arc'),
