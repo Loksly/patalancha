@@ -467,7 +467,7 @@ export class GameView {
   private orderSlide(home: boolean): SlideShow {
     if (!this.sliding) {
       const show = (this.sliding = new this.slideScene!(this.stage, this.labels, this.rubber));
-      this.forge.order(['decor', 'foam', 0xffffff], (g) => show.foam(g));
+      this.forge.order(['decor', 'foam', 0xffffff, 'far'], (g) => show.foam(g));
       for (const [kind, color] of this.slideScene!.TOYS) this.forge.order(['decor', kind, color], (g) => show.toy(kind, color, g));
     }
     const show = this.sliding;

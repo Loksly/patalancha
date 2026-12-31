@@ -537,7 +537,15 @@ Dirección: **juguete brillante a la luz de la mañana.** Goma pulida, agua con 
 
 **Jugosidad obligatoria:** estirar y aplastar al nadar, saltar y recibir; enemigos despedidos dando vueltas en las explosiones; números que saltan al cruzar puertas; el contador late al cambiar; temblor de cámara por trauma²; destello blanco al recibir daño; puertas que revientan en pompas; la bandada se inclina al girar; la cámara se abre cuando `N` crece.
 
-**Calidad adaptable:** baja / media / alta / automática. Automática arranca según el dispositivo y mide: si el p95 de 2 s pasa de 20 ms baja primero la resolución (hasta 0,75×) y después el nivel. Presupuesto con 700 enemigos: 60 fps en alta con Intel UHD a 412×915×2 y en media con un móvil de gama media; menos de 80 llamadas de dibujo; JavaScript inicial por debajo de 350 KB comprimido. Modelos `game` para lo cercano y `far` a más de 25 u; los jefes tardan hasta 1,3 s en esculpirse, así que se generan en un *worker* o durante la carga del nivel, nunca en mitad de la partida.
+**Calidad adaptable:** baja / media / alta / automática. Automática arranca según el dispositivo y mide: si el p95 de 2 s pasa de 20 ms baja primero la resolución (hasta 0,75×) y después el nivel. Presupuesto con 700 enemigos: 60 fps en alta con Intel UHD a 412×915×2 y en media con un móvil de gama media; menos de 80 llamadas de dibujo; JavaScript inicial por debajo de 350 KB comprimido. Los jefes tardan hasta 1,3 s en esculpirse, así que se generan en un *worker* o durante la carga del nivel, nunca en mitad de la partida.
+
+**Lo que cuesta un fotograma** (en alta, a 714 × 1302: entre 110.000 y 270.000 triángulos y unas 60 llamadas de dibujo). Se aligera solo **lo que se dibuja**, nunca lo que pasa: los niveles, los fantasmas y los retos dan lo mismo en cualquier aparato.
+
+- **Detalle según el tamaño en pantalla** (`lod.ts`): cada pato y cada Mugre pasa por modelos de unos 1.600, 450, 200 y 80 triángulos según los píxeles que ocupa. El más pequeño hace también las sombras.
+- **De lejos, menos y más grandes** (`thin.ts`): a más de 44 unidades una multitud se dibuja con el 60 % de sus cuerpos, agrandados para cubrir lo mismo; a menos de 36 están todos. Si son pocos no se quita ninguno, porque se echaría en falta. En los caminos no elegidos, un tercio.
+- **Solo lo que hay:** las partículas se dibujan hasta la última viva, cada tramo del canal lo que mide, y el decorado lo que entra en cámara.
+- **Efectos a su tamaño:** el brillo se calcula a un cuarto de resolución, el mapa de sombras tiene la forma del terreno que cubre y las explosiones iluminan por vértice, sin luces de verdad.
+- **Nada se compila al empezar un nivel:** carteles, islotes, etiquetas y bloques se guardan y se vuelven a usar, y lo que estrena cada mundo se esculpe en el *worker* y se dibuja una vez, a trozos y sin que se vea, mientras se está en el menú.
 
 ## 8. Sonido
 
