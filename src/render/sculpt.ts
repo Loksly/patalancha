@@ -73,6 +73,8 @@ export interface SculptOptions {
   ao?: number;
   /** Occlusion sampling distance. */
   aoDistance?: number;
+  /** Never more triangles than this: thins the mesh out where it curves least. */
+  tris?: number;
 }
 
 /** Meshes an SDF with surface nets, then snaps every vertex to the true surface for clean curves. */
@@ -143,6 +145,8 @@ export function sculpt(sdf: Sdf, o: SculptOptions): BufferGeometry {
       quad(vert[at(i - 1, j - 1, k)]!, vert[at(i, j - 1, k)]!, vert[at(i, j, k)]!, vert[at(i - 1, j, k)]!, !inside);
   }
 
+  if (o.tris && index.length > o.tris * 3) decimate(pos, index, o.tris);
+
   const n = pos.length / 3;
   const normal = new Float32Array(n * 3), color = new Float32Array(n * 3);
   const paint: Paint = typeof o.color === 'function' ? o.color : (_x, _y, _z, out) => out.set((o.color as number) ?? 0xffffff);
@@ -170,6 +174,109 @@ export function sculpt(sdf: Sdf, o: SculptOptions): BufferGeometry {
   geo.setAttribute('color', new BufferAttribute(color, 3));
   geo.setIndex(index);
   return geo;
+}
+
+/**
+ * Collapses, cheapest first, the edges that move the surface least (quadric error) until `target`
+ * triangles are left. Rewrites both arrays. It never tears the surface open or folds it over.
+ */
+export function decimate(pos: number[], index: number[], target: number): void {
+  const n = pos.length / 3, quadric = new Float64Array(n * 10), version = new Int32Array(n);
+  const faces: Set<number>[] = Array.from({ length: n }, () => new Set());
+  const normalOf = (a: number[], b: number[], c: number[]): number[] => {
+    const ux = b[0]! - a[0]!, uy = b[1]! - a[1]!, uz = b[2]! - a[2]!, vx = c[0]! - a[0]!, vy = c[1]! - a[1]!, vz = c[2]! - a[2]!;
+    return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  };
+  const point = (v: number): number[] => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!];
+  const corners = (f: number): number[] => [index[f * 3]!, index[f * 3 + 1]!, index[f * 3 + 2]!];
+  for (let f = 0; f < index.length / 3; f++) {
+    const [a, b, c] = corners(f).map(point) as [number[], number[], number[]], m = normalOf(a, b, c), l = Math.hypot(m[0]!, m[1]!, m[2]!);
+    if (!l) continue;
+    // The plane of the face, weighted by its area.
+    const x = m[0]! / l, y = m[1]! / l, z = m[2]! / l, d = -(x * a[0]! + y * a[1]! + z * a[2]!), w = l / 2;
+    const q = [x * x, x * y, x * z, x * d, y * y, y * z, y * d, z * z, z * d, d * d];
+    for (const v of corners(f)) { faces[v]!.add(f); for (let k = 0; k < 10; k++) quadric[v * 10 + k]! += q[k]! * w; }
+  }
+
+  interface Edge { cost: number; a: number; b: number; va: number; vb: number; at: number[] }
+  const heap: Edge[] = [];
+  const push = (e: Edge): void => {
+    let i = heap.push(e) - 1;
+    for (; i && heap[(i - 1) >> 1]!.cost > e.cost; i = (i - 1) >> 1) heap[i] = heap[(i - 1) >> 1]!;
+    heap[i] = e;
+  };
+  const pop = (): Edge => {
+    const top = heap[0]!, last = heap.pop()!;
+    if (!heap.length) return top;
+    let i = 0;
+    for (let c = 1; c < heap.length; c = i * 2 + 1) {
+      if (c + 1 < heap.length && heap[c + 1]!.cost < heap[c]!.cost) c++;
+      if (heap[c]!.cost >= last.cost) break;
+      heap[i] = heap[c]!;
+      i = c;
+    }
+    heap[i] = last;
+    return top;
+  };
+  const consider = (a: number, b: number): void => {
+    const q = (k: number) => quadric[a * 10 + k]! + quadric[b * 10 + k]!;
+    const [xx, xy, xz, xd, yy, yz, yd, zz, zd, dd] = [q(0), q(1), q(2), q(3), q(4), q(5), q(6), q(7), q(8), q(9)];
+    const error = ([x, y, z]: number[]) => x! * (xx * x! + 2 * (xy * y! + xz * z! + xd)) + y! * (yy * y! + 2 * (yz * z! + yd)) + z! * (zz * z! + 2 * zd) + dd;
+    const p = point(a), r = point(b), mid = p.map((v, k) => (v + r[k]!) / 2), tries = [mid, p, r];
+    // The best point of all, unless the faces are too nearly flat to say where that is.
+    const i = yy * zz - yz * yz, j = xz * yz - xy * zz, k = xy * yz - xz * yy, det = xx * i + xy * j + xz * k;
+    if (Math.abs(det) > 1e-12) {
+      const best = [-(i * xd + j * yd + k * zd), -(j * xd + (xx * zz - xz * xz) * yd + (xy * xz - xx * yz) * zd), -(k * xd + (xy * xz - xx * yz) * yd + (xx * yy - xy * xy) * zd)].map((v) => v / det);
+      if (Math.hypot(best[0]! - mid[0]!, best[1]! - mid[1]!, best[2]! - mid[2]!) < Math.hypot(p[0]! - r[0]!, p[1]! - r[1]!, p[2]! - r[2]!)) tries.push(best);
+    }
+    let at = mid, cost = Infinity;
+    for (const t of tries) { const c = error(t); if (c < cost) { cost = c; at = t; } }
+    // Among equals, the short edge goes first: it keeps the triangles even.
+    const long = (p[0]! - r[0]!) ** 2 + (p[1]! - r[1]!) ** 2 + (p[2]! - r[2]!) ** 2;
+    push({ cost: cost + long * long * 0.01, a, b, va: version[a]!, vb: version[b]!, at });
+  };
+  const around = (v: number): Set<number> => {
+    const out = new Set<number>();
+    for (const f of faces[v]!) for (const u of corners(f)) if (u !== v) out.add(u);
+    return out;
+  };
+  for (let a = 0; a < n; a++) for (const b of around(a)) if (b > a) consider(a, b);
+
+  let left = index.length / 3;
+  while (left > target && heap.length) {
+    const { a, b, va, vb, at } = pop();
+    if (va !== version[a] || vb !== version[b]) continue;
+    const shared = [...faces[a]!].filter((f) => faces[b]!.has(f)), near = around(b);
+    // Neighbours in common beyond those of the faces that go would pinch the surface.
+    if ([...around(a)].filter((v) => near.has(v)).length !== shared.length) continue;
+    const folds = [a, b].some((v) => [...faces[v]!].some((f) => {
+      if (shared.includes(f)) return false;
+      const was = corners(f).map(point), is = corners(f).map((u) => (u === v ? at : point(u)));
+      const m = normalOf(was[0]!, was[1]!, was[2]!), k = normalOf(is[0]!, is[1]!, is[2]!);
+      return m[0]! * k[0]! + m[1]! * k[1]! + m[2]! * k[2]! <= 0.2 * Math.hypot(...m) * Math.hypot(...k);
+    }));
+    if (folds) continue;
+    for (const f of shared) { for (const v of corners(f)) faces[v]!.delete(f); index[f * 3] = -1; left--; }
+    for (const f of faces[b]!) { index[index.indexOf(b, f * 3)] = a; faces[a]!.add(f); }
+    faces[b]!.clear();
+    for (let k = 0; k < 3; k++) pos[a * 3 + k] = at[k]!;
+    for (let k = 0; k < 10; k++) quadric[a * 10 + k]! += quadric[b * 10 + k]!;
+    version[a]!++;
+    version[b]!++;
+    for (const v of around(a)) consider(a, v);
+  }
+
+  const slot = new Int32Array(n).fill(-1), verts: number[] = [], tris: number[] = [];
+  for (let f = 0; f < index.length / 3; f++) {
+    if (index[f * 3]! < 0) continue;
+    for (const v of corners(f)) {
+      if (slot[v]! < 0) { slot[v] = verts.length / 3; verts.push(...point(v)); }
+      tris.push(slot[v]!);
+    }
+  }
+  pos.length = index.length = 0;
+  for (const v of verts) pos.push(v);
+  for (const v of tris) index.push(v);
 }
 
 /** Gives any three.js primitive a flat vertex colour so it can be merged into a sculpture. */
