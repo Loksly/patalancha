@@ -132,7 +132,10 @@ export class Stage {
     this.composer?.dispose(); this.composer = undefined;
     if (this.quality !== 'high') return;
     this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 2 }));
-    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.25, h * dpr * 0.25), 0.18, 0.45, 1.4)); this.composer.addPass(new OutputPass());
+    const bloom = new UnrealBloomPass(new Vector2(w * dpr, h * dpr), 0.175, 0.15, 1.4);
+    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(bloom); this.composer.addPass(new OutputPass());
+    // Adding a pass gives it the full size. The halo starts at a quarter of it (the pass halves what it is told), with a tighter radius to match.
+    bloom.setSize(w * dpr / 2, h * dpr / 2);
   }
   /**
    * Frames the lane whatever the screen shape: portrait looks down on it, landscape sits lower and wider.
