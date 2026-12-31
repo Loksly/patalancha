@@ -16,6 +16,7 @@ import { t } from '../../i18n';
 import { Fx } from '../fx';
 import { clock, Herd, sight, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
+import { aheadFor, crowded, pixelsPerUnit, steady } from '../lod';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
 import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
@@ -56,8 +57,12 @@ const DUCK_SCALE = [0.6, 2.9];
 const enclosed = (kind: LeapKind): boolean => kind === 'tube' || kind === 'pipes';
 /** Las Tuberías, in shares of the way: spinning in, gone down the last stretch, and popping out in three lots. */
 const SPUN = 0.2, GONE = 0.81, FIRST_POP = 0.84, POP_GAP = 0.05, POP = 0.035;
-/** Beyond this distance ahead of the flock, the Grime switches to its low-poly model. */
-const FAR = 25;
+/** Beyond this distance ahead of the flock, the Grime leaves no wake. */
+const WAKE = 25;
+/** Height of a Grime, and below how many pixels of it on screen it takes the lower model, and the speck. */
+const GRIME_TALL = 0.9, FAR_PX = 30, FAR_PX_FEW = 25, SPECK_PX = 20;
+/** Up to this many of a herd are looked at one by one; so is any herd shown huge, in pixels per unit. */
+const FEW_DUCKS = 24, FEW_GRIME = 12, HUGE = 110;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
 const SLOW = 0.45, SLOW_SECONDS = 0.7;
 /** How much of the distance a wide screen gives back facing a boss, or he is small with water to spare. */
@@ -66,9 +71,6 @@ const WIDE_CLOSER = 0.25;
 const WIDE_BACK = 1.5;
 /** How far round the camera swings during a leap, in radians from dead behind. */
 const SWING = 1.25;
-
-/** Past this many, nobody looks at them one by one. A margin keeps the choice from flickering. */
-const crowded = (was: boolean, n: number, from: number): boolean => n > (was ? from * 0.85 : from);
 
 /** What someone else may add to the channel: it can have the herds, and take the flock off the water. */
 export interface AsideScene {
@@ -116,6 +118,11 @@ export class GameView {
   /** The Grime of the level in the water: a world may bring its own models for a kind. */
   private nearGrime: Herd[] = [];
   private farGrime: Herd[] = [];
+  private readonly specks: Herd[];
+  private speckGrime: Herd[] = [];
+  /** Past these distances ahead, the lower model and the speck. */
+  private farFrom = 25;
+  private speckFrom = 45;
   private readonly brutes: Herd;
   private readonly drops: Herd;
   /** The one big duck of the wardrobe. */
@@ -198,19 +205,26 @@ export class GameView {
     this.skin = mate;
     this.mates = herd(this.duck(mate), 140);
     this.model = herd(this.duck('classic'), 1);
-    this.kings = later(['patosaurio', mate], 100);
+    this.kings = later(['patosaurio', mate, 'game'], 100);
     this.sleepers = [later(['sleeper', 'classic'], 200), later(['sleeper', mate], 80)];
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
     this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900, true, this.grimy));
     this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false, this.grimy));
-    this.brutes = later(['grime', 'gunk', 'hero'], 6, true, this.grimy);
+    this.specks = KINDS.map((_, i) => herd(new BufferGeometry(), i ? 420 : 1500, false, this.grimy));
+    this.brutes = later(['grime', 'gunk', 'big'], 6, true, this.grimy);
     this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
     this.lighten(this.ducks, 'mid', ['duck', 'classic', 'mid']);
     this.lighten(this.ducks, 'low', ['duck', 'classic', 'far']);
+    this.lighten(this.mates, 'mid', ['duck', mate, 'mid']);
     this.lighten(this.mates, 'low', ['duck', mate, 'far']);
+    this.lighten(this.kings, 'low', ['patosaurio', mate, 'far']);
+    this.lighten(this.brutes, 'mid', ['grime', 'gunk', 'mid']);
     KINDS.forEach((k, i) => {
       this.lighten(this.near[i]!, 'mid', ['grime', k, 'mid']);
-      this.lighten(this.near[i]!, 'low', ['grime', k, 'far']);
+      // The speck also throws the shadow of the near crowd: it only needs an outline.
+      const speck = this.specks[i]!;
+      speck.mesh.visible = false;
+      this.forge.order(['grime', k, 'speck'], (g) => { speck.shape(g); this.near[i]!.lighter('low', g); });
     });
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
@@ -233,8 +247,8 @@ export class GameView {
   }
 
   private herds(): Herd[] {
-    const own = Object.values(this.scenes?.kinds ?? {}).flatMap((k) => [k!.near, k!.far]);
-    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, ...own, this.brutes, this.drops, this.model];
+    const own = Object.values(this.scenes?.kinds ?? {}).flatMap((k) => [k!.near, k!.far, k!.speck]);
+    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, ...this.specks, ...own, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -249,9 +263,11 @@ export class GameView {
     if (skin === this.skin) return;
     this.skin = skin;
     this.mates.shape(this.duck(skin));
-    this.forge.order(['patosaurio', skin], (g) => this.kings.shape(g));
+    this.forge.order(['patosaurio', skin, 'game'], (g) => this.kings.shape(g));
     this.forge.order(['sleeper', skin], (g) => this.sleepers[1].shape(g));
+    this.lighten(this.mates, 'mid', ['duck', skin, 'mid']);
     this.lighten(this.mates, 'low', ['duck', skin, 'far']);
+    this.lighten(this.kings, 'low', ['patosaurio', skin, 'far']);
   }
 
   /** Put one duck centre stage for the wardrobe, or go back to the flock. */
@@ -339,7 +355,8 @@ export class GameView {
     this.things.bath = this.scenes?.bath;
     this.nearGrime = this.near.map((h, kind) => this.scenes?.kinds?.[kind]?.near ?? h);
     this.farGrime = this.far.map((h, kind) => this.scenes?.kinds?.[kind]?.far ?? h);
-    for (const h of [...this.near, ...this.far, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
+    this.speckGrime = this.specks.map((h, kind) => this.scenes?.kinds?.[kind]?.speck ?? h);
+    for (const h of [...this.near, ...this.far, ...this.specks, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
       if (other.boss) other.boss.group.visible = false;
@@ -804,6 +821,7 @@ export class GameView {
     this.debris.update(dt);
 
     const shownGhosts = this.shownGhosts(game);
+    this.levels(s);
     for (const h of this.herds()) h.begin();
     if (this.shown) this.drawModel(s);
     else {
@@ -824,9 +842,11 @@ export class GameView {
       this.aside!.draw(aside);
     }
     this.falls.update(s, dt, this.fx, this.seaY);
-    this.ducks.light = crowded(this.ducks.light, this.ducks.size, 70);
-    const grime = this.near.reduce((n, h) => n + h.size, 0), heavy = crowded(this.near[0]!.light, grime, 130);
-    for (const h of this.near) h.light = heavy;
+    // The full models only where they can be seen: a handful, the menu, or whatever stands huge on screen.
+    const huge = pixelsPerUnit(this.stage.gl.domElement.height, this.stage.camera.fov, this.stage.camera.position.distanceTo(this.look)) > HUGE;
+    this.ducks.light = this.mates.light = !showcase && !huge && crowded(this.ducks.light, this.ducks.size + this.mates.size, FEW_DUCKS);
+    const grime = this.nearGrime.reduce((n, h) => n + h.size, 0), heavy = !huge && crowded(this.near[0]!.light, grime, FEW_GRIME);
+    for (const h of [...this.near, ...this.nearGrime]) h.light = heavy;
     for (const h of this.herds()) {
       h.commit();
       h.mesh.visible = h.mesh.count > 0;
@@ -884,6 +904,21 @@ export class GameView {
     this.labels.end(dt, camera);
     if (render) { this.stage.gl.info.reset(); this.stage.render(-s, dt); }
     else this.stage.update(-s, dt);
+  }
+
+  /** Where the Grime changes model, from how big it shows through the camera of the last frame. */
+  private levels(s: number): void {
+    const camera = this.stage.camera, height = this.stage.gl.domElement.height;
+    const up = camera.position.y - this.camY, back = camera.position.z + s;
+    const few = !this.near[0]!.light;
+    const far = aheadFor(few ? FAR_PX_FEW : FAR_PX, GRIME_TALL, height, camera.fov, up, back);
+    this.farFrom = steady(this.farFrom, far);
+    this.speckFrom = steady(this.speckFrom, Math.max(far + 8, aheadFor(SPECK_PX, GRIME_TALL, height, camera.fov, up, back)));
+  }
+
+  /** The model for a Grime of this kind that far ahead. */
+  private grimeHerd(kind: number, ahead: number): Herd {
+    return (ahead > this.speckFrom ? this.speckGrime : ahead > this.farFrom ? this.farGrime : this.nearGrime)[kind]!;
   }
 
   /** Words over the head of the boss. */
@@ -1116,6 +1151,7 @@ export class GameView {
     const e = game.enemies, time = this.time, heard = game.bodies.role.subarray(0, game.bodies.count).includes(3), here = this.at(s);
     const middle = here.x;
     this.whistle.begin(heard, fx + here.x, here.y, -s, game.time, this.reducedMotion, fx, (ahead) => ({ x: this.at(s + ahead).x - middle, half: edgeAt(game.narrows, s + ahead) + 0.3 }));
+    let biggest = Infinity;
     for (let i = 0; i < e.high; i++) {
       if (!e.alive[i]) continue;
       const es = e.ps[i]! + (e.s[i]! - e.ps[i]!) * alpha, ahead = es - s;
@@ -1128,6 +1164,7 @@ export class GameView {
       // They look at the flock as it closes in: their faces carry the comedy.
       const yaw = Math.max(-0.8, Math.min(0.8, Math.atan2(fx + o.x - x, Math.max(2, ahead)))) + Math.sin(p) * 0.18;
       if (kind === K_BRUTE) {
+        biggest = Math.min(biggest, ahead);
         const target = bruteScale(e.hp[i]!), shown = this.bruteShown.get(i) ?? target;
         const scale = shown + (target - shown) * 0.2;
         this.bruteShown.set(i, scale);
@@ -1137,8 +1174,7 @@ export class GameView {
         continue;
       }
       const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
-      // A heavy crowd goes low poly a little sooner.
-      const herd = ahead > (this.near[0]!.light ? FAR - 5 : FAR) ? this.farGrime[kind]! : this.nearGrime[kind]!;
+      const herd = this.grimeHerd(kind, ahead);
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
       // Within reach of a whistle they skid: rocked back on their heels, shaking, hands over their ears.
@@ -1146,12 +1182,13 @@ export class GameView {
       const lean = scared ? -0.45 : 0, shake = scared && !this.reducedMotion ? Math.sin(time * 30 + p) * 0.14 : 0;
       const high = scared ? 0 : ball ? hop * 0.85 : hop * (moving ? 0.22 : 0.06), tall = scared ? 0.82 : ball ? 0.7 + hop * 0.42 : 0.9 + hop * 0.2;
       herd.put(x, y + high, z, yaw, lean, scared ? shake : Math.sin(beat) * (ball ? 0.3 : 0.12), size * (ball ? 1.16 - hop * 0.2 : 1), size * tall, e.flash[i]! * (this.reducedMotion ? 0 : 0.7));
-      if (moving && ahead < FAR && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
+      if (moving && ahead < WAKE && (i + this.frameCount) % 9 === 0) this.stage.field.foam(x, z, 0.45, 0.07);
       // Every other one wears the face: all of them would be a wall of eyes.
       if (scared && i % 2 === 0) this.whistle.scare(x, y + size * 0.52, z + size * 0.5, size * 1.15);
       // The wake of the skid, thrown up in front of the flock's side of it.
       if (scared && (i + this.frameCount) % 17 === 0) this.stage.field.foam(x, z - 0.4, 0.3, 0.09);
     }
+    this.brutes.light = biggest > this.farFrom;
     this.whistle.commit();
   }
 
@@ -1168,7 +1205,7 @@ export class GameView {
         const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
         // Scenery until it is real: the low model, and half the crowd when it is far off.
         if ((passed || ahead > 40) && m.phase < Math.PI) continue;
-        this.farGrime[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
+        (ahead > this.speckFrom ? this.speckGrime : this.farGrime)[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }
       for (const b of g.brutes) {
         if (b.s - s < -12 || b.s - s > 70) continue;

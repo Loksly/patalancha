@@ -1,17 +1,22 @@
-import { BoxGeometry, CapsuleGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, CapsuleGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, PlaneGeometry, Matrix4, SphereGeometry, TorusGeometry, Euler, Quaternion, Vector3 } from 'three';
 import { SKINS, type SkinId } from '../store/catalog';
 import { blend, capsule, carve, ellipsoid, flatBottom, fuse, join, mirrorX, roundBox, sculpt, sphere, tinted, type Sdf } from './sculpt';
 
-/** `mid` is for a crowd too big to look at one by one: it keeps the whole face. */
-export type Lod = 'hero' | 'game' | 'mid' | 'far';
-const CELL: Record<Lod, number> = { hero: 0.045, game: 0.105, mid: 0.135, far: 0.17 };
-const SEG: Record<Lod, number> = { hero: 20, game: 10, mid: 7, far: 6 };
+/**
+ * `big` is for what stands tall on screen in play; `mid` for a crowd too big to look at one by one, with
+ * the whole face; `far` for half that size; and `speck` for a dot that only has to keep shape and eyes.
+ */
+export type Lod = 'hero' | 'big' | 'game' | 'mid' | 'far' | 'speck';
+const CELL: Record<Lod, number> = { hero: 0.045, big: 0.065, game: 0.105, mid: 0.135, far: 0.17, speck: 0.19 };
+const SEG: Record<Lod, number> = { hero: 20, big: 14, game: 10, mid: 6, far: 5, speck: 4 };
+/** Triangles a sculpture is thinned down to, in the light models. */
+type Budget = Partial<Record<Lod, number>>;
 
 export const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz));
 
-const ball = (r: number, color: number, m: Matrix4, seg: number) =>
-  tinted(new SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.7))), color, m);
+const ball = (r: number, color: number, m: Matrix4, seg: number, rows = Math.max(4, Math.round(seg * 0.7))) =>
+  tinted(new SphereGeometry(r, seg, rows), color, m);
 
 export type { SkinId };
 export { SKINS };
@@ -48,19 +53,21 @@ export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxe
   body = flatBottom(body, 0.03, 0.12);
   const wide = cheering ? 0.95 : 0.75;
   const parts: BufferGeometry[] = [
-    sculpt(body, { bounds: [-wide, -0.1, -0.75, wide, 1.42, 0.95], cell, color: pal.body, ao: 0.6 }),
+    sculpt(body, { bounds: [-wide, -0.1, -0.75, wide, 1.42, 0.95], cell, color: pal.body, ao: 0.6, tris: ({ mid: 320, far: 160 } as Budget)[lod] }),
   ];
   const beak = join(
     ellipsoid(0, 0.885, -0.6, 0.19, 0.055, 0.17, 0.22),
     ellipsoid(0, 0.82, -0.57, 0.14, 0.045, 0.13, -0.1), 0.025,
   );
   parts.push(sculpt(beak, {
-    bounds: [-0.3, 0.65, -0.9, 0.3, 1.05, -0.3], cell: lod === 'hero' ? 0.026 : lod === 'game' ? 0.06 : lod === 'mid' ? 0.072 : 0.09, color: pal.beak, ao: 0.4,
+    bounds: [-0.3, 0.65, -0.9, 0.3, 1.05, -0.3], cell: lod === 'hero' ? 0.026 : lod === 'game' ? 0.06 : lod === 'mid' ? 0.066 : 0.08, color: pal.beak, ao: 0.4,
+    tris: ({ mid: 72, far: 36 } as Budget)[lod],
   }));
   if (relaxed) for (const s of [-1, 1]) parts.push(tinted(new TorusGeometry(0.075, 0.022, 5, 10, Math.PI), 0x15131f, place(s * 0.165, 0.985, -0.55, -0.15, s * -0.35)));
   else if (lod !== 'far') for (const s of [-1, 1]) {
     parts.push(ball(0.078, 0x15131f, place(s * 0.165, 1.0, -0.505, 0, 0, 0, 0.8, 1.15, 0.6), seg));
-    parts.push(ball(0.026, 0xffffff, place(s * 0.165 + 0.022, 1.035, -0.553), Math.max(5, seg >> 1)));
+    const glint = place(s * 0.165 + 0.022, 1.035, -0.553);
+    parts.push(lod === 'mid' ? ball(0.028, 0xffffff, glint, 4, 2) : ball(0.026, 0xffffff, glint, Math.max(5, seg >> 1)));
   }
   parts.push(...accessories(skin, seg, cell));
   return fuse(...parts);
@@ -157,8 +164,14 @@ const CROWN_LIFT: Partial<Record<SkinId, number>> = { pirate: 0.3, viking: 0.16,
  * The patosaurio, our own boss: not a duckling made bigger but a broad, proud bird, chest out, wings like
  * fists on hips, a determined frown and a crown. Its head sits where a duck's does, so every skin fits.
  */
-export function patosaurioGeometry(skin: SkinId = 'classic'): BufferGeometry {
-  const pal = SKIN_PALETTE[skin], cell = 0.062, seg = 14;
+export function patosaurioGeometry(skin: SkinId = 'classic', lod: 'hero' | 'game' | 'far' = 'hero'): BufferGeometry {
+  const pal = SKIN_PALETTE[skin];
+  const { cell, seg, capeCell, beakCell, collar } = {
+    hero: { cell: 0.062, seg: 14, capeCell: 0.05, beakCell: 0.036, collar: [8, 28] },
+    game: { cell: 0.086, seg: 10, capeCell: 0.07, beakCell: 0.05, collar: [6, 18] },
+    far: { cell: 0.13, seg: 5, capeCell: 0.1, beakCell: 0.07, collar: [4, 10] },
+  }[lod];
+  const low = lod === 'far';
   let body = blend(0.2,
     ellipsoid(0, 0.33, 0.1, 0.48, 0.36, 0.54),
     ellipsoid(0, 0.46, -0.2, 0.4, 0.34, 0.33),
@@ -176,20 +189,20 @@ export function patosaurioGeometry(skin: SkinId = 'classic'): BufferGeometry {
   const under = body;
   const cape: Sdf = (x, y, z) => Math.max(under(x, y, z) - 0.055, -0.1 - z, 0.34 + Math.abs(x) * 0.25 - y, z - 0.58);
   const parts: BufferGeometry[] = [
-    sculpt(body, { bounds: [-0.85, -0.1, -0.75, 0.85, 1.42, 0.95], cell, color: pal.body, ao: 0.65 }),
-    sculpt(cape, { bounds: [-0.75, 0.25, -0.2, 0.75, 1.0, 0.7], cell: 0.05, color: 0xd91f3d, ao: 0.3 }),
-    tinted(new TorusGeometry(0.3, 0.06, 8, 28), 0xffc21a, place(0, 0.69, -0.18, Math.PI / 2 - 0.3)),
-    sculpt(beak, { bounds: [-0.34, 0.62, -0.95, 0.34, 1.05, -0.3], cell: 0.036, color: pal.beak, ao: 0.4 }),
+    sculpt(body, { bounds: [-0.85, -0.1, -0.75, 0.85, 1.42, 0.95], cell, color: pal.body, ao: 0.65, tris: low ? 400 : undefined }),
+    sculpt(cape, { bounds: [-0.75, 0.25, -0.2, 0.75, 1.0, 0.7], cell: capeCell, color: 0xd91f3d, ao: 0.3, tris: low ? 130 : undefined }),
+    tinted(new TorusGeometry(0.3, 0.06, collar[0], collar[1]), 0xffc21a, place(0, 0.69, -0.18, Math.PI / 2 - 0.3)),
+    sculpt(beak, { bounds: [-0.34, 0.62, -0.95, 0.34, 1.05, -0.3], cell: beakCell, color: pal.beak, ao: 0.4, tris: low ? 50 : undefined }),
   ];
   // Dark skins need a pale frown to show it.
   const brow = skin === 'ninja' ? 0xf3f6ff : 0x4a2608;
   for (const s of [-1, 1]) {
     parts.push(ball(0.08, 0x15131f, place(s * 0.165, 0.995, -0.525, 0, 0, 0, 0.82, 1.05, 0.6), seg));
-    parts.push(ball(0.027, 0xffffff, place(s * 0.165 + 0.022, 1.025, -0.575), 8));
+    if (!low) parts.push(ball(0.027, 0xffffff, place(s * 0.165 + 0.022, 1.025, -0.575), lod === 'hero' ? 8 : 6));
     parts.push(tinted(new BoxGeometry(0.25, 0.07, 0.09), brow, place(s * 0.16, 1.1, -0.545, -0.3, s * -0.3, s * 0.42)));
   }
   parts.push(...accessories(skin, seg, cell));
-  const crown = crownGeometry();
+  const crown = crownGeometry(lod);
   // A size up from its head, about the point where it sits.
   crown.translate(0, -1.25, 0.23).scale(1.25, 1.25, 1.25).translate(0, 1.25 + (CROWN_LIFT[skin] ?? 0), -0.23);
   parts.push(crown);
@@ -226,16 +239,21 @@ export function roleGeometry(role: RoleModel, lod: Lod = 'game'): BufferGeometry
 }
 
 /** Gold crown of a patosaurio. The red velvet at its foot is what sets the gold off from a yellow head. */
-export function crownGeometry(): BufferGeometry {
+export function crownGeometry(lod: 'hero' | 'game' | 'far' = 'hero'): BufferGeometry {
+  const d = {
+    hero: { band: 20, hem: [8, 24], tip: 8, pearl: [7, 5], gem: [8, 6] },
+    game: { band: 12, hem: [5, 14], tip: 6, pearl: [6, 4], gem: [6, 4] },
+    far: { band: 8, hem: [3, 8], tip: 4, pearl: [4, 2], gem: [4, 2] },
+  }[lod];
   const around = (n: number, r: number, f: (x: number, z: number, i: number) => BufferGeometry) =>
     Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return f(Math.cos(a) * r, -0.23 + Math.sin(a) * r, i); });
   return fuse(
-    tinted(new CylinderGeometry(0.29, 0.25, 0.17, 20, 1, true), 0xffc400, place(0, 1.33, -0.23)),
-    tinted(new CylinderGeometry(0.25, 0.29, 0.17, 20, 1, true), 0xffc400, place(0, 1.33, -0.23, Math.PI)),
-    tinted(new TorusGeometry(0.265, 0.04, 8, 24), 0xd91f3d, place(0, 1.25, -0.23, Math.PI / 2)),
-    ...around(5, 0.26, (x, z) => tinted(new ConeGeometry(0.09, 0.26, 8), 0xffc400, place(x, 1.53, z))),
-    ...around(5, 0.26, (x, z) => ball(0.05, 0xffffff, place(x, 1.67, z), 7)),
-    ...around(5, 0.285, (x, z, i) => ball(0.055, i % 2 ? 0x1d6bff : 0xe5203c, place(x, 1.33, z), 8)));
+    tinted(new CylinderGeometry(0.29, 0.25, 0.17, d.band, 1, true), 0xffc400, place(0, 1.33, -0.23)),
+    tinted(new CylinderGeometry(0.25, 0.29, 0.17, d.band, 1, true), 0xffc400, place(0, 1.33, -0.23, Math.PI)),
+    tinted(new TorusGeometry(0.265, 0.04, d.hem[0], d.hem[1]), 0xd91f3d, place(0, 1.25, -0.23, Math.PI / 2)),
+    ...around(5, 0.26, (x, z) => tinted(new ConeGeometry(0.09, 0.26, d.tip), 0xffc400, place(x, 1.53, z))),
+    ...around(5, 0.26, (x, z) => ball(0.05, 0xffffff, place(x, 1.67, z), d.pearl[0]!, d.pearl[1])),
+    ...around(5, 0.285, (x, z, i) => ball(0.055, i % 2 ? 0x1d6bff : 0xe5203c, place(x, 1.33, z), d.gem[0]!, d.gem[1])));
 }
 
 export type GrimeKind = 'gunk' | 'fluff' | 'crust' | 'mold';
@@ -251,34 +269,45 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game', spore
   };
   const face = (y: number, z: number, s: number, brow: number): BufferGeometry[] => {
     const out: BufferGeometry[] = [];
+    // Flat eyes and brows are all a speck can show, and it always faces whoever looks.
+    if (lod === 'speck') {
+      for (const k of [-1, 1]) out.push(
+        tinted(new CircleGeometry(0.16 * s, 6), 0xffffff, place(k * 0.165 * s, y, z + 0.105 * s)),
+        tinted(new CircleGeometry(0.085 * s, 4), 0x1a1020, place(k * 0.14 * s, y - 0.01, z + 0.12 * s)),
+        tinted(new PlaneGeometry(0.29 * s, 0.085 * s), brow, place(k * 0.17 * s, y + 0.14 * s, z + 0.13 * s, 0, 0, k * 0.42)));
+      return out;
+    }
+    const [white, pupil, mouth] = lod === 'far' ? [[5, 3], [4, 2], [4, 2]] : lod === 'mid' ? [[6, 4], [5, 2], [6, 3]]
+      : [[seg, Math.round(seg * 0.7)], [Math.max(6, seg >> 1), Math.max(4, Math.round(Math.max(6, seg >> 1) * 0.7))], [seg, Math.round(seg * 0.7)]];
     for (const k of [-1, 1]) {
-      out.push(ball(0.15 * s, 0xffffff, place(k * 0.155 * s, y, z, 0, 0, 0, 1, 1.1, 0.7), seg));
-      if (lod !== 'far') out.push(ball(0.068 * s, 0x1a1020, place(k * 0.13 * s, y - 0.01, z + 0.095 * s, 0, 0, 0, 1, 1.1, 0.5), Math.max(6, seg >> 1)));
+      out.push(ball(0.15 * s, 0xffffff, place(k * 0.155 * s, y, z, 0, 0, 0, 1, 1.1, 0.7), white![0]!, white![1]));
+      out.push(ball(0.068 * s, 0x1a1020, place(k * 0.13 * s, y - 0.01, z + 0.095 * s, 0, 0, 0, 1, 1.1, 0.5), pupil![0]!, pupil![1]));
       out.push(tinted(new BoxGeometry(0.27 * s, 0.075 * s, 0.1 * s), brow, place(k * 0.165 * s, y + 0.13 * s, z + 0.07 * s, 0, 0, k * 0.42)));
     }
-    if (lod !== 'far') {
-      out.push(ball(0.13 * s, 0x2a0d2e, place(0, y - 0.24 * s, z + 0.035 * s, 0, 0, 0, 1.25, 0.62, 0.5), seg));
-      for (const k of [-1, 1]) out.push(tinted(new ConeGeometry(0.035 * s, 0.085 * s, 4), 0xfff6d8, place(k * 0.075 * s, y - 0.2 * s, z + 0.1 * s, Math.PI)));
-    }
+    out.push(ball(0.13 * s, 0x2a0d2e, place(0, y - 0.24 * s, z + 0.035 * s, 0, 0, 0, 1.25, 0.62, 0.5), mouth![0]!, mouth![1]));
+    if (lod !== 'far') for (const k of [-1, 1]) out.push(tinted(new ConeGeometry(0.035 * s, 0.085 * s, 4), 0xfff6d8, place(k * 0.075 * s, y - 0.2 * s, z + 0.1 * s, Math.PI)));
     return out;
   };
   if (kind === 'fluff') {
     // A ball of scourer fluff: a round heart wrapped in springy curls, big eyed and more cheeky than cross.
-    const curls = lod === 'far' ? 6 : lod === 'mid' ? 10 : 14;
+    const curls = lod === 'speck' ? 7 : lod === 'far' ? 6 : lod === 'mid' ? 8 : 14;
     const loops = [...Array(curls)].map((_, i) => {
       // Spread evenly over the ball, leaving the face clear.
       const up = 1 - (2 * (i + 0.5)) / curls, ring = Math.sqrt(1 - up * up), turn = i * 2.39996;
       const x = Math.cos(turn) * ring, z = Math.sin(turn) * ring, front = z > 0.55 && Math.abs(up) < 0.6;
       const r = front ? 0.47 : 0.38, tint = [0xe4dcfa, 0xcfc6ee, 0xb4dcf4][i % 3]!;
-      return front ? null : tinted(new TorusGeometry(0.15, 0.035, 3, lod === 'far' ? 6 : 8), tint,
+      if (front) return null;
+      // Too small for a spring to read: a knot of fluff does.
+      if (lod === 'speck') return ball(0.17, tint, place(x * r, 0.48 + up * r, z * r), 4, 2);
+      return tinted(new TorusGeometry(0.15, lod === 'far' ? 0.05 : 0.035, 3, lod === 'far' ? 4 : lod === 'mid' ? 5 : 8), tint,
         place(x * r, 0.48 + up * r, z * r, turn * 1.7, Math.atan2(x, z) + 0.7, up));
     }).filter((loop): loop is BufferGeometry => !!loop);
     // Coarser than the rest of the Grime: they come by the hundred and the curls hide the heart.
     return fuse(
-      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xe4dcfa, 0.95), ao: 0.4 }),
+      sculpt(sphere(0, 0.48, 0, 0.4), { bounds: [-0.55, -0.05, -0.55, 0.55, 1.05, 0.55], cell: cell * 1.35, color: gradient(0xd9d2f5, 0x9c93c4, 0xe4dcfa, 0.95), ao: 0.4, tris: ({ mid: 80, far: 40, speck: 20 } as Budget)[lod] }),
       ...loops,
       // A tuft on top, which is what bounces in one's eye.
-      tinted(new TorusGeometry(0.11, 0.028, 3, 8), 0xe4dcfa, place(0.03, 0.98, 0, 0, 0.6, 0.3)),
+      ...(lod === 'speck' ? [] : [tinted(new TorusGeometry(0.11, 0.028, 3, lod === 'far' ? 4 : lod === 'mid' ? 6 : 8), 0xe4dcfa, place(0.03, 0.98, 0, 0, 0.6, 0.3))]),
       ...face(0.56, 0.34, 1.12, 0x6a5f9a));
   }
   if (kind === 'crust') {
@@ -287,18 +316,18 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game', spore
       return ellipsoid(Math.cos(a) * 0.42, h, Math.sin(a) * 0.36 - 0.06, 0.26, 0.2, 0.26, a, a * 0.7);
     });
     return fuse(
-      sculpt(flatBottom(blend(0.04, ellipsoid(0, 0.48, 0, 0.5, 0.5, 0.44), ...rocks), 0, 0.05), { bounds: [-0.95, -0.1, -0.95, 0.95, 1.2, 0.9], cell, color: gradient(0xa5673a, 0x5c3424, 0xd9a066, 1), ao: 0.8 }),
+      sculpt(flatBottom(blend(0.04, ellipsoid(0, 0.48, 0, 0.5, 0.5, 0.44), ...rocks), 0, 0.05), { bounds: [-0.95, -0.1, -0.95, 0.95, 1.2, 0.9], cell, color: gradient(0xa5673a, 0x5c3424, 0xd9a066, 1), ao: 0.8, tris: ({ mid: 230, far: 110, speck: 56 } as Budget)[lod] }),
       ...face(0.62, 0.42, 1.1, 0x3d2016));
   }
   if (kind === 'mold') {
     const caps = [[-0.26, 0.86, -0.06, 0.22], [0.24, 0.98, -0.1, 0.27], [0.02, 0.8, -0.3, 0.2]] as const;
     return fuse(
       sculpt(flatBottom(blend(0.16, ellipsoid(0, 0.4, 0, 0.44, 0.38, 0.4), ellipsoid(0, 0.06, 0, 0.6, 0.1, 0.55), ...caps.map(([x, y, z]) => capsule([x * 0.6, 0.5, z * 0.6], [x, y, z], 0.08))), 0, 0.05),
-        { bounds: [-0.8, -0.1, -0.8, 0.8, 1.15, 0.8], cell, color: spore ? gradient(0xa42bd6, 0x4b1690, 0xff5fd2, 0.9) : gradient(0x3fae6b, 0x1c5a4e, 0x9be36a, 0.9), ao: 0.7 }),
+        { bounds: [-0.8, -0.1, -0.8, 0.8, 1.15, 0.8], cell, color: spore ? gradient(0xa42bd6, 0x4b1690, 0xff5fd2, 0.9) : gradient(0x3fae6b, 0x1c5a4e, 0x9be36a, 0.9), ao: 0.7, tris: ({ mid: 110, far: 56, speck: 28 } as Budget)[lod] }),
       // The hats are bigger down there, to be told from the Pringue at a glance.
-      ...caps.map(([x, y, z, size]) => { const r = spore ? size * 1.35 : size; return sculpt(flatBottom(ellipsoid(x, y, z, r, r * 0.8, r), y, 0.05), { bounds: [x - 0.5, y - 0.15, z - 0.5, x + 0.5, y + 0.5, z + 0.5], cell: cell * 0.8, color: spore ? 0xff7058 : 0xff5f7a, ao: 0.3 }); }),
-      ...caps.flatMap(([x, y, z, size]) => {
-        const r = spore ? size * 1.35 : size, dot = (dx: number, dy: number, dz: number, k: number) => ball(r * k, 0xffffff, place(x + r * dx, y + r * dy, z + r * dz, 0, 0, 0, 1, 0.5, 1), 6);
+      ...caps.map(([x, y, z, size]) => { const r = spore ? size * 1.35 : size; return sculpt(flatBottom(ellipsoid(x, y, z, r, r * 0.8, r), y, 0.05), { bounds: [x - 0.5, y - 0.15, z - 0.5, x + 0.5, y + 0.5, z + 0.5], cell: cell * 0.8, color: spore ? 0xff7058 : 0xff5f7a, ao: 0.3, tris: ({ mid: 40, far: 24, speck: 12 } as Budget)[lod] }); }),
+      ...(lod === 'speck' ? [] : caps).flatMap(([x, y, z, size]) => {
+        const r = spore ? size * 1.35 : size, dot = (dx: number, dy: number, dz: number, k: number) => ball(r * k, 0xffffff, place(x + r * dx, y + r * dy, z + r * dz, 0, 0, 0, 1, 0.5, 1), ...((lod === 'mid' || lod === 'far' ? [4, 2] : [6, 4]) as [number, number]));
         return spore && lod !== 'far' ? [dot(0.2, 0.72, 0.3, 0.26), dot(-0.55, 0.5, 0.35, 0.17), dot(0.6, 0.45, -0.2, 0.17)] : [dot(0.2, 0.7, 0.3, 0.25)];
       }),
       ...face(0.46, 0.33, 1, spore ? 0x2f0d5a : 0x123d35));
@@ -309,7 +338,7 @@ export function grimeGeometry(kind: GrimeKind = 'gunk', lod: Lod = 'game', spore
     capsule([0.32, 0.5, 0], [0.55, 0.62, 0.12], 0.1, 0.075), capsule([-0.34, 0.42, 0], [-0.55, 0.3, 0.16], 0.1, 0.08),
   );
   return fuse(
-    sculpt(flatBottom(goo, 0, 0.06), { bounds: [-0.85, -0.1, -0.8, 0.85, 1.3, 0.8], cell, color: gradient(0xa42bd6, 0x4b1690, 0xff5fd2, 1.05), ao: 0.7 }),
+    sculpt(flatBottom(goo, 0, 0.06), { bounds: [-0.85, -0.1, -0.8, 0.85, 1.3, 0.8], cell, color: gradient(0xa42bd6, 0x4b1690, 0xff5fd2, 1.05), ao: 0.7, tris: ({ mid: 230, far: 110, speck: 56 } as Budget)[lod] }),
     ...face(0.55, 0.31, 1.08, 0x2f0d5a));
 }
 
@@ -318,7 +347,7 @@ export function bathBombGeometry(a: number, b: number, lod: Lod = 'game'): Buffe
   const ca = new Color(a), cb = new Color(b), white = new Color(0xffffff);
   const shape = join(sphere(0, 0.85, 0, 0.8), ellipsoid(0, 0.85, 0, 0.92, 0.07, 0.92), 0.08);
   return sculpt(shape, {
-    bounds: [-1.1, -0.1, -1.1, 1.1, 1.8, 1.1], cell: CELL[lod] * 1.1, ao: 0.5,
+    bounds: [-1.1, -0.1, -1.1, 1.1, 1.8, 1.1], cell: (lod === 'far' ? 0.17 : CELL[lod]) * 1.1, ao: 0.5,
     color: (x, y, z, out) => {
       const swirl = Math.sin(Math.atan2(z, x) * 3 + y * 5.5);
       out.copy(ca).lerp(cb, swirl > 0 ? 1 : 0);
