@@ -3,7 +3,7 @@ import '@fontsource/lilita-one';
 import { Color, Mesh, Vector3 } from 'three';
 import { bossGeometry, type BossId } from './render/bosses';
 import { decorGeometry } from './render/decor';
-import { Fx, POWDER } from './render/fx';
+import { dropGeometry, Fx, POWDER } from './render/fx';
 import { gateMesh } from './render/gate';
 import { clock, Herd, toyMaterial } from './render/materials';
 import { bathBombGeometry, duckGeometry, grimeGeometry, SKINS, type GrimeKind } from './render/models';
@@ -21,7 +21,7 @@ if (shot === 'battle') {
   const foam = decorGeometry('foam');
   for (const [k, c, x, z, s, r] of [['soap', 0xff9ccf, -14, -14, 1, 0.5], ['sponge', 0xffd23c, 15, -22, 1, -0.4], ['bottle', 0xff7a3d, -15, -42, 1.1, 0.3], ['ring', 0xff4f6e, 13.5, -2, 1, 0], ['bottle', 0x7b6cff, 17, -50, 1.1, -0.3], ['soap', 0x9be36a, 15, -72, 1.2, 1]] as const) add(decorGeometry(k, c), x, -9, z, s, r);
   for (let i = 0; i < 26; i++) add(foam, (i % 2 ? 1 : -1) * (9 + rand() * 18), -9.2, 10 - i * 4.4, 0.5 + rand() * 0.9, rand() * 6);
-  const flock = new Herd(duckGeometry('classic'), rubber, 200), mates = new Herd(duckGeometry('pirate'), rubber, 200), gunk = new Herd(grimeGeometry('gunk'), rubber, 1500), crust = new Herd(grimeGeometry('crust'), rubber, 60), drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 400, false);
+  const flock = new Herd(duckGeometry('classic'), rubber, 200), mates = new Herd(duckGeometry('pirate'), rubber, 200), gunk = new Herd(grimeGeometry('gunk'), rubber, 1500), crust = new Herd(grimeGeometry('crust'), rubber, 60), drops = new Herd(dropGeometry(), toyMaterial({ bleed: 0.9 }), 400, false);
   scene.add(flock.mesh, mates.mesh, gunk.mesh, crust.mesh, drops.mesh);
   for (let i = 0; i < 9; i++) { const g = gateMesh('+1', 'good', 3.2, rubber); g.position.set(-2.75, 0, -5.5 - i * 4.2); scene.add(g); }
   const bad = gateMesh('×3', 'power', 4.6, rubber, 2.3); bad.position.set(-2.6, 0, -47); scene.add(bad);

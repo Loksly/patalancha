@@ -1,7 +1,8 @@
 /** One stretch of inflatable channel: water and two rims, cut to a range of `s` and bent along a fork. */
-import { AdditiveBlending, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Shape, Vector4, type BufferGeometry, type IUniform, type Texture } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Vector4, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, BRANCH3, type Piece } from './game/track';
+import { flare } from './materials';
 import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
 
 export interface ChannelUniforms {
@@ -63,6 +64,8 @@ export class Channel {
   readonly water: WaterMaterial;
   private readonly stripes = { cA: { value: new Color() }, cB: { value: new Color() }, uLanes: { value: 0 }, uCopper: { value: 0 }, uFront: laneFront };
   private readonly rims: Mesh;
+  /** The rows of the rims that this stretch is made of. */
+  private rows: [number, number] = [0, ROWS];
 
   constructor(look: ChannelLook, shapes: { surface: BufferGeometry; rims: BufferGeometry }, cells: Texture, field: WaterField) {
     this.water = waterMaterial(cells, look.water, field, this.uniforms);
@@ -77,6 +80,8 @@ export class Channel {
     this.rims.castShadow = this.rims.receiveShadow = true;
     this.rims.customDepthMaterial = this.rimShadow(look.water.halfWidth.toFixed(2));
     this.rims.frustumCulled = false;
+    // The geometry is shared: each stretch asks for its own share just before it is drawn.
+    this.rims.onBeforeRender = this.rims.onBeforeShadow = () => shapes.rims.setDrawRange(this.rows[0] * ROW, (this.rows[1] - this.rows[0]) * ROW);
     this.group.add(surface, this.rims);
     this.group.visible = false;
   }
@@ -97,6 +102,9 @@ export class Channel {
     u.uBend.value.set(p.bend, p.s0, p.s1, BEND);
     u.uSibling.value = p.sibling;
     this.group.position.set(p.x, p.y, this.group.position.z);
+    // Its ends, counted in rows from the near end of the geometry, which lies `BEHIND` the flock at `s`.
+    const row = (at: number) => Math.max(0, Math.min(ROWS, ((at - s + BEHIND) * ROWS) / LENGTH));
+    this.rows = [Math.floor(row(p.from)), Math.ceil(row(p.to))];
     // A branch casts none, as it has always been; nor does a stretch beyond the reach of the shadow map need to pay for the pass.
     this.rims.castShadow = !p.bend && !p.sibling && p.from < s + 24;
   }
@@ -146,6 +154,7 @@ export class Channel {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (uCopper > .5) metalnessFactor = .6;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += laneLight;\nif (laneCore > 0.) totalEmissiveRadiance += mix(diffuseColor.rgb * 6., vec3(1.), .8) * laneCore * smoothstep(.62, .97, saturate(dot(normal, normalize(vViewPosition)))) * 1.15;')
         .replace('#include <normal_fragment_maps>', 'float sg = fract(vW.z / 1.6) - .5; normal = normalize(normal + (viewMatrix * vec4(0., 0., sg * abs(sg) * 1.5, 0.)).xyz);');
+      flare(p);
     };
     m.customProgramCacheKey = () => 'rim';
     return m;
@@ -153,8 +162,8 @@ export class Channel {
 }
 
 /** The varyings, or attributes, that stand in for one stretch's uniforms when all of them are drawn at once. */
-const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform (?!vec4 uPinch)[^;]*;/g, '')
-  .replace('float bendX', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendX`);
+export const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform (?!vec4 uPinch)[^;]*;/g, '')
+  .replace('float bendT', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendT`);
 
 /**
  * Added light round the lane floats: a reflection on the water beside them and a halo on the far side.
@@ -209,16 +218,34 @@ export class LaneHalos {
   }
 }
 
-/** Geometry shared by every stretch: 150 long, from 130 ahead of where it is placed to 20 behind. */
+/** Every stretch is as long as this, from `BEHIND` the place where it is put to 130 ahead. */
+const LENGTH = 150, BEHIND = 20;
+/** Rims are cut in this many rows along, and this many sides round. */
+const ROWS = 100, SIDES = 14;
+/** Indices of one row of both rims. */
+const ROW = 2 * SIDES * 6;
+
+/** Both inflatable edges as round tubes, stored row by row so that a stretch can draw only its own. */
+function rimShapes(halfWidth: number): BufferGeometry {
+  const position: number[] = [], normal: number[] = [], index: number[] = [];
+  for (let i = 0; i <= ROWS; i++) for (const side of [1, -1]) for (let j = 0; j < SIDES; j++) {
+    const a = (j / SIDES) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a);
+    position.push(side * (halfWidth + 0.52) + x * 0.62, 0.12 + y * 0.62, BEHIND - (i * LENGTH) / ROWS);
+    normal.push(x, y, 0);
+  }
+  for (let i = 0; i < ROWS; i++) for (let side = 0; side < 2; side++) for (let j = 0; j < SIDES; j++) {
+    const at = (row: number, k: number) => (row * 2 + side) * SIDES + (k % SIDES);
+    index.push(at(i, j), at(i + 1, j), at(i, j + 1), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1));
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/** Geometry shared by every stretch. */
 export function channelShapes(halfWidth: number): { surface: BufferGeometry; rims: BufferGeometry } {
-  const surface = new PlaneGeometry(halfWidth * 2 + 0.3, 150, 1, 150).rotateX(-Math.PI / 2).translate(0, 0, -55);
-  const sides = [1, -1].map((side) => {
-    const s = new Shape();
-    s.absarc(halfWidth + 0.52, 0.12, 0.62, 0, Math.PI * 2, false);
-    const g = new ExtrudeGeometry(s, { depth: 150, steps: 100, bevelEnabled: false, curveSegments: 16 });
-    g.translate(0, 0, -130);
-    if (side < 0) g.rotateZ(Math.PI).translate(0, 0.24, 0);
-    return g;
-  });
-  return { surface, rims: mergeGeometries(sides)! };
+  const surface = new PlaneGeometry(halfWidth * 2 + 0.3, LENGTH, 1, LENGTH).rotateX(-Math.PI / 2).translate(0, 0, BEHIND - LENGTH / 2);
+  return { surface, rims: rimShapes(halfWidth) };
 }

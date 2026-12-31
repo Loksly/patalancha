@@ -163,6 +163,7 @@ export class App {
     this.booted = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
       try {
         this.view = new GameView(canvas, overlay, this.quality.level, this.store.profile.skin);
+        this.view.busy = () => this.mode === 'play';
       } catch (e) {
         // Nothing else can run without it, so nothing else is told that the view is there.
         console.error(e);

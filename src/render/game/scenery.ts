@@ -11,11 +11,15 @@ export class Scenery {
   private readonly foam: Herd;
   private readonly props: Herd[];
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
-    const later = (recipe: Recipe, material: MeshStandardMaterial, capacity: number) => forge.later(new Herd(new BufferGeometry(), material, capacity, false), recipe);
+    const later = (recipe: Recipe, material: MeshStandardMaterial, capacity: number) => {
+      const herd = forge.later(new Herd(new BufferGeometry(), material, capacity, false), recipe);
+      herd.culled = true;
+      return herd;
+    };
     // The mounds are matte and dimmed: ducks and Grime must own the contrast.
-    this.foam = later(['decor', 'foam', 0xffffff], toyMaterial({ roughness: 0.75, rim: 0.1, bleed: 0.08 }), 70);
+    this.foam = later(['decor', 'foam', 0xffffff, 'far'], toyMaterial({ roughness: 0.75, rim: 0.1, bleed: 0.08 }), 70);
     this.props = ([['soap', 0xff9ccf], ['sponge', 0xffd23c], ['bottle', 0xff7a3d], ['ring', 0xff4f6e], ['bottle', 0x7b6cff], ['soap', 0x9be36a]] as const)
-      .map(([kind, color]) => later(['decor', kind, color], rubber, 8));
+      .map(([kind, color]) => later(['decor', kind, color, 'far'], rubber, 8));
     this.group.add(this.foam.mesh, ...this.props.map((p) => p.mesh));
   }
 

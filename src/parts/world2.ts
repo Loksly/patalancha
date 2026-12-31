@@ -1,4 +1,5 @@
 /** La Cocina's share: the table and what stands on it, the spoons, the lemon of the final dish, the fireducks' bombs and Chef Grasa. */
+import '../render/shapes/islets';
 import '../render/shapes/boss';
 import '../render/shapes/kitchen';
 import { Catapults } from '../render/game/catapults';

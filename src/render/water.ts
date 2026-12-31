@@ -9,7 +9,7 @@ import {
   Scene, ShaderMaterial, Texture, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget, ZeroFactor, type WebGLRenderer,
 } from 'three';
 import { CHANNEL_GLSL, CHANNEL_VERTEX, channelUniforms, type ChannelUniforms } from './channel';
-import { clock } from './materials';
+import { clock, flare } from './materials';
 
 /** R: distance to cell borders, G: distance to cell centre, B and A: soft noise. Tiles seamlessly. */
 export function bakeCells(size = 256, cells = 9): DataTexture {
@@ -202,6 +202,7 @@ export function waterMaterial(cells: Texture, look: WaterLook, field?: WaterFiel
         vec3 wn = normalize(vec3(n1.x * .5 * (1. - wFoam * .6), 1., n1.y * .5 * (1. - wFoam * .6)));
         normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(uGlow, wField.rgb + .15, clamp(dye * 1.2, 0., 1.)) * wLines * (1. - wFoam) * uLines * (1. - uCalm * smoothstep(-2., 5., -vW.z - uFocus));\ntotalEmissiveRadiance += diffuseColor.rgb * uShine;');
+    flare(s, true);
   };
   m.customProgramCacheKey = () => `water-${field ? 1 : 0}${bends ? 1 : 0}`;
   return m;

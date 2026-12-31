@@ -2,10 +2,10 @@
 import { BufferGeometry, Color } from 'three';
 import { K_MOLD } from '../sim/pools';
 import { Herd } from '../render/materials';
+import '../render/shapes/islets';
 import '../render/shapes/clog';
 import { ClogShow } from '../render/game/clogShow';
 import { SEWER, Sewer } from '../render/game/sewer';
-import { stoneIslet } from '../render/sewerDecor';
 import type { WorldPart } from '../render/game/worlds';
 
 export const part: WorldPart = {
@@ -15,15 +15,16 @@ export const part: WorldPart = {
     // Green would not show on this water: here the Moho is violet, like the rest, under coral hats.
     const near = forge.later(new Herd(new BufferGeometry(), sewer.grime, 320), ['spore', 'game']);
     const far = forge.later(new Herd(new BufferGeometry(), sewer.grime, 420, false), ['spore', 'far']);
-    sewer.group.add(near.mesh, far.mesh);
+    const speck = forge.later(new Herd(new BufferGeometry(), sewer.grime, 420, false), ['spore', 'speck']);
+    sewer.group.add(near.mesh, far.mesh, speck.mesh);
     return {
       groups: [sewer.group],
       look: SEWER,
       grime: sewer.grime,
-      kinds: { [K_MOLD]: { near, far, splat: new Color(0xc24bff) } },
+      kinds: { [K_MOLD]: { near, far, speck, splat: new Color(0xc24bff) } },
       bath: sewer.bath,
       soakLift: sewer.lift,
-      islet: stoneIslet,
+      islet: 'stone',
       show: (on) => { sewer.group.visible = on; },
       lips: (lips, at) => sewer.pipework.set(lips, at),
       update: (game, time, seaY, at, arriving, fx, { s, portrait, calm, endless }) =>

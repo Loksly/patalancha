@@ -1,7 +1,51 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, type IUniform } from 'three';
+import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, Frustum, Sphere, Vector3, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 
 export const clock: IUniform<number> = { value: 0 };
+
+/** The two latest explosions: where, and their colour times what is left of their strength. */
+export const blasts = { at: { value: [new Vector3(), new Vector3()] }, light: { value: [new Color(0), new Color(0)] } };
+
+// A point light's diffuse part and nothing else, with its reach of 26 and decay of 1.6. It costs nothing between blasts.
+const BLAST_GLSL = `
+  uniform vec3 uBlastAt[2], uBlastLight[2];
+  vec3 blastLight(vec3 p, vec3 n) {
+    vec3 sum = vec3(0.);
+    if (dot(uBlastLight[0] + uBlastLight[1], vec3(1.)) < .01) return sum;
+    for (int i = 0; i < 2; i++) {
+      vec3 l = (viewMatrix * vec4(uBlastAt[i], 1.)).xyz - p; float d = max(length(l), .05), w = saturate(1. - pow(d / 26., 4.));
+      sum += uBlastLight[i] * (w * w / pow(d, 1.6) * saturate(dot(n, l / d)));
+    }
+    return sum * RECIPROCAL_PI;
+  }`;
+
+/**
+ * Lets a lit material glow with the explosions near it. By vertex, unless its mesh is too coarse for
+ * that (the water, a tablecloth). Call it after any other change to the end of the fragment shader.
+ */
+export function flare(s: WebGLProgramParametersWithUniforms, perPixel = false): void {
+  s.uniforms.uBlastAt = blasts.at;
+  s.uniforms.uBlastLight = blasts.light;
+  let glow = 'blastLight(-vViewPosition, normal)';
+  if (!perPixel) {
+    glow = 'vBlast';
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBlast;${BLAST_GLSL}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBlast = blastLight(mvPosition.xyz, normalize(transformedNormal));');
+  }
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${perPixel ? BLAST_GLSL : 'varying vec3 vBlast;'}`)
+    .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * ${glow};\n#include <opaque_fragment>`);
+}
+
+/** `flare` for a material with no shader changes of its own. */
+export function flared<M extends Material>(m: M): M {
+  m.onBeforeCompile = (s) => flare(s);
+  m.customProgramCacheKey = () => 'flared';
+  return m;
+}
+
+/** What the camera sees this frame, for the herds that are `culled` by it. */
+export const sight = new Frustum();
+const ball = new Sphere();
 
 /**
  * How the Grime is dressed for its toughness, by the life each one is born with: the violet of always,
@@ -14,6 +58,7 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: o.roughness ?? 0.26, metalness: o.metalness ?? 0 });
   const rim = (o.rim ?? 0.6).toFixed(3), bleed = (o.bleed ?? 0.26).toFixed(3);
   m.onBeforeCompile = (s) => {
+    flare(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING
@@ -79,6 +124,8 @@ export class Herd {
   private low?: BufferGeometry;
   private ranges: Record<'full' | 'mid' | 'low', [number, number]> = { full: [0, Infinity], mid: [0, Infinity], low: [0, Infinity] };
   private lightly = false;
+  /** Leave out what the camera cannot see: for still things strewn around that cast no shadow. */
+  culled = false;
   constructor(geometry: BufferGeometry, material: MeshStandardMaterial, readonly capacity: number, shadows = true) {
     this.flash = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     this.flash.setUsage(DynamicDrawUsage);
@@ -137,12 +184,23 @@ export class Herd {
   get size(): number { return this.n; }
   /** Yaw/pitch/roll in radians; `sy` squashes or stretches vertically. */
   put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy = s, flash = 0, shade = 1): void {
-    if (this.n >= this.capacity) return;
+    if (this.n >= this.capacity || (this.culled && !this.seen(x, y, z, Math.max(s, sy)))) return;
     writeMatrix(this.mesh.instanceMatrix.array, this.n * 16, x, y, z, yaw, pitch, roll, s, sy);
     (this.flash.array as Float32Array)[this.n] = flash;
     const c = this.mesh.instanceColor!.array as Float32Array;
     c[this.n * 3] = c[this.n * 3 + 1] = c[this.n * 3 + 2] = shade;
     this.n++;
+  }
+  /** Whether any of it, put there, would show: by a ball round the model that holds however it is turned. */
+  private seen(x: number, y: number, z: number, s: number): boolean {
+    const g = this.mesh.geometry, at = this.mesh.parent?.position;
+    if (!g.boundingSphere) {
+      if (!g.getAttribute('position')) return false;
+      g.computeBoundingSphere();
+    }
+    ball.center.set(x + (at?.x ?? 0), y + (at?.y ?? 0), z + (at?.z ?? 0));
+    ball.radius = (g.boundingSphere!.radius + g.boundingSphere!.center.length()) * s;
+    return sight.intersectsSphere(ball);
   }
   /** Colour the instance just put (it multiplies the model's own colours). */
   tint(r: number, g: number, b: number): void {

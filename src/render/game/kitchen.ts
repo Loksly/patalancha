@@ -2,7 +2,7 @@
 import { BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial } from 'three';
 import type { Forge } from '../forge';
 import type { KitchenKind } from '../kitchenDecor';
-import { Herd } from '../materials';
+import { flare, Herd } from '../materials';
 import { KITCHEN } from '../stage';
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -32,6 +32,7 @@ function cloth(): MeshStandardMaterial {
         diffuseColor.rgb = mix(vec3(.66, .43, .24), vec3(.30, .045, .025), check);
         float weave = sin(vCloth.x * 9.) * sin(vCloth.y * 9.);
         diffuseColor.rgb *= 1. + weave * .05 * (1. - min(1., fwidth(vCloth.x) * 4.));`);
+    flare(s, true);
   };
   m.customProgramCacheKey = () => 'cloth';
   return m;
@@ -84,7 +85,11 @@ export class Kitchen {
   private readonly small: Herd[];
 
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
-    const later = ([kind, color]: readonly [KitchenKind, number, number], capacity: number) => forge.later(new Herd(new BufferGeometry(), rubber, capacity, false), ['kitchen', kind, color]);
+    const later = ([kind, color]: readonly [KitchenKind, number, number], capacity: number) => {
+      const herd = forge.later(new Herd(new BufferGeometry(), rubber, capacity, false), ['kitchen', kind, color]);
+      herd.culled = true;
+      return herd;
+    };
     this.table = new Mesh(new PlaneGeometry(520, FAR * 2).rotateX(-Math.PI / 2), cloth());
     this.table.receiveShadow = true;
     this.big = BIG.map((b) => later(b, 8));

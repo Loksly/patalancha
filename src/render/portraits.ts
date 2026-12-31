@@ -71,7 +71,7 @@ const THINGS: Record<string, { recipe: Recipe; yaw?: number; pitch?: number; tig
   ring: { recipe: ['decor', 'ring', 0xff4f6e], pitch: 0.75, tight: 0.78 },
   magenta: { recipe: ['decor', 'ring', 0xff2fc4], pitch: 0.75, tight: 0.78 },
   foam: { recipe: ['decor', 'foam', 0xffffff], pitch: 0.55, tight: 0.72 },
-  bomb: { recipe: ['bathbomb'], tight: 0.82 },
+  bomb: { recipe: ['bathbomb', 0x12c8ff, 0xffffff], tight: 0.82 },
   duckling: { recipe: ['duck', 'classic', 'hero'], yaw: duckShot(0.7), tight: 0.82 },
   toybox: { recipe: ['toybox'], pitch: 0.4, tight: 0.85 },
   lemon: { recipe: ['journey', 'lemon'], tight: 0.85 }, mug: { recipe: ['journey', 'mug'], yaw: -0.3 }, pot: { recipe: ['journey', 'pot'], pitch: 0.45, tight: 0.85 },
