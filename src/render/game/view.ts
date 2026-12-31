@@ -17,6 +17,7 @@ import { Fx } from '../fx';
 import { clock, Herd, sight, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import { aheadFor, crowded, pixelsPerUnit, steady } from '../lod';
+import { pickOf, thinned, thinning } from '../thin';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
 import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
@@ -61,6 +62,10 @@ const SPUN = 0.2, GONE = 0.81, FIRST_POP = 0.84, POP_GAP = 0.05, POP = 0.035;
 const WAKE = 25;
 /** Height of a Grime, and below how many pixels of it on screen it takes the lower model, and the speck. */
 const GRIME_TALL = 0.9, FAR_PX = 30, FAR_PX_FEW = 25, SPECK_PX = 20;
+/** Third of a crowd that is only scenery, and how much bigger each of them is drawn. */
+const GHOST_KEEP = 1 / 3, GHOST_BIG = 1.35;
+/** How far the flock swims past a fork while the path not taken thins out. */
+const GHOST_FADE = 8;
 /** Up to this many of a herd are looked at one by one; so is any herd shown huge, in pixels per unit. */
 const FEW_DUCKS = 24, FEW_GRIME = 12, HUGE = 110;
 /** Share of normal speed, and for how long, as the flock tips over a lip. */
@@ -123,6 +128,8 @@ export class GameView {
   /** Past these distances ahead, the lower model and the speck. */
   private farFrom = 25;
   private speckFrom = 45;
+  /** How far the flock was when each fork was chosen. */
+  private readonly forkedAt = new Map<number, number>();
   private readonly brutes: Herd;
   private readonly drops: Herd;
   /** The one big duck of the wardrobe. */
@@ -356,6 +363,7 @@ export class GameView {
     this.nearGrime = this.near.map((h, kind) => this.scenes?.kinds?.[kind]?.near ?? h);
     this.farGrime = this.far.map((h, kind) => this.scenes?.kinds?.[kind]?.far ?? h);
     this.speckGrime = this.specks.map((h, kind) => this.scenes?.kinds?.[kind]?.speck ?? h);
+    this.forkedAt.clear();
     for (const h of [...this.near, ...this.far, ...this.specks, this.brutes]) h.mesh.material = this.scenes?.grime ?? this.grimy;
     for (const other of this.worlds.values()) {
       other.scenery?.show(other === world);
@@ -764,6 +772,7 @@ export class GameView {
         }
         break;
       case Ev.Fork:
+        this.forkedAt.set(e.id, game.flock.s);
         this.forks.choose(e.id, e.a);
         this.relay(game);
         break;
@@ -1173,7 +1182,9 @@ export class GameView {
         if (moving && this.frameCount % 4 === 0) this.stage.field.foam(x, z, scale * 0.9, 0.12);
         continue;
       }
-      const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5)));
+      const thin = thinned(thinning(ahead), pickOf(p));
+      if (!thin) continue;
+      const size = GRIME_SCALE[kind]! * (0.9 + 0.2 * Math.abs(Math.sin(p * 5))) * thin;
       const herd = this.grimeHerd(kind, ahead);
       // Fluff is a ball that bounces: it flies high and lands flat.
       const ball = kind === K_FLUFF && moving && !this.reducedMotion;
@@ -1197,14 +1208,16 @@ export class GameView {
   private drawGhosts(shown: readonly (Ghost & Shown)[], s: number, gone: number): void {
     const time = this.time;
     for (const g of shown) {
-      // Left behind for good, a path only needs to look busy: half its crowd will do.
-      const passed = this.game!.choices[g.fork] !== undefined;
+      // Left behind for good, a path only needs to look busy: a third of its crowd, a size up.
+      const chosen = this.game!.choices[g.fork] === undefined ? 0 : smooth((s - (this.forkedAt.get(g.fork) ?? -1e9)) / GHOST_FADE);
       for (const m of g.grime) {
         const ahead = m.s - s;
         if (ahead < -12 || ahead > 70 || m.s < gone) continue;
-        const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5)));
-        // Scenery until it is real: the low model, and half the crowd when it is far off.
-        if ((passed || ahead > 40) && m.phase < Math.PI) continue;
+        // Scenery until it is real.
+        const pick = pickOf(m.phase), real = thinned(thinning(ahead), pick);
+        const thin = real + (thinned(1, pick, GHOST_KEEP, GHOST_BIG) - real) * chosen;
+        if (!thin) continue;
+        const o = g.at(m.s), hop = Math.abs(Math.sin(time * 3 + m.phase * 3)), size = GRIME_SCALE[m.kind]! * (0.9 + 0.2 * Math.abs(Math.sin(m.phase * 5))) * thin;
         (ahead > this.speckFrom ? this.speckGrime : this.farGrime)[m.kind]!.put(m.x + o.x, o.y + hop * 0.06, -m.s, Math.sin(m.phase) * 0.18, 0, 0, size, size * (0.9 + hop * 0.2));
       }
       for (const b of g.brutes) {
