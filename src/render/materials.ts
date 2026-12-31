@@ -1,7 +1,11 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, type IUniform } from 'three';
+import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, Frustum, Sphere, type IUniform } from 'three';
 
 export const clock: IUniform<number> = { value: 0 };
+
+/** What the camera sees this frame, for the herds that are `culled` by it. */
+export const sight = new Frustum();
+const ball = new Sphere();
 
 /**
  * How the Grime is dressed for its toughness, by the life each one is born with: the violet of always,
@@ -79,6 +83,8 @@ export class Herd {
   private low?: BufferGeometry;
   private ranges: Record<'full' | 'mid' | 'low', [number, number]> = { full: [0, Infinity], mid: [0, Infinity], low: [0, Infinity] };
   private lightly = false;
+  /** Leave out what the camera cannot see: for still things strewn around that cast no shadow. */
+  culled = false;
   constructor(geometry: BufferGeometry, material: MeshStandardMaterial, readonly capacity: number, shadows = true) {
     this.flash = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     this.flash.setUsage(DynamicDrawUsage);
@@ -137,12 +143,23 @@ export class Herd {
   get size(): number { return this.n; }
   /** Yaw/pitch/roll in radians; `sy` squashes or stretches vertically. */
   put(x: number, y: number, z: number, yaw: number, pitch: number, roll: number, s: number, sy = s, flash = 0, shade = 1): void {
-    if (this.n >= this.capacity) return;
+    if (this.n >= this.capacity || (this.culled && !this.seen(x, y, z, Math.max(s, sy)))) return;
     writeMatrix(this.mesh.instanceMatrix.array, this.n * 16, x, y, z, yaw, pitch, roll, s, sy);
     (this.flash.array as Float32Array)[this.n] = flash;
     const c = this.mesh.instanceColor!.array as Float32Array;
     c[this.n * 3] = c[this.n * 3 + 1] = c[this.n * 3 + 2] = shade;
     this.n++;
+  }
+  /** Whether any of it, put there, would show: by a ball round the model that holds however it is turned. */
+  private seen(x: number, y: number, z: number, s: number): boolean {
+    const g = this.mesh.geometry, at = this.mesh.parent?.position;
+    if (!g.boundingSphere) {
+      if (!g.getAttribute('position')) return false;
+      g.computeBoundingSphere();
+    }
+    ball.center.set(x + (at?.x ?? 0), y + (at?.y ?? 0), z + (at?.z ?? 0));
+    ball.radius = (g.boundingSphere!.radius + g.boundingSphere!.center.length()) * s;
+    return sight.intersectsSphere(ball);
   }
   /** Colour the instance just put (it multiplies the model's own colours). */
   tint(r: number, g: number, b: number): void {

@@ -84,7 +84,11 @@ export class Kitchen {
   private readonly small: Herd[];
 
   constructor(rubber: MeshStandardMaterial, forge: Forge) {
-    const later = ([kind, color]: readonly [KitchenKind, number, number], capacity: number) => forge.later(new Herd(new BufferGeometry(), rubber, capacity, false), ['kitchen', kind, color]);
+    const later = ([kind, color]: readonly [KitchenKind, number, number], capacity: number) => {
+      const herd = forge.later(new Herd(new BufferGeometry(), rubber, capacity, false), ['kitchen', kind, color]);
+      herd.culled = true;
+      return herd;
+    };
     this.table = new Mesh(new PlaneGeometry(520, FAR * 2).rotateX(-Math.PI / 2), cloth());
     this.table.receiveShadow = true;
     this.big = BIG.map((b) => later(b, 8));

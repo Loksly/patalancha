@@ -183,7 +183,7 @@ export class Poolside {
     // Dim bodies and a strong edge of their own colour: silhouettes that never compete with the ducks.
     const neon = toyMaterial({ roughness: 0.45, rim: 3.4, bleed: 0.06 }), lit = lamp();
     neon.color.setScalar(0.27);
-    const herd = (g: BufferGeometry, capacity: number, material = neon) => new Herd(g, material, capacity, false);
+    const herd = (g: BufferGeometry, capacity: number, material = neon) => Object.assign(new Herd(g, material, capacity, false), { culled: true });
     this.floats = [flamingo(), donut(0xff5cb8), mattress(), drinks(), donut(0x38d8e8)].map((g) => herd(g, 12));
     this.palms = herd(palm(), 16);
     this.palmLights = herd(palmBulbs(), 16, lit);

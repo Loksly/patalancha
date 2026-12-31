@@ -47,7 +47,7 @@ export interface WorldScenery {
   /** What the Grime is made of there, if not the usual rubber. */
   readonly grime?: MeshStandardMaterial;
   /** Kinds of Grime that look different there, by their number: models of its own and the colour they burst in. */
-  readonly kinds?: Readonly<Partial<Record<number, { near: Herd; far: Herd; splat: Color }>>>;
+  readonly kinds?: Readonly<Partial<Record<number, { near: Herd; far: Herd; speck: Herd; splat: Color }>>>;
   /** The pool of this world, and how far off the water it holds the ducks in it. */
   readonly bath?: (w: number, length: number) => Group;
   readonly soakLift?: { readonly value: number };

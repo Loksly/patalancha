@@ -15,12 +15,13 @@ export const part: WorldPart = {
     // Green would not show on this water: here the Moho is violet, like the rest, under coral hats.
     const near = forge.later(new Herd(new BufferGeometry(), sewer.grime, 320), ['spore', 'game']);
     const far = forge.later(new Herd(new BufferGeometry(), sewer.grime, 420, false), ['spore', 'far']);
-    sewer.group.add(near.mesh, far.mesh);
+    const speck = forge.later(new Herd(new BufferGeometry(), sewer.grime, 420, false), ['spore', 'speck']);
+    sewer.group.add(near.mesh, far.mesh, speck.mesh);
     return {
       groups: [sewer.group],
       look: SEWER,
       grime: sewer.grime,
-      kinds: { [K_MOLD]: { near, far, splat: new Color(0xc24bff) } },
+      kinds: { [K_MOLD]: { near, far, speck, splat: new Color(0xc24bff) } },
       bath: sewer.bath,
       soakLift: sewer.lift,
       islet: 'stone',

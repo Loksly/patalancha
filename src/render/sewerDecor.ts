@@ -13,7 +13,7 @@ const FLAT = Math.PI / 2;
 const tube = (points: [number, number, number][], radius: number, segments = 24, around = 8): BufferGeometry =>
   new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p))), segments, radius, around);
 const ball = (r: number, color: number, x: number, y: number, z: number, sx = 1, sy = sx, sz = sx): BufferGeometry =>
-  tinted(new SphereGeometry(r, 12, 9), color, place(x, y, z, 0, 0, 0, sx, sy, sz));
+  tinted(new SphereGeometry(r, 8, 5), color, place(x, y, z, 0, 0, 0, sx, sy, sz));
 const hash = (i: number, k: number): number => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 const BRICKS = [0x6a3390, 0x7c3ea4, 0x582a7c, 0x8a4aa8], MORTAR = 0x2a1248, COPPER = 0xc9763c, BRASS = 0xf0b060, DARK = 0x3a1c10;
@@ -46,8 +46,8 @@ export function arch(radius: number): BufferGeometry {
 /** A fat copper pipe that rises from the lake and turns its mouth towards whoever is coming. */
 export function pipeElbow(): BufferGeometry {
   const parts: BufferGeometry[] = [
-    tinted(tube([[0, 0, -2.6], [0, 6, -2.6], [0, 8.2, -2.1], [0, 9, -0.8], [0, 9, 0.6]], 1.35, 28, 14), COPPER),
-    tinted(new TorusGeometry(1.45, 0.3, 8, 20), BRASS, place(0, 9, 0.7)),
+    tinted(tube([[0, 0, -2.6], [0, 6, -2.6], [0, 8.2, -2.1], [0, 9, -0.8], [0, 9, 0.6]], 1.35, 16, 12), COPPER),
+    tinted(new TorusGeometry(1.45, 0.3, 5, 16), BRASS, place(0, 9, 0.7)),
     // The dark inside.
     tinted(new CircleGeometry(1.3, 20), 0x12061e, place(0, 9, 0.66)),
   ];
@@ -65,9 +65,9 @@ export function eyes(): BufferGeometry {
 /** The jet a pipe spits: a lime arc from a mouth at the origin down into the lake, `drop` below. */
 export function jet(drop = 9): BufferGeometry {
   const parts: BufferGeometry[] = [
-    tinted(tube([[0, 0, 0], [0, -0.3, 1.4], [0, -2, 2.6], [0, -5, 3.3], [0, -drop, 3.6]], 0.34, 24, 8), 0x8ce018),
-    tinted(tube([[0.35, 0.1, 0], [0.5, -0.5, 1.5], [0.35, -3, 3], [0.6, -drop, 3.9]], 0.14, 20, 5), 0xc8f860),
-    tinted(tube([[-0.3, 0, 0], [-0.45, -0.9, 1.6], [-0.3, -3.6, 2.8], [-0.55, -drop, 3.2]], 0.12, 20, 5), 0xc8f860),
+    tinted(tube([[0, 0, 0], [0, -0.3, 1.4], [0, -2, 2.6], [0, -5, 3.3], [0, -drop, 3.6]], 0.34, 14, 6), 0x8ce018),
+    tinted(tube([[0.35, 0.1, 0], [0.5, -0.5, 1.5], [0.35, -3, 3], [0.6, -drop, 3.9]], 0.14, 12, 4), 0xc8f860),
+    tinted(tube([[-0.3, 0, 0], [-0.45, -0.9, 1.6], [-0.3, -3.6, 2.8], [-0.55, -drop, 3.2]], 0.12, 12, 4), 0xc8f860),
   ];
   // Drops torn off it.
   for (let i = 1; i < 8; i++) parts.push(ball(0.12 + hash(i, 4) * 0.14, 0xc8f860, (hash(i, 6) - 0.5) * 1.4, -((i / 8) ** 2) * drop - 0.3, 1 + (i / 8) * 2.8 + hash(i, 7) * 0.5, 1, 1.5, 1));
@@ -78,10 +78,10 @@ export function jet(drop = 9): BufferGeometry {
 /** The stems of a clump of mushrooms; `shrooms` are the caps that go on them, x, height, z and size. */
 const CLUMP = [[0, 8.4, 0, 2.6], [2.6, 5.6, 1, 1.6], [-2.2, 4.4, 1.4, 1.25], [0.8, 3.2, 2.6, 0.9]] as const;
 export function stems(): BufferGeometry {
-  const parts: BufferGeometry[] = [tinted(new SphereGeometry(3.2, 16, 10, 0, Math.PI * 2, 0, FLAT), 0x3a1c60, place(0, -0.2, 0.6, 0, 0, 0, 1.25, 0.45, 1.1))];
+  const parts: BufferGeometry[] = [tinted(new SphereGeometry(3.2, 12, 5, 0, Math.PI * 2, 0, FLAT), 0x3a1c60, place(0, -0.2, 0.6, 0, 0, 0, 1.25, 0.45, 1.1))];
   for (const [x, h, z, r] of CLUMP) {
-    parts.push(tinted(tube([[x * 0.6, 0, z * 0.6], [x * 0.9, h * 0.5, z * 0.85], [x, h, z]], r * 0.24, 10, 8), 0xf4e4d0));
-    parts.push(tinted(new TorusGeometry(r * 0.32, r * 0.08, 5, 12), 0xd8b8e8, place(x, h - r * 0.55, z, FLAT)));
+    parts.push(tinted(tube([[x * 0.6, 0, z * 0.6], [x * 0.9, h * 0.5, z * 0.85], [x, h, z]], r * 0.24, 6, 6), 0xf4e4d0));
+    parts.push(tinted(new TorusGeometry(r * 0.32, r * 0.08, 3, 9), 0xd8b8e8, place(x, h - r * 0.55, z, FLAT)));
   }
   return fuse(...parts);
 }
@@ -90,8 +90,8 @@ export function caps(): BufferGeometry {
   const parts: BufferGeometry[] = [], colors = [0xff5a78, 0x30e0d8, 0xffa02c, 0xff5a78];
   for (const [n, [x, h, z, r]] of CLUMP.entries()) {
     const color = colors[n]!;
-    parts.push(tinted(new SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, FLAT), color, place(x, h - 0.15, z, 0, 0, 0, 1, 0.72, 1)));
-    parts.push(tinted(new CircleGeometry(r, 18), 0xffd8c0, place(x, h - 0.15, z, FLAT)));
+    parts.push(tinted(new SphereGeometry(r, 14, 6, 0, Math.PI * 2, 0, FLAT), color, place(x, h - 0.15, z, 0, 0, 0, 1, 0.72, 1)));
+    parts.push(tinted(new CircleGeometry(r, 14), 0xffd8c0, place(x, h - 0.15, z, FLAT)));
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4, up = 0.35 + hash(i, r) * 0.45;
       parts.push(ball(r * 0.13, 0xffffff, x + Math.cos(a) * Math.cos(up) * r, h - 0.15 + Math.sin(up) * r * 0.72, z + Math.sin(a) * Math.cos(up) * r, 1, 0.6, 1));
@@ -156,7 +156,7 @@ export function tuft(): BufferGeometry {
   const parts: BufferGeometry[] = [], colors = [0xff5a78, 0x30e0d8, 0xffa02c];
   for (const [n, [x, h, z, r]] of ([[-0.35, 1.3, -0.2, 0.95], [0.8, 0.8, 0.3, 0.65], [-0.1, 0.6, 0.85, 0.5]] as const).entries()) {
     parts.push(tinted(new CylinderGeometry(r * 0.18, r * 0.26, h, 8), 0xc8b4c0, place(x, h / 2, z)));
-    parts.push(tinted(new SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, FLAT), colors[n]!, place(x, h - 0.05, z, 0, 0, 0, 1, 0.72, 1)));
+    parts.push(tinted(new SphereGeometry(r, 10, 4, 0, Math.PI * 2, 0, FLAT), colors[n]!, place(x, h - 0.05, z, 0, 0, 0, 1, 0.72, 1)));
     for (let i = 0; i < 4; i++) parts.push(ball(r * 0.14, 0xffffff, x + Math.cos(i * 2.4) * r * 0.62, h - 0.05 + r * 0.55, z + Math.sin(i * 2.4) * r * 0.62, 1, 0.6, 1));
   }
   return fuse(...parts);
@@ -225,7 +225,7 @@ export function stoneIslet(): BufferGeometry {
     shape.bezierCurveTo(-w * 0.55, to, -w, to - 1, -w, mid);
     shape.bezierCurveTo(-w, mid - 2.4, -w * 0.5, from + 1.2, 0, from);
     // Drawn in (x, forward) and laid flat: forward becomes -z.
-    return new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 2, curveSegments: 16 }).rotateX(-FLAT);
+    return new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 1, curveSegments: 10 }).rotateX(-FLAT);
   };
   const parts = [
     tinted(slab(1.55, 0, 10.4, 0.3), COPPER, place(0, -0.1, 0)),
