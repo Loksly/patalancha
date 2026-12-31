@@ -1,6 +1,6 @@
 import { type Camera,
   Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedBufferGeometry, InstancedMesh, Mesh, MeshBasicMaterial,
-  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, RGBFormat, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -133,11 +133,14 @@ export class Stage {
     this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.dispose(); this.composer = undefined;
     if (this.quality !== 'high') return;
-    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 2 }));
+    // Neither the picture nor its halo needs alpha: where the chip can draw into it, a format half the size.
+    const small = this.gl.extensions.has('EXT_color_buffer_float'), pixel = small ? { format: RGBFormat, type: UnsignedInt101111Type } : { type: HalfFloatType };
+    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { ...pixel, samples: 2 }));
     const bloom = new UnrealBloomPass(new Vector2(w * dpr, h * dpr), 0.175, 0.15, 1.4);
     this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(bloom); this.composer.addPass(new OutputPass());
     // Adding a pass gives it the full size. The halo starts at a quarter of it (the pass halves what it is told), with a tighter radius to match.
     bloom.setSize(w * dpr / 2, h * dpr / 2);
+    for (const target of [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]) Object.assign(target.texture, pixel);
   }
   /**
    * Frames the lane whatever the screen shape: portrait looks down on it, landscape sits lower and wider.
