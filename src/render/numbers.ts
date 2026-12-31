@@ -18,7 +18,7 @@ const ROOM = 256;
 /** Where a glyph is in the picture, from 0 to 1, and its width there without the padding, in letter heights. */
 interface Glyph { u: number; w: number; wide: number }
 interface Line { glyphs: { glyph: Glyph; x: number }[]; scale: number }
-interface Written { line: Line; ink: Color; at: Matrix4 }
+interface Written { line: Line; ink: Color; at: Matrix4; shade: number }
 
 const WHITE = new Color(1, 1, 1);
 
@@ -32,6 +32,7 @@ export class Numbers {
   private n = 0;
   private readonly matrix = new Matrix4();
   private readonly inks = new Map<string, Color>();
+  private readonly shaded = new Color();
 
   constructor() {
     const canvas = document.createElement('canvas'), g = (this.pen = canvas.getContext('2d')!);
@@ -74,21 +75,21 @@ export class Numbers {
 
   begin(): void { this.written.length = 0; }
 
-  /** `at` is where the middle of it goes. */
-  put(text: string, ink: string, at: Matrix4): void {
+  /** `at` is where the middle of it goes; `shade` darkens it. */
+  put(text: string, ink: string, at: Matrix4, shade = 1): void {
     let color = this.inks.get(ink);
     if (!color) this.inks.set(ink, (color = new Color(ink)));
-    this.written.push({ line: this.lay(text), ink: color, at: at.clone() });
+    this.written.push({ line: this.lay(text), ink: color, at: at.clone(), shade });
   }
 
   commit(): void {
     this.n = 0;
     // The far ones first, or they would show through the near.
     this.written.sort((a, b) => a.at.elements[14]! - b.at.elements[14]!);
-    for (const { line, ink, at } of this.written) {
+    for (const { line, ink, at, shade } of this.written) {
       if (this.n + line.glyphs.length * 2 > ROOM) break;
       // All the outlines under all the fillings: letters stand closer than their outlines are wide.
-      for (const filling of [0, 1]) for (const { glyph, x } of line.glyphs) this.stamp(at, line.scale, glyph, x, filling, filling ? WHITE : ink);
+      for (const filling of [0, 1]) for (const { glyph, x } of line.glyphs) this.stamp(at, line.scale, glyph, x, filling, this.shaded.copy(filling ? WHITE : ink).multiplyScalar(shade));
     }
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;

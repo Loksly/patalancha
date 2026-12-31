@@ -155,7 +155,7 @@ export class RiverShow implements Aside {
     });
   }
 
-  draw({ game, s, time, dt, fx, ducks, mates, at, calm }: AsideScene): void {
+  draw({ game, s, time, dt, fx, ducks, mates, guide, at, calm }: AsideScene): void {
     // The gate that opened at the start stays until it is well behind.
     if (this.opening && s > 18) {
       this.opening = false;
@@ -189,6 +189,10 @@ export class RiverShow implements Aside {
       this.burst = 0.4;
       fx.bathBomb(o.x + (Math.random() - 0.5) * 9, z0 - Math.random() * 9, 2.2, Math.random() < 0.5 ? [0xffd23c, 0xfff0a0] : [0xff5fd2, 0xffd1f2]);
     }
+
+    // The guide stays in the water, and turns round to see them wave.
+    const gone = ease(Math.min(1, this.jump));
+    guide.put(o.x + game.flock.x * (1 - gone), this.water.position.y + 0.15 + Math.sin(time * 3.4) * 0.07, z0, gone * Math.PI + Math.sin(time * 1.3) * 0.2, 0, Math.sin(time * 2.6) * 0.06, 1.45);
 
     const columns = 4;
     this.from.forEach((start, i) => {

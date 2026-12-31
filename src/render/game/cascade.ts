@@ -111,12 +111,13 @@ export class Cascade {
 
   private surface(): number { return FLOOR + 0.35 + (TUB.height - 0.9) * this.level; }
 
-  update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd, kings: Herd): void {
+  update(game: Game, dt: number, time: number, fx: Fx, ducks: Herd, mates: Herd, kings: Herd, guide: Herd): void {
     this.group.visible = game.level.length - game.flock.s < 90;
     this.bath.float(this.water.scale.y, time);
     if (!this.active) return;
     this.time += dt;
     let landed = 0;
+    const first = this.jumpers.findIndex((j) => !j.big);
     for (const j of this.jumpers) if (j.landed) landed++;
     const goal = this.jumpers.length ? this.fill * (landed / this.jumpers.length) : 0;
     this.level += (goal - this.level) * Math.min(1, dt * 5);
@@ -160,6 +161,7 @@ export class Cascade {
         y = Math.abs(Math.sin(t * 12)) * 0.2;
       }
       if (j.big) kings.put(x + o.x, y + o.y, z, yaw, pitch * 0.2, 0, 1.7);
+      else if (i === first) guide.put(x + o.x, y + o.y + 0.1, z, yaw, pitch, 0, 1.3);
       else (i % 5 === 4 ? mates : ducks).put(x + o.x, y + o.y, z, yaw, pitch, 0, 0.62);
     });
   }
