@@ -23,6 +23,8 @@ export const bombPalette = (s: number): [number, number] => POWDER[Math.floor(s)
 
 export type Place = (s: number) => Offset;
 const HERE: Offset = { x: 0, y: 0 };
+/** How far ahead a gate starts to say whether it is the one. */
+const AIM_FROM = 30;
 const SOAP = 0xff9ccf;
 /** How many blocks, brushes and drains may be on screen at once. */
 const LOOSE = 128, DRAINS = 24;
@@ -53,6 +55,8 @@ export class Things {
   /** Seconds since a gate was used or a block was hit. */
   private readonly collapsed = new Map<Gate, number>();
   private readonly hit = new Map<Block, number>();
+  /** How much each gate near is shown as the one that would be crossed, or as the one that would not. */
+  private readonly aims = new Map<Gate, number>();
   private readonly geometry = new Map<string, BufferGeometry>();
   /** Set where the lane is not flat: where something `x` across it at `s` really sits. */
   wrap?: (s: number, x: number) => { x: number; y: number } | null;
@@ -94,6 +98,7 @@ export class Things {
     this.gates.clear();
     this.collapsed.clear();
     this.hit.clear();
+    this.aims.clear();
     this.charged.clear();
     this.world = game.level.world;
     // Built now, so nothing is sculpted in the middle of play.
@@ -187,6 +192,7 @@ export class Things {
     for (const node of this.nodes.values()) node.visible = false;
     for (const b of this.batches) b.begin();
     this.swirls.count = this.arrows.count = 0;
+    this.aim(game, dt);
     this.stock(game, at, s, time, dt, labels, camera, game);
     for (const g of ghosts) this.stock(g.stock, g.at, s, time, dt, labels, camera);
     this.paintAhead(s);
@@ -249,6 +255,20 @@ export class Things {
     return mesh;
   }
 
+  /** Which of the next gates the middle of the flock is heading for: that one lights up and the rest go dim. */
+  private aim(game: Game, dt: number): void {
+    const { x, s } = game.flock, ease = Math.min(1, dt * 14);
+    let row = s + AIM_FROM;
+    for (const gate of game.gates) if (!gate.used && gate.s > s && gate.s < row) row = gate.s;
+    const inside = (gate: Gate) => Math.abs(x - gate.x) <= gate.item.w / 2, next = game.gates.filter((gate) => !gate.used && gate.s === row);
+    const any = next.some(inside);
+    for (const gate of next) this.aims.set(gate, this.aims.get(gate) ?? 0);
+    for (const [gate, was] of this.aims) {
+      const to = gate.s !== row || gate.used ? 0 : inside(gate) ? 1 : any ? -1 : 0;
+      this.aims.set(gate, was + (to - was) * ease);
+    }
+  }
+
   /** Paints the pictures of the gates on their way, one a frame, before they are seen. */
   private paintAhead(s: number): void {
     for (; this.next < this.coming.length; this.next++) {
@@ -273,7 +293,7 @@ export class Things {
       }
       const o = at(gate.s);
       if (game && gate.item.charge && !gate.used) grow += this.kick(gate, dt);
-      if (grow > 0) this.gates.put(this.gateDraw(gate, grow, o));
+      if (grow > 0) this.gates.put({ ...this.gateDraw(gate, grow, o), aim: game && this.aims.get(gate) });
       if (game && gate.item.charge && !gate.used && ahead < 40) labels.tag(`charge${gate.item.s}:${gate.item.x}`, '▲', 'charge', gate.x + o.x, o.y + 2.75 + Math.sin(time * 6) * 0.12, -gate.s, camera);
     }
 

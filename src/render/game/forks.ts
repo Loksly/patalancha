@@ -4,6 +4,7 @@ import {
   type BufferGeometry, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
+import { wayAt } from '../../sim';
 import { BRANCH, BRANCH3 } from './track';
 import { place } from '../models';
 import type { Forge } from '../forge';
@@ -116,6 +117,8 @@ function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, S
 
 /** A board with its light: one halo behind it and one spilt on the water under it. */
 interface Board { group: Group; face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[]; stick: Mesh }
+/** How far ahead the boards start to say which way it would be. */
+const AIM_FROM = 34;
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 /** With three ways: how far apart the boards hang and how much smaller. */
 const APART3 = 3.25, BOARD3 = 0.68;
@@ -123,7 +126,7 @@ const APART3 = 3.25, BOARD3 = 0.68;
 /** Where the board of way `side` hangs, and where it drifts off to with its stretch of channel. */
 const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(side - 1) * APART3, (side - 1) * BRANCH3] : [side ? 3 : -3, side ? 3 + BRANCH : -3 - BRANCH]);
 
-interface Built { fork: ForkItem; boards: Board[]; posts?: InstancedMesh; chosen: number; since: number; lit: number }
+interface Built { fork: ForkItem; boards: Board[]; posts?: InstancedMesh; chosen: number; since: number; lit: number; /** How much each board is shown as the way that would be taken, or as one that would not. */ aims: number[] }
 
 export class Forks {
   readonly group = new Group();
@@ -196,7 +199,7 @@ export class Forks {
         b.group.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
         return b;
       });
-      return { fork, boards, posts, chosen: -1, since: 0, lit: 0 };
+      return { fork, boards, posts, chosen: -1, since: 0, lit: 0, aims: boards.map(() => 0) };
     });
   }
 
@@ -225,8 +228,8 @@ export class Forks {
     if (b) b.chosen = path;
   }
 
-  /** `y` is the height of the water at each fork; `night`, whether the lights are out. */
-  update(s: number, time: number, dt: number, y: (s: number) => number, night = false, calm = false): void {
+  /** `x` is where the middle of the flock swims; `y`, the height of the water at each fork; `night`, whether the lights are out. */
+  update(s: number, x: number, time: number, dt: number, y: (s: number) => number, night = false, calm = false): void {
     for (const b of this.built) {
       const near = b.fork.s - s < 75 && s - b.fork.s < 40;
       for (const { group } of b.boards) group.visible = near;
@@ -237,20 +240,22 @@ export class Forks {
       if (night && b.fork.s - s < STRIKE) b.lit += dt;
       // Both go dark as the flock passes, whichever it took.
       const on = night && b.lit > 0 ? strike(b.lit, calm) * (b.chosen < 0 ? 1 : Math.max(0, 1 - b.since / 0.4)) : 0;
-      for (const { face, glows } of b.boards) {
+      const now = b.chosen < 0 && b.fork.s - s < AIM_FROM ? wayAt(b.fork, x) : -1;
+      b.aims.forEach((was, side) => { b.aims[side] = was + ((now < 0 ? 0 : side === now ? 1 : -1) - was) * Math.min(1, dt * 12); });
+      b.boards.forEach(({ face, glows }, side) => {
         // Above the sheet of darkness, so that the board gives light of its own.
         face.renderOrder = night ? 11.5 : 0;
         if (night) face.material.color.lerpColors(UNLIT, WHITE, on);
-        else face.material.color.copy(WHITE);
+        else face.material.color.copy(WHITE).multiplyScalar(1 + Math.min(0, b.aims[side]!) * 0.5);
         for (const m of glows) { m.visible = on > 0; m.material.uniforms.uOn!.value = on * 0.75; }
-      }
+      });
       b.boards.forEach(({ group: g }, side) => {
         const taken = b.chosen === side, ways = b.fork.paths.length, [from, to] = hung(side, ways), small = ways === 3 ? BOARD3 : 1;
         // The board flown under pops away; the other drifts off with its side of the channel.
         const drift = b.chosen >= 0 && !taken ? Math.min(1, b.since / 2) : 0;
         g.position.x = from + (to - from) * drift * drift * (3 - 2 * drift);
         g.position.y = height + Math.sin(time * 2.4 + side * 2) * 0.08;
-        g.scale.setScalar(small * (taken ? Math.max(0.001, 1 - b.since * 4) : 1));
+        g.scale.setScalar(small * (1 + b.aims[side]! * (b.aims[side]! > 0 ? 0.16 : 0.1)) * (taken ? Math.max(0.001, 1 - b.since * 4) : 1));
         if (taken && b.since > 0.25) g.visible = false;
         if (b.posts) {
           g.updateMatrix();

@@ -39,8 +39,7 @@ export const SKIN_PALETTE: Record<SkinId, SkinPalette> = {
 
 /** The rubber duck. It looks towards -Z, the way the flock swims, and floats with y = 0 at the bottom. */
 /** `relaxed`: the eyes shut in two happy arcs, for the jacuzzi. */
-export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxed = false, cheering = false): BufferGeometry {
-  const pal = SKIN_PALETTE[skin];
+export function duckGeometry(skin: SkinId = 'classic', lod: Lod = 'game', relaxed = false, cheering = false, pal = SKIN_PALETTE[skin]): BufferGeometry {
   const cell = CELL[lod], seg = SEG[lod];
   let body = blend(0.2,
     ellipsoid(0, 0.33, 0.06, 0.47, 0.35, 0.56),
@@ -206,6 +205,22 @@ export function patosaurioGeometry(skin: SkinId = 'classic', lod: 'hero' | 'game
   // A size up from its head, about the point where it sits.
   crown.translate(0, -1.25, 0.23).scale(1.25, 1.25, 1.25).translate(0, 1.25 + (CROWN_LIFT[skin] ?? 0), -0.23);
   parts.push(crown);
+  return fuse(...parts);
+}
+
+/**
+ * The guide, who chooses for all: a white unicorn with its wings up, in a blue swimming ring. It is small and
+ * seen from behind, among yellow ducklings: the ring is what sets it apart from them, and the horn is not gold.
+ */
+export function guideGeometry(): BufferGeometry {
+  const parts = [duckGeometry('classic', 'game', false, true, { body: 0xffffff, beak: 0xff8b1f })];
+  parts.push(tinted(new ConeGeometry(0.13, 0.8, 10), 0xff3d8b, place(0, 1.6, -0.34, -0.12)));
+  [0xff4f97, 0xff9a1f, 0xffdf2e, 0x2fd07e, 0x2f9bff].forEach((c, i) => {
+    const a = 0.1 + i * 0.4;
+    parts.push(ball(0.13, c, place(0, 0.93 + Math.cos(a) * 0.36, -0.22 + Math.sin(a) * 0.38), 8));
+  });
+  const pieces = 8, turn = (Math.PI * 2) / pieces;
+  for (let i = 0; i < pieces; i++) parts.push(tinted(new TorusGeometry(0.68, 0.2, 8, 5, turn), i % 2 ? 0xffffff : 0x1450f0, new Matrix4().makeRotationX(Math.PI / 2).premultiply(new Matrix4().makeRotationY(i * turn)).premultiply(new Matrix4().makeTranslation(0, 0.2, 0.05))));
   return fuse(...parts);
 }
 

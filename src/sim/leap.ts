@@ -15,6 +15,12 @@ const PUSH_FROM = 7, ISLET = 1.6;
 export const ISLETS3 = 1.35;
 const ISLET3 = 0.9;
 
+/** Which way of a fork somebody at `x` would take. */
+export function wayAt(fork: ForkItem, x: number): number {
+  if (fork.paths.length === 3) return x < -ISLETS3 ? 0 : x > ISLETS3 ? 2 : 1;
+  return x < 0 ? 0 : Math.min(fork.paths.length - 1, 1);
+}
+
 /** A fork is decided by where the middle of the flock swims past its islet. */
 export function updateForks(g: Game): void {
   const fork = g.forks[g.choices.length];
@@ -32,8 +38,7 @@ export function updateForks(g: Game): void {
     if (Math.abs(f.x) < room) f.x = f.x >= 0 ? room : -room;
     return;
   }
-  if (fork.paths.length === 3) choosePath(g, fork, f.x < -ISLETS3 ? 0 : f.x > ISLETS3 ? 2 : 1);
-  else choosePath(g, fork, f.x < 0 ? 0 : Math.min(fork.paths.length - 1, 1));
+  choosePath(g, fork, wayAt(fork, f.x));
 }
 
 function choosePath(g: Game, fork: ForkItem, path: number): void {

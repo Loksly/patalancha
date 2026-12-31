@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, Ev, hashState, LANDING_RADIUS, LEAP_SPAN, step, type Game, type Input, type Item, type Level } from '../src/sim';
-import { brush, fork, gatePair, horde, add, sign, waterfall } from '../src/levels/helpers';
+import { createGame, Ev, hashState, LANDING_RADIUS, LEAP_SPAN, step, wayAt, type Game, type Input, type Item, type Level } from '../src/sim';
+import { brush, fork, fork3, gatePair, horde, add, sign, waterfall } from '../src/levels/helpers';
 import { LEVELS } from '../src/levels';
 
 const level = (items: Item[], start = 30, length = 300): Level => ({ id: 99, world: 1, start, length, seed: 9, stars: [1, 2], items });
@@ -108,5 +108,21 @@ describe('level layout', () => {
         for (const i of f.paths.flat()) expect(i.s >= f.s + 14 && i.s <= f.s + f.length, `level ${l.id}: path item at ${i.s}`).toBe(true);
       }
     }
+  });
+});
+
+describe('what is lit up on the way to a fork', () => {
+  const three = () => level([fork3(40, 56, [sign('good', 'gate'), []], [sign('brave', 'big'), []], [sign('good', 'gate'), []])]);
+  for (const [name, make] of [['two', forked], ['three', three]] as const) it(`is the way taken, with ${name} ways`, () => {
+    const taken = new Set<number>();
+    for (const x of [-3, -1.6, -1, -0.2, 0.2, 1, 1.6, 3]) {
+      const g = createGame(make()), fork = g.forks[0]!;
+      until(g, 39.95, x);
+      const shown = wayAt(fork, g.flock.x);
+      until(g, 41, x);
+      expect(g.choices).toEqual([shown]);
+      taken.add(shown);
+    }
+    expect(taken.size).toBe(name === 'two' ? 2 : 3);
   });
 });

@@ -9,7 +9,7 @@ export * from './boss/clog';
 export { BOSS_RADIUS, DURATIONS, type Junk, type JunkKind, type Boss, type Mood } from './boss/state';
 export { createGame, materialise, pathSeeds, avalancheNeed, DIFFICULTY, type Game, type Leap, type Stock, type Options } from './state';
 export { LEAP_SPAN } from './spans';
-export { LANDING_RADIUS } from './leap';
+export { LANDING_RADIUS, wayAt } from './leap';
 export { hordeLayout } from './world';
 export { step, finalScore, earnedPearls, lateralLimit } from './step';
 export { hashState } from './hash';

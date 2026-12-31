@@ -95,6 +95,8 @@ export interface GateDraw {
   x: number; y: number; z: number; width: number; tone: GateTone;
   /** 1 standing, 0 collapsed. */
   grow: number;
+  /** 1 if it is the one that would be crossed now, down to -1 if another is; 0 while it is too soon to say. */
+  aim?: number;
   /** A number, or a picture shared by `key` that `paint` makes the first time. */
   label: string | Picture;
 }
@@ -169,15 +171,16 @@ export class GateSet {
     this.sheet.setMatrixAt(this.sheets, this.set(o, 0, (HEIGHT / 2 + 0.12) * h, 0, o.width - 0.2, (HEIGHT - 0.1) * h));
     this.size.setXY(this.sheets, o.width, HEIGHT);
     const [light, deep] = TONES[o.tone];
+    const aim = o.aim ?? 0, lit = Math.max(0, aim), dim = 1 + Math.min(0, aim) * 0.5;
     for (const [into, hex] of [[this.light, light], [this.deep, deep]] as const) {
-      tint.set(hex);
+      tint.set(hex).multiplyScalar((1 + lit * 0.5) * dim);
       into.setXYZ(this.sheets, tint.r, tint.g, tint.b);
     }
     this.sheets++;
     this.count[o.tone]++;
-    const picture = typeof o.label !== 'string', scale = Math.min(1.12, o.width / 2.8) * (picture ? 1.65 : 1);
+    const picture = typeof o.label !== 'string', scale = Math.min(1.12, o.width / 2.8) * (picture ? 1.65 : 1) * (1 + aim * (aim > 0 ? 0.2 : 0.12));
     const at = this.set(o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h);
-    if (typeof o.label === 'string') { this.numbers.put(o.label, TONES[o.tone][2], at); return; }
+    if (typeof o.label === 'string') { this.numbers.put(o.label, TONES[o.tone][2], at, dim); return; }
     const l = this.labels.get(o.label.key) ?? this.paint(o.label);
     if (l.count < LABELS) l.setMatrixAt(l.count++, at);
   }

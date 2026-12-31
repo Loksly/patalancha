@@ -54,7 +54,7 @@ const DUCK_YELLOW = new Color(0xffd60a), GOLD = new Color(0xffd23c), WHITE = new
 /** How long a fireduck's throwing gesture lasts. */
 const THROW_SECONDS = 0.45;
 const GRIME_SCALE = [0.8, 0.74, 1.02, 0.95];
-const DUCK_SCALE = [0.6, 2.9];
+const DUCK_SCALE = [0.6, 2.9], GUIDE_SCALE = 1.45;
 /** Leaps ridden inside something: watched from behind, with nobody thrown off a lip. */
 const enclosed = (kind: LeapKind): boolean => kind === 'tube' || kind === 'pipes';
 /** Las Tuberías, in shares of the way: spinning in, gone down the last stretch, and popping out in three lots. */
@@ -80,7 +80,7 @@ const SWING = 1.25;
 
 /** What someone else may add to the channel: it can have the herds, and take the flock off the water. */
 export interface AsideScene {
-  game: Game; s: number; time: number; dt: number; fx: Fx; ducks: Herd; mates: Herd;
+  game: Game; s: number; time: number; dt: number; fx: Fx; ducks: Herd; mates: Herd; guide: Herd;
   labels: Labels; camera: PerspectiveCamera; at: (s: number) => Offset; calm: boolean;
 }
 export interface Aside {
@@ -114,6 +114,10 @@ export class GameView {
   private readonly mates: Herd;
   /** The patosaurios. */
   private readonly kings: Herd;
+  /** The white one in the very middle of the flock: the point that chooses gate and way. */
+  private readonly guide: Herd;
+  /** How high above the water it is. */
+  private perch = 0;
   /** Those whose birth has already splashed, and whether the flock has been told what they are. */
   private readonly plopped = new Set<number>();
   private told = false;
@@ -224,6 +228,7 @@ export class GameView {
     this.mates = herd(this.duck(mate), 140);
     this.model = herd(this.duck('classic'), 1);
     this.kings = later(['patosaurio', mate, 'game'], 100);
+    this.guide = later(['guide'], 1);
     this.sleepers = [later(['sleeper', 'classic'], 200), later(['sleeper', mate], 80)];
     this.roles = (['fireman', 'umbrella', 'whistle'] as const).map((r) => later(['role', r], 3));
     this.near = KINDS.map((k, i) => later(['grime', k, 'game'], i ? 320 : 900, true, this.grimy));
@@ -267,7 +272,7 @@ export class GameView {
 
   private herds(): Herd[] {
     const own = Object.values(this.scenes?.kinds ?? {}).flatMap((k) => [k!.near, k!.far, k!.speck]);
-    return [this.ducks, this.mates, ...this.sleepers, this.kings, ...this.roles, ...this.near, ...this.far, ...this.specks, ...own, this.brutes, this.drops, this.model];
+    return [this.ducks, this.mates, ...this.sleepers, this.kings, this.guide, ...this.roles, ...this.near, ...this.far, ...this.specks, ...own, this.brutes, this.drops, this.model];
   }
 
   /** Skins are sculpted the first time somebody wears or looks at them. */
@@ -875,7 +880,7 @@ export class GameView {
     for (const h of this.herds()) h.begin();
     if (this.shown) this.drawModel(s);
     else {
-      if (!this.cascade.active && !this.aside?.hidesFlock) this.drawFlock(game, alpha, s);
+      if (!this.cascade.active && !this.aside?.hidesFlock) this.drawFlock(game, alpha, s, dt);
       // In a lock the sim stands still: droplets in flight would hang in the air.
       if (!this.aside?.hidesFlock) this.drawDrops(game, alpha);
     }
@@ -885,8 +890,8 @@ export class GameView {
     this.drawDebris();
     this.rival.draw(game, s, time, dt, (at, route, out) => this.track!.offset(at, route, out));
     this.drawWave(game);
-    this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings);
-    const aside = this.aside && !this.shown ? { game, s, time, dt, fx: this.fx, ducks: this.ducks, mates: this.mates, labels: this.labels, camera: this.stage.camera, at: this.at, calm: this.reducedMotion } : undefined;
+    this.cascade.update(game, dt, time, this.fx, this.ducks, this.mates, this.kings, this.guide);
+    const aside = this.aside && !this.shown ? { game, s, time, dt, fx: this.fx, ducks: this.ducks, mates: this.mates, guide: this.guide, labels: this.labels, camera: this.stage.camera, at: this.at, calm: this.reducedMotion } : undefined;
     if (aside) {
       this.cascade.group.visible = false;
       this.aside!.draw(aside);
@@ -939,7 +944,7 @@ export class GameView {
     if (this.scenery.group.visible) this.scenery.update(s, time, this.aside ? Infinity : game.level.length - 4, this.seaY, (at) => this.at(at).x);
     this.scenes?.update(game, time, this.seaY, this.at, this.cascade.active, this.fx, { s, portrait, calm: this.reducedMotion, endless: !!this.aside });
     const span = game.level.blackout;
-    this.forks.update(s, time, dt, (at) => this.at(at).y, !!span && s >= span[0] && s < span[1], this.reducedMotion);
+    this.forks.update(s, game.flock.x, time, dt, (at) => this.at(at).y, !!span && s >= span[0] && s < span[1], this.reducedMotion);
     this.things.draw(game, s, time, dt, this.labels, camera, this.at, shownGhosts);
     // The finish line would only clutter the stage behind a boss.
     if (fighting || aside) this.things.hideFinish();
@@ -1056,17 +1061,21 @@ export class GameView {
     }
   }
 
-  private drawFlock(game: Game, alpha: number, s: number): void {
+  private drawFlock(game: Game, alpha: number, s: number, dt: number): void {
     const b = game.bodies, f = game.flock, time = this.time, lean = Math.max(-0.35, Math.min(0.35, -f.vx * 0.04));
     const field = this.stage.field, moving = game.phase === 'play';
     let captain = -1, lead = -Infinity;
+    // The guide takes the place of the duckling in the middle, so that there are as many as the counter says.
+    let guide = -1, seat = 0, shown = false;
+    const middle = f.px + (f.x - f.px) * alpha, pose = { x: this.at(s).x + middle, y: this.at(s).y, z: -s, yaw: 0, pitch: 0, roll: 0 };
+    for (let i = 0; i < b.count && guide < 0; i++) if (!b.tier[i] && !b.role[i]) guide = i;
     for (let i = 0; i < b.count; i++) if (!b.tier[i] && !b.role[i] && b.os[i]! > lead) { lead = b.os[i]!; captain = i; }
     const air = game.air, kings = b.tier.subarray(0, b.count).includes(1);
     const through = air?.item.kind === 'pipes' ? (game.flock.s - air.from) / (air.to - air.from) : -1;
     this.popping(game, through);
     for (let i = 0; i < b.count; i++) {
       const tier = b.tier[i]!, id = b.id[i]!, role = b.role[i]!;
-      const x = b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
+      const x = i === guide ? middle : b.px[i]! + (b.x[i]! - b.px[i]!) * alpha, bs = i === guide ? s : b.ps[i]! + (b.s[i]! - b.ps[i]!) * alpha, z = -bs;
       const bob = Math.sin(time * 6 + id * 2.4);
       const age = game.time - b.born[i]!;
       const pop = age < 0.35 ? (age < 0.05 ? 0.6 : 1 + Math.sin((age / 0.35) * Math.PI) * 0.4) : 1;
@@ -1159,12 +1168,18 @@ export class GameView {
         drift = whole + (drift - whole) * 0.25;
       }
       const px = (wall?.x ?? x) + drift + spread + whirled, py = lift + (wall?.y ?? 0) + bob * 0.045 + jump + float * (tier ? 2 : 1) + raised;
+      if (i === guide) { Object.assign(pose, { x: px, y: py, z, yaw: yaw - peek, pitch, roll }); shown = true; continue; }
+      // It rides on the back of a patosaurio that has taken the middle, or between two of them.
+      if (tier && Math.abs(b.ox[i]!) < 1.6 && Math.abs(b.os[i]!) < 1.6) { seat = Math.max(seat, py - lift + size * 0.66); shown ||= guide < 0; }
       // The specialists swim further out when a patosaurio would stand between them and the player.
       herd.put(px, py, z - (role && kings ? 1.8 : 0), yaw, pitch, roll, size, size * squash, white);
       if (moving && !air && !soaking && (tier || (i + this.frameCount) % 3 === 0)) field.foam(px, z + size * 0.6, size * 0.55, tier ? 0.12 : 0.075);
       const dye = moving && !air && !soaking && (i + this.frameCount) % 12 === 0 ? wakeColor(this.trail, i, this.time) : null;
       if (dye) field.dye(px, z + size * 0.8, size * 0.7, dye, 0.35);
     }
+    if (!shown) return;
+    this.perch += ((seat || 0.45) - this.perch) * Math.min(1, dt * 9);
+    this.guide.put(pose.x, pose.y + this.perch + Math.sin(time * 3.4) * 0.07, pose.z + (seat ? 0.9 : 0), pose.yaw * 0.6, pose.pitch - 0.08, pose.roll + Math.sin(time * 7) * 0.07, GUIDE_SCALE);
   }
 
   /** "Pop!" as each lot comes out of the far mouth of the pipes. */

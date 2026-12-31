@@ -30,6 +30,8 @@ La bandada avanza sola a 7 u/s y dispara sola. El jugador controla **tres cosas*
 | ¡Avalancha! | botón grande abajo a la derecha | Espacio | A | botón |
 | Pausa | botón arriba a la derecha | Esc / P | Start | botón |
 
+**El unicornio elige.** La puerta que cuenta y el camino que se toma los decide un solo punto: el centro de la bandada. Ahí nada siempre el guía, un unicornio blanco con flotador azul, más grande que los patitos; si hay patosaurio, va montado en su lomo. Cuenta como uno más y no se puede perder antes que los demás. Desde 30 u antes, la puerta que se cruzaría ahora se enciende y crece, y las otras se apagan; con los carteles de los caminos, igual. Si no hay ninguna encendida, por ahí no se cruza ninguna.
+
 ### 2.1 Formaciones: la estrategia en vivo
 
 | Formación | Forma | A favor | En contra |
