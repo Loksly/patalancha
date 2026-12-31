@@ -13,9 +13,9 @@ import type { BossStage, WorldPart, WorldScenery } from './worlds';
 import type { World } from '../../parts';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
-import { Fx } from '../fx';
+import { dropGeometry, Fx } from '../fx';
 import { clock, Herd, sight, toneOf, toyMaterial } from '../materials';
-import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
+import { duckGeometry, type SkinId } from '../models';
 import type { IsletKind } from '../islets';
 import { aheadFor, crowded, pixelsPerUnit, steady } from '../lod';
 import { crush, pickOf, thinned, thinning } from '../thin';
@@ -230,7 +230,7 @@ export class GameView {
     this.far = KINDS.map((k, i) => later(['grime', k, 'far'], i ? 420 : 1500, false, this.grimy));
     this.specks = KINDS.map((_, i) => herd(new BufferGeometry(), i ? 420 : 1500, false, this.grimy));
     this.brutes = later(['grime', 'gunk', 'big'], 6, true, this.grimy);
-    this.drops = new Herd(bathBombGeometry(0xffffff, 0xbff4ff, 'far'), toyMaterial({ bleed: 0.9 }), 600, false);
+    this.drops = new Herd(dropGeometry(), toyMaterial({ bleed: 0.9 }), 600, false);
     this.lighten(this.ducks, 'mid', ['duck', 'classic', 'mid']);
     this.lighten(this.ducks, 'low', ['duck', 'classic', 'far']);
     this.lighten(this.mates, 'mid', ['duck', mate, 'mid']);
@@ -516,6 +516,7 @@ export class GameView {
   /** `home`: the one after the last boss, which climbs. */
   slide(run: Slide, home = false): SlideShow {
     this.labels.clear();
+    this.fx.dark();
     const show = this.orderSlide(home);
     // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
     this.stage.setWorld(BATHROOM);
@@ -555,6 +556,7 @@ export class GameView {
   }
   finale(Scene: typeof Finale): Finale {
     this.labels.clear();
+    this.fx.dark();
     const show = this.orderFinale(Scene);
     this.forge.finish();
     this.stage.setWorld(BATHROOM);

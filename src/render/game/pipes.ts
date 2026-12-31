@@ -6,6 +6,7 @@ import {
   BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial,
   SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
+import { flare } from '../materials';
 import { place } from '../models';
 import { fuse, tinted } from '../sculpt';
 import type { Lip, Offset } from './track';
@@ -41,6 +42,7 @@ function copper(): MeshStandardMaterial {
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
       gl_FragColor.a *= smoothstep(12., 19., length(vViewPosition));`);
+    flare(s);
   };
   m.customProgramCacheKey = () => 'pipe-copper';
   return m;

@@ -1,9 +1,9 @@
 /** Stateless GPU effects: every particle is written once when it is born and the vertex shader does the rest. */
 import {
-  AddEquation, Color, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, type BufferGeometry,
+  AddEquation, BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
+  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type BufferGeometry,
 } from 'three';
-import { clock } from './materials';
+import { blasts, clock } from './materials';
 import type { WaterField } from './water';
 
 const MOTION = `
@@ -12,8 +12,12 @@ const MOTION = `
   float age(){ return (uTime - iLife.x) / iLife.y; }
   vec3 travel(float t){ float k = max(iForce.x, .001); return iPos + iVel * (1. - exp(-k * t)) / k - vec3(0., .5 * iForce.y * t * t, 0.); }`;
 
-class Pool {
-  readonly mesh: Mesh; private head = 0; private dirtyFrom = Infinity; private dirtyTo = -1;
+export class Pool {
+  readonly mesh: Mesh;
+  /** When each slot's particle dies, on the clock; `cursor` looks for dead ones, `head` for victims when none is left. */
+  private readonly death: Float64Array; private cursor = 0; private head = 0; private top = 0;
+  /** Runs of slots written since the last flush. */
+  private runs: [number, number][] = [];
   private readonly at: Record<string, InstancedBufferAttribute> = {};
   /** Height of the water where the next particles are born. */
   lift = 0;
@@ -24,20 +28,33 @@ class Pool {
     if (extra) defs.push(extra);
     for (const [n, s] of defs) { const a = new InstancedBufferAttribute(new Float32Array(cap * s), s); a.setUsage(DynamicDrawUsage); g.setAttribute(n, a); this.at[n] = a; }
     (this.at.iLife!.array as Float32Array).fill(-1e3);
-    g.instanceCount = cap;
-    this.mesh = new Mesh(g, mat); this.mesh.frustumCulled = false;
+    this.death = new Float64Array(cap).fill(-Infinity);
+    g.instanceCount = 0;
+    this.mesh = new Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  /** The lowest dead slot, so the live ones stay packed at the start; with none, the oldest written over. */
+  private slot(): number {
+    while (this.cursor < this.cap && this.death[this.cursor]! > clock.value) this.cursor++;
+    if (this.cursor < this.cap) return this.cursor++;
+    const i = this.head; this.head = (i + 1) % this.cap; return i;
   }
   add(p: number[], v: number[], c: Color, life: number, size: number, drag: number, gravity: number, delay = 0, extra?: number[]): void {
-    const i = this.head; this.head = (i + 1) % this.cap;
+    const i = this.slot();
+    this.death[i] = clock.value + delay + life; this.top = Math.max(this.top, i + 1);
     this.at.iPos!.set([p[0]!, p[1]! + this.lift, p[2]!], i * 3); this.at.iVel!.set(v, i * 3); this.at.iCol!.set([c.r, c.g, c.b], i * 3);
     this.at.iLife!.set([clock.value + delay, life, size, Math.random()], i * 4); this.at.iForce!.set([drag, gravity], i * 2);
     if (extra) this.at.iKind!.set(extra, i * extra.length);
-    this.dirtyFrom = Math.min(this.dirtyFrom, i); this.dirtyTo = Math.max(this.dirtyTo, i);
+    const run = this.runs[this.runs.length - 1];
+    if (run && i === run[1]) run[1]++; else this.runs.push([i, i + 1]);
   }
+  /** Once a frame: sends what was written and draws no further than the last one alive. */
   flush(): void {
-    if (this.dirtyTo < 0) return;
-    for (const a of Object.values(this.at)) { a.clearUpdateRanges(); a.addUpdateRange(this.dirtyFrom * a.itemSize, (this.dirtyTo - this.dirtyFrom + 1) * a.itemSize); a.needsUpdate = true; }
-    this.dirtyFrom = Infinity; this.dirtyTo = -1;
+    // Ranges pile up until the mesh is next drawn: the upload clears them.
+    for (const [from, to] of this.runs) for (const a of Object.values(this.at)) { a.addUpdateRange(from * a.itemSize, (to - from) * a.itemSize); a.needsUpdate = true; }
+    this.runs = []; this.cursor = 0;
+    while (this.top && this.death[this.top - 1]! <= clock.value) this.top--;
+    (this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.top;
+    this.mesh.visible = this.top > 0;
   }
 }
 
@@ -98,6 +115,22 @@ const bitMaterial = () => new ShaderMaterial({
   transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
 });
 
+/**
+ * A shot drop: there are hundreds and each is a few pixels wide, so a ball of 80 triangles with the
+ * size, the swirl of two whites and the shade of a little bath bomb.
+ */
+export function dropGeometry(): BufferGeometry {
+  const g = new IcosahedronGeometry(0.82, 1).translate(0, 0.85, 0), at = g.getAttribute('position'), color = new BufferAttribute(new Float32Array(at.count * 3), 3);
+  const white = new Color(0xffffff), pale = new Color(0xbff4ff), c = new Color();
+  for (let i = 0; i < at.count; i++) {
+    const swirl = Math.sin(Math.atan2(at.getZ(i), at.getX(i)) * 3 + at.getY(i) * 5.5);
+    c.copy(swirl > 0 ? pale : white).multiplyScalar(0.9);
+    color.setXYZ(i, c.r, c.g, c.b);
+  }
+  g.setAttribute('color', color);
+  return g;
+}
+
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const POWDER: [number, number][] = [[0xff2f92, 0xffb3dc], [0x12c8ff, 0xb8f4ff], [0xff8a00, 0xffe14d], [0x8a3dff, 0xe0b8ff], [0x19d977, 0xd6ff7a]];
 
@@ -107,11 +140,13 @@ export class Fx {
   trauma = 0;
   /** With less motion nothing flashes: a blast keeps its powder, its water and its bubbles. */
   calm = false;
-  private readonly puffs = new Pool(new IcosahedronGeometry(1, 3), puffMaterial(), 420);
+  private readonly puffs = new Pool(new IcosahedronGeometry(1, 2), puffMaterial(), 420);
   private readonly bits = new Pool(new PlaneGeometry(1, 1), bitMaterial(), 5000, ['iKind', 1]);
-  private readonly lights = [0, 1].map(() => new PointLight(0xffffff, 0, 26, 1.6)); private nextLight = 0;
+  private nextBlast = 0;
   private readonly white = new Color(1, 1, 1); private readonly water = new Color(0x9be8ff);
-  constructor(private readonly field: WaterField, private readonly density = 1) { this.puffs.mesh.renderOrder = 1; this.bits.mesh.renderOrder = 5; this.group.add(this.puffs.mesh, this.bits.mesh, ...this.lights); }
+  constructor(private readonly field: WaterField, private readonly density = 1) { this.puffs.mesh.renderOrder = 1; this.bits.mesh.renderOrder = 5; this.group.add(this.puffs.mesh, this.bits.mesh); this.dark(); }
+  /** Puts out what is left of the flashes: they live in uniforms every scene shares. */
+  dark(): void { for (const c of blasts.light.value) c.setScalar(0); }
 
   private bit(kind: number, p: number[], v: number[], c: Color, life: number, size: number, drag: number, g: number, delay = 0) { this.bits.add(p, v, c, life, size, drag, g, delay, [kind]); }
 
@@ -140,7 +175,8 @@ export class Fx {
     this.field.dye(x, z, radius * 1.25, a, 0.95); this.field.dye(x + rnd(-1, 1), z + rnd(-1, 1), radius * 0.6, b, 0.6);
     for (let i = 0; i < 7; i++) { const t = rnd(0, 6.28); this.field.dye(x + Math.cos(t) * radius, z + Math.sin(t) * radius, radius * rnd(0.2, 0.45), a, 0.8); }
     this.field.foam(x, z, radius * 1.5, 1, 1);
-    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = this.calm ? 0 : 240 * k;
+    const i = this.nextBlast++ % 2;
+    blasts.at.value[i]!.set(x, 3 + this.lift_, z); blasts.light.value[i]!.copy(b).lerp(this.white, 0.3).multiplyScalar(this.calm ? 0 : 240 * k);
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
   /** A soft cloud of spray. */
@@ -158,5 +194,5 @@ export class Fx {
     this.bit(0, [x, y, z], [rnd(-2, 2), rnd(2, 7), vz * rnd(0.5, 1.1)], Math.random() < 0.7 ? this.white : this.water, rnd(0.3, 0.6), rnd(0.12, 0.34), 1.2, 18);
   }
   sparkle(x: number, y: number, z: number, c: Color): void { for (let i = 0; i < 5; i++) { const t = rnd(0, 6.28); this.bit(1, [x, y, z], [Math.cos(t) * 5, rnd(1, 6), Math.sin(t) * 5], c, 0.28, 0.2, 2, 5); } }
-  update(dt: number): void { this.trauma = Math.max(0, this.trauma - dt * 1.5); for (const l of this.lights) l.intensity *= Math.exp(-dt * 9); this.puffs.flush(); this.bits.flush(); }
+  update(dt: number): void { this.trauma = Math.max(0, this.trauma - dt * 1.5); for (const c of blasts.light.value) c.multiplyScalar(Math.exp(-dt * 9)); this.puffs.flush(); this.bits.flush(); }
 }

@@ -2,6 +2,7 @@
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Vector4, type IUniform, type Texture } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEND, BRANCH3, type Piece } from './game/track';
+import { flare } from './materials';
 import { waterMaterial, type WaterField, type WaterLook, type WaterMaterial } from './water';
 
 export interface ChannelUniforms {
@@ -153,6 +154,7 @@ export class Channel {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (uCopper > .5) metalnessFactor = .6;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += laneLight;\nif (laneCore > 0.) totalEmissiveRadiance += mix(diffuseColor.rgb * 6., vec3(1.), .8) * laneCore * smoothstep(.62, .97, saturate(dot(normal, normalize(vViewPosition)))) * 1.15;')
         .replace('#include <normal_fragment_maps>', 'float sg = fract(vW.z / 1.6) - .5; normal = normalize(normal + (viewMatrix * vec4(0., 0., sg * abs(sg) * 1.5, 0.)).xyz);');
+      flare(p);
     };
     m.customProgramCacheKey = () => 'rim';
     return m;

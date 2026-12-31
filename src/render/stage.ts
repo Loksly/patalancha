@@ -1,6 +1,6 @@
 import { type Camera,
-  Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, type Light, type Material,
-  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedBufferGeometry, InstancedMesh, Mesh, MeshBasicMaterial, type Light, type Material,
+  PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, RGBFormat, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, UnsignedInt101111Type, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -42,7 +42,12 @@ export function studio(gl: WebGLRenderer, w: WorldLook) {
 }
 
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
-const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.parent));
+/** Puts one in a crowd or a pool of particles with nobody in it, so that it is really drawn; `undo` takes it out again. */
+function fill(o: Mesh, undo: (() => void)[]): void {
+  if (o instanceof InstancedMesh && o.count === 0) { o.count = 1; undo.push(() => { o.count = 0; }); }
+  const g = o.geometry as InstancedBufferGeometry;
+  if (g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); }
+}
 
 /** A mesh and a material it wears, now or later. */
 export interface Dressed { mesh: Mesh; material: Material }
@@ -51,6 +56,8 @@ const SOLO = 31;
 
 /** Stretches of channel drawn at once: the trunk, up to three branches, their landings and what follows. */
 const CHANNELS = 7;
+/** The shadow map: its camera takes in 28 units across by 52 along, so it is twice as long as it is wide. */
+const shadowSize = (q: Quality): [number, number] => (q === 'high' ? [1024, 2048] : [512, 1024]);
 /** Where the flock is in the air, the lip behind it, and how far (0..1) the camera has gone over to the side. */
 export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number; tall: number }
 const ENDLESS: Piece = { x: 0, y: 0, from: -40, to: 1e7, bend: 0, s0: 0, s1: 1e7, sibling: 0 };
@@ -75,7 +82,7 @@ export class Stage {
     this.gl.shadowMap.enabled = quality !== 'low'; this.gl.shadowMap.type = PCFShadowMap;
     this.scene.fog = new Fog(world.fog, 52, 125); this.scene.background = new Color(world.fog);
     this.environments.set(world, studio(this.gl, world)); this.scene.environment = this.environments.get(world)!; this.scene.environmentIntensity = 0.42;
-    this.sun = new DirectionalLight(world.sun, world.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
+    this.sun = new DirectionalLight(world.sun, world.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.set(...shadowSize(quality));
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 26, bottom: -26, near: 1, far: 80 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3;
     this.fill = new HemisphereLight(...world.ambient);
     this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
@@ -128,15 +135,21 @@ export class Stage {
     if (q !== this.quality) this.drawn = new WeakMap();
     this.quality = q;
     this.sun.castShadow = q !== 'low';
-    const size = q === 'high' ? 2048 : 1024;
-    if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.setScalar(size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    const [wide, long] = shadowSize(q);
+    if (this.sun.shadow.mapSize.x !== wide) { this.sun.shadow.mapSize.set(wide, long); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
   }
   resize(w: number, h: number, dpr: number): void {
     this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.dispose(); this.composer = undefined;
     if (this.quality !== 'high') return;
-    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { type: HalfFloatType, samples: 2 }));
-    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new Vector2(w * dpr * 0.25, h * dpr * 0.25), 0.18, 0.45, 1.4)); this.composer.addPass(new OutputPass());
+    // Neither the picture nor its halo needs alpha: where the chip can draw into it, a format half the size.
+    const small = this.gl.extensions.has('EXT_color_buffer_float'), pixel = small ? { format: RGBFormat, type: UnsignedInt101111Type } : { type: HalfFloatType };
+    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(w * dpr, h * dpr, { ...pixel, samples: 2 }));
+    const bloom = new UnrealBloomPass(new Vector2(w * dpr, h * dpr), 0.175, 0.15, 1.4);
+    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(bloom); this.composer.addPass(new OutputPass());
+    // Adding a pass gives it the full size. The halo starts at a quarter of it (the pass halves what it is told), with a tighter radius to match.
+    bloom.setSize(w * dpr / 2, h * dpr / 2);
+    for (const target of [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]) Object.assign(target.texture, pixel);
   }
   /**
    * Frames the lane whatever the screen shape: portrait looks down on it, landscape sits lower and wider.
@@ -209,7 +222,7 @@ export class Stage {
           for (const mesh of meshes) if (mesh !== one && mesh.visible) { mesh.visible = false; undo.push(() => { mesh.visible = true; }); }
           for (let o: Object3D | null = one; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
           if (one.frustumCulled) { one.frustumCulled = false; undo.push(() => { one.frustumCulled = true; }); }
-          if (one instanceof InstancedMesh && one.count === 0) { one.count = 1; undo.push(() => { one.count = 0; }); }
+          fill(one, undo);
           return () => { for (const u of undo) u(); };
         });
       }
@@ -302,7 +315,7 @@ export class Stage {
       mesh.frustumCulled = false;
       undo.push(() => { mesh.layers.mask = mask; mesh.material = own; mesh.frustumCulled = frustumCulled; });
       for (let o: Object3D | null = mesh; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
-      if (mesh instanceof InstancedMesh && mesh.count === 0) { mesh.count = 1; undo.push(() => { mesh.count = 0; }); }
+      fill(mesh, undo);
     }
     // The shaders depend on the lights, so those are always there.
     this.scene.traverse((o) => { if ((o as Light).isLight) o.layers.enable(SOLO); });

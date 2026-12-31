@@ -7,7 +7,7 @@ import {
   MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Euler, Quaternion, RingGeometry, SphereGeometry, Vector3, type Material,
 } from 'three';
 import { EYE, MOUTH, PIPE, type ClogPiece, type Junk, type Mouth } from '../clogModels';
-import { toyMaterial } from '../materials';
+import { flared, toyMaterial } from '../materials';
 
 export type Eyes = 'proud' | 'open' | 'wide' | 'dizzy' | 'happy' | 'shut';
 /** `rim`: on the pipe. `pluck` and `throw`: the left one has something. `stilts`: down on the water, holding him up. `hug`: in the boat. */
@@ -90,7 +90,7 @@ export class Puppet {
   private readonly home = new Group();
   private readonly he = new Group();
   private readonly skin = toyMaterial({ roughness: 0.16, rim: 0.85, bleed: 0.2 });
-  private readonly dent = new MeshStandardMaterial({ roughness: 0.3 });
+  private readonly dent = flared(new MeshStandardMaterial({ roughness: 0.3 }));
   private readonly plain = toyMaterial();
   private readonly metal = toyMaterial({ roughness: 0.25, metalness: 0.35, rim: 0.4 });
   private readonly pipe: Mesh;
@@ -182,7 +182,7 @@ export class Puppet {
     }
 
     // The geyser that blows him out: a heap of foam bumps climbing, and drops flung round it.
-    const froth = new MeshLambertMaterial({ emissive: 0x2f5c58 });
+    const froth = flared(new MeshLambertMaterial({ emissive: 0x2f5c58 }));
     this.foam = new InstancedMesh(new SphereGeometry(1, 9, 7), froth, FOAM + CROWN);
     this.drops = new InstancedMesh(new SphereGeometry(0.34, 8, 6), new MeshBasicMaterial({ color: 0xffffff }), 48);
     for (const m of [this.foam, this.drops]) {
