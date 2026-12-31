@@ -20,7 +20,7 @@ describe('thinning a sculpture out', () => {
     expect([...edges.values()].every((n) => n === 2)).toBe(true);
   });
 
-  it('leaves a mesh already small enough as it was', () => {
+  it('never flattens what cannot lose a face', () => {
     const pos = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], index = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
     decimate(pos, index, 1);
     expect(index.length).toBe(12);

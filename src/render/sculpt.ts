@@ -248,7 +248,10 @@ export function decimate(pos: number[], index: number[], target: number): void {
     if (va !== version[a] || vb !== version[b]) continue;
     const shared = [...faces[a]!].filter((f) => faces[b]!.has(f)), near = around(b);
     // Neighbours in common beyond those of the faces that go would pinch the surface.
-    if ([...around(a)].filter((v) => near.has(v)).length !== shared.length) continue;
+    const mine = around(a);
+    if ([...mine].filter((v) => near.has(v)).length !== shared.length) continue;
+    // A tetrahedron is as small as a closed surface gets.
+    if (mine.size === 3 && near.size === 3) continue;
     const folds = [a, b].some((v) => [...faces[v]!].some((f) => {
       if (shared.includes(f)) return false;
       const was = corners(f).map(point), is = corners(f).map((u) => (u === v ? at : point(u)));
