@@ -1,5 +1,5 @@
 import { type Camera,
-  Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial,
+  Object3D, NeutralToneMapping, AmbientLight, BackSide, BoxGeometry, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedBufferGeometry, InstancedMesh, Mesh, MeshBasicMaterial,
   PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -43,6 +43,15 @@ export function studio(gl: WebGLRenderer, w: WorldLook) {
 
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 const shows = (o: Object3D): boolean => o.visible && (!o.parent || shows(o.parent));
+/** A crowd or a pool of particles with nobody in it: it has a shader to build all the same. */
+const empty = (o: Object3D): boolean => (o instanceof InstancedMesh && o.count === 0) || ((o as Mesh).geometry as InstancedBufferGeometry | undefined)?.instanceCount === 0;
+/** Puts one in an empty one, so that it is really drawn; `undo` takes it out again. */
+function fill(o: Object3D, undo: (() => void)[]): void {
+  if (!empty(o)) return;
+  if (o instanceof InstancedMesh) { o.count = 1; undo.push(() => { o.count = 0; }); return; }
+  const g = (o as Mesh).geometry as InstancedBufferGeometry;
+  g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; });
+}
 
 /** Stretches of channel drawn at once: the trunk, up to three branches, their landings and what follows. */
 const CHANNELS = 7;
@@ -190,7 +199,7 @@ export class Stage {
           for (const mesh of meshes) if (mesh !== one && mesh.visible) { mesh.visible = false; undo.push(() => { mesh.visible = true; }); }
           for (let o: Object3D | null = one; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
           if (one.frustumCulled) { one.frustumCulled = false; undo.push(() => { one.frustumCulled = true; }); }
-          if (one instanceof InstancedMesh && one.count === 0) { one.count = 1; undo.push(() => { one.count = 0; }); }
+          fill(one, undo);
           return () => { for (const u of undo) u(); };
         });
       }
@@ -257,12 +266,12 @@ export class Stage {
   /** `warm` for a screen already being watched: one hidden or empty object per frame, never seen. */
   async warmGently(): Promise<void> {
     const idle: Mesh[] = [];
-    this.scene.traverse((o) => { if ((o as Mesh).isMesh && (!shows(o) || (o instanceof InstancedMesh && o.count === 0))) idle.push(o as Mesh); });
+    this.scene.traverse((o) => { if ((o as Mesh).isMesh && (!shows(o) || empty(o))) idle.push(o as Mesh); });
     for (const mesh of idle) {
       const undo: (() => void)[] = [];
       for (let o: Object3D | null = mesh; o; o = o.parent) if (!o.visible) { const hidden = o; hidden.visible = true; undo.push(() => { hidden.visible = false; }); }
       if (mesh.frustumCulled) { mesh.frustumCulled = false; undo.push(() => { mesh.frustumCulled = true; }); }
-      if (mesh instanceof InstancedMesh && mesh.count === 0) { mesh.count = 1; undo.push(() => { mesh.count = 0; }); }
+      fill(mesh, undo);
       this.draw(0);
       for (const u of undo) u();
       // Drawn over before the browser shows anything: the player never sees the odd one out.
@@ -278,7 +287,7 @@ export class Stage {
       if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
       if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
       // Untouched instances have no size, so one of each draws nothing but still uploads.
-      if (o instanceof InstancedMesh && o.count === 0) { o.count = 1; undo.push(() => { o.count = 0; }); }
+      fill(o, undo);
     });
     this.draw(0);
     for (const u of undo) u();

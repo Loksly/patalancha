@@ -12,8 +12,12 @@ const MOTION = `
   float age(){ return (uTime - iLife.x) / iLife.y; }
   vec3 travel(float t){ float k = max(iForce.x, .001); return iPos + iVel * (1. - exp(-k * t)) / k - vec3(0., .5 * iForce.y * t * t, 0.); }`;
 
-class Pool {
-  readonly mesh: Mesh; private head = 0; private dirtyFrom = Infinity; private dirtyTo = -1;
+export class Pool {
+  readonly mesh: Mesh;
+  /** When each slot's particle dies, on the clock; `cursor` looks for dead ones, `head` for victims when none is left. */
+  private readonly death: Float64Array; private cursor = 0; private head = 0; private top = 0;
+  /** Runs of slots written since the last flush. */
+  private runs: [number, number][] = [];
   private readonly at: Record<string, InstancedBufferAttribute> = {};
   /** Height of the water where the next particles are born. */
   lift = 0;
@@ -24,20 +28,33 @@ class Pool {
     if (extra) defs.push(extra);
     for (const [n, s] of defs) { const a = new InstancedBufferAttribute(new Float32Array(cap * s), s); a.setUsage(DynamicDrawUsage); g.setAttribute(n, a); this.at[n] = a; }
     (this.at.iLife!.array as Float32Array).fill(-1e3);
-    g.instanceCount = cap;
-    this.mesh = new Mesh(g, mat); this.mesh.frustumCulled = false;
+    this.death = new Float64Array(cap).fill(-Infinity);
+    g.instanceCount = 0;
+    this.mesh = new Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  /** The lowest dead slot, so the live ones stay packed at the start; with none, the oldest written over. */
+  private slot(): number {
+    while (this.cursor < this.cap && this.death[this.cursor]! > clock.value) this.cursor++;
+    if (this.cursor < this.cap) return this.cursor++;
+    const i = this.head; this.head = (i + 1) % this.cap; return i;
   }
   add(p: number[], v: number[], c: Color, life: number, size: number, drag: number, gravity: number, delay = 0, extra?: number[]): void {
-    const i = this.head; this.head = (i + 1) % this.cap;
+    const i = this.slot();
+    this.death[i] = clock.value + delay + life; this.top = Math.max(this.top, i + 1);
     this.at.iPos!.set([p[0]!, p[1]! + this.lift, p[2]!], i * 3); this.at.iVel!.set(v, i * 3); this.at.iCol!.set([c.r, c.g, c.b], i * 3);
     this.at.iLife!.set([clock.value + delay, life, size, Math.random()], i * 4); this.at.iForce!.set([drag, gravity], i * 2);
     if (extra) this.at.iKind!.set(extra, i * extra.length);
-    this.dirtyFrom = Math.min(this.dirtyFrom, i); this.dirtyTo = Math.max(this.dirtyTo, i);
+    const run = this.runs[this.runs.length - 1];
+    if (run && i === run[1]) run[1]++; else this.runs.push([i, i + 1]);
   }
+  /** Once a frame: sends what was written and draws no further than the last one alive. */
   flush(): void {
-    if (this.dirtyTo < 0) return;
-    for (const a of Object.values(this.at)) { a.clearUpdateRanges(); a.addUpdateRange(this.dirtyFrom * a.itemSize, (this.dirtyTo - this.dirtyFrom + 1) * a.itemSize); a.needsUpdate = true; }
-    this.dirtyFrom = Infinity; this.dirtyTo = -1;
+    // Ranges pile up until the mesh is next drawn: the upload clears them.
+    for (const [from, to] of this.runs) for (const a of Object.values(this.at)) { a.addUpdateRange(from * a.itemSize, (to - from) * a.itemSize); a.needsUpdate = true; }
+    this.runs = []; this.cursor = 0;
+    while (this.top && this.death[this.top - 1]! <= clock.value) this.top--;
+    (this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.top;
+    this.mesh.visible = this.top > 0;
   }
 }
 
