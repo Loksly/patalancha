@@ -55,6 +55,8 @@ function fill(o: Object3D, undo: (() => void)[]): void {
 
 /** Stretches of channel drawn at once: the trunk, up to three branches, their landings and what follows. */
 const CHANNELS = 7;
+/** The shadow map: its camera takes in 28 units across by 52 along, so it is twice as long as it is wide. */
+const shadowSize = (q: Quality): [number, number] => (q === 'high' ? [1024, 2048] : [512, 1024]);
 /** Where the flock is in the air, the lip behind it, and how far (0..1) the camera has gone over to the side. */
 export interface LeapShot { x: number; y: number; z: number; lipY: number; lipZ: number; side: number; angle: number; amount: number; tall: number }
 const ENDLESS: Piece = { x: 0, y: 0, from: -40, to: 1e7, bend: 0, s0: 0, s1: 1e7, sibling: 0 };
@@ -79,7 +81,7 @@ export class Stage {
     this.gl.shadowMap.enabled = quality !== 'low'; this.gl.shadowMap.type = PCFShadowMap;
     this.scene.fog = new Fog(world.fog, 52, 125); this.scene.background = new Color(world.fog);
     this.environments.set(world, studio(this.gl, world)); this.scene.environment = this.environments.get(world)!; this.scene.environmentIntensity = 0.42;
-    this.sun = new DirectionalLight(world.sun, world.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
+    this.sun = new DirectionalLight(world.sun, world.sunPower); this.sun.castShadow = true; this.sun.shadow.mapSize.set(...shadowSize(quality));
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 26, bottom: -26, near: 1, far: 80 }); this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3;
     this.fill = new HemisphereLight(...world.ambient);
     this.scene.add(this.sun, this.sun.target, this.fill, new AmbientLight(0xffffff, 0.12));
@@ -124,8 +126,8 @@ export class Stage {
   setQuality(q: Quality): void {
     this.quality = q;
     this.sun.castShadow = q !== 'low';
-    const size = q === 'high' ? 2048 : 1024;
-    if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.setScalar(size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    const [wide, long] = shadowSize(q);
+    if (this.sun.shadow.mapSize.x !== wide) { this.sun.shadow.mapSize.set(wide, long); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
   }
   resize(w: number, h: number, dpr: number): void {
     this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
