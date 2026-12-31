@@ -2,12 +2,13 @@
  * What a world brings on stage beyond what every level needs: its own surroundings and its boss. Each
  * world's share is a part of its own (see `parts/`), put on stage before its first level is played.
  */
-import type { BufferGeometry, Color, Group, IUniform, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import type { Color, Group, IUniform, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { Herd } from '../materials';
 import type { WorldLook } from '../stage';
 import type { GameEvent } from '../../sim/events';
 import type { Game } from '../../sim/state';
 import type { Forge } from '../forge';
+import type { IsletKind } from '../islets';
 import type { Fx } from '../fx';
 import type { WaterField } from '../water';
 import type { Cascade } from './cascade';
@@ -51,7 +52,7 @@ export interface WorldScenery {
   readonly bath?: (w: number, length: number) => Group;
   readonly soakLift?: { readonly value: number };
   /** Its own islet at the mouth of a fork. */
-  readonly islet?: () => BufferGeometry;
+  readonly islet?: IsletKind;
   /** Null where the lane is flat. The result is only good until the next call. */
   wall?: (s: number, x: number) => Wall | null;
 }

@@ -1,5 +1,6 @@
 /** La Piscina's share: the night party round the pool, El Tubo, the marks under the sliding gates and Pelukraken. */
 import '../levels/pool/build';
+import '../render/shapes/islets';
 import '../render/shapes/kraken';
 import { pinch } from '../render/channel';
 import { KrakenShow } from '../render/game/krakenShow';

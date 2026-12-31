@@ -153,8 +153,8 @@ export class Channel {
 }
 
 /** The varyings, or attributes, that stand in for one stretch's uniforms when all of them are drawn at once. */
-const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform (?!vec4 uPinch)[^;]*;/g, '')
-  .replace('float bendX', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendX`);
+export const perStretch = (from: string): string => CHANNEL_GLSL.replace(/uniform (?!vec4 uPinch)[^;]*;/g, '')
+  .replace('float bendT', `#define uStart ${from}Span.x\n  #define uEnd ${from}Span.y\n  #define uBase ${from}Span.z\n  #define uSibling ${from}Span.w\n  #define uBend ${from}Bend\n  float bendT`);
 
 /**
  * Added light round the lane floats: a reflection on the water beside them and a halo on the far side.

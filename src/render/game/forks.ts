@@ -1,12 +1,14 @@
 /** The islet at the mouth of each fork and the picture boards that say what lies down each side. */
 import {
-  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace,
-  TorusGeometry, Vector3, type MeshStandardMaterial,
+  AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3,
+  type BufferGeometry, type MeshStandardMaterial,
 } from 'three';
 import type { ForkItem, Sign, SignIcon } from '../../sim/types';
-import { ISLETS3 } from '../../sim/leap';
 import { BRANCH, BRANCH3 } from './track';
 import { place } from '../models';
+import type { Forge } from '../forge';
+import type { IsletKind } from '../islets';
+import { build } from '../recipes';
 import { fuse, tinted } from '../sculpt';
 
 export const BOARD = 4.5;
@@ -84,66 +86,6 @@ function board(sign: Sign): CanvasTexture {
   return t;
 }
 
-/** A round-backed islet of sand and grass, its point facing whoever arrives, with a palm and a float. */
-function islet(rubber: MeshStandardMaterial, kitchen: boolean): Mesh {
-  const drop = (w: number, from: number, to: number) => {
-    const shape = new Shape(), mid = from + (to - from) * 0.62;
-    shape.moveTo(0, from);
-    shape.bezierCurveTo(w * 0.5, from + 1.2, w, mid - 2.4, w, mid);
-    shape.bezierCurveTo(w, to - 1, w * 0.55, to, 0, to);
-    shape.bezierCurveTo(-w * 0.55, to, -w, to - 1, -w, mid);
-    shape.bezierCurveTo(-w, mid - 2.4, -w * 0.5, from + 1.2, 0, from);
-    return shape;
-  };
-  // Drawn in (x, forward) and laid flat: forward becomes -z.
-  const slab = (w: number, from: number, to: number, depth: number, bevel: number) =>
-    new ExtrudeGeometry(drop(w, from, to), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
-  if (kitchen) return cuttingBoard(rubber, slab);
-  const parts = [
-    tinted(slab(1.55, 0, 10.5, 0.3, 0.3), 0xffd98a, place(0, -0.15, 0)),
-    tinted(slab(1, 2.6, 9.8, 0.4, 0.35), 0x5fd15a, place(0, 0.25, 0)),
-    tinted(new TorusGeometry(0.62, 0.26, 12, 24), 0xff4f6e, place(0.15, 0.85, -3.2, Math.PI / 2.3)),
-    tinted(new SphereGeometry(0.6, 18, 14), 0x47c94f, place(-0.35, 1, -8.6)),
-    tinted(new CylinderGeometry(0.13, 0.2, 2.8, 10), 0xc98a3f, place(0.1, 2.2, -6.4, 0, 0, -0.14)),
-  ];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    parts.push(tinted(new SphereGeometry(0.65, 12, 8), i % 2 ? 0x2fbf71 : 0x47d98a, place(0.3 + Math.cos(a) * 0.95, 3.6, -6.4 + Math.sin(a) * 0.95, 0.5 * Math.sin(a), 0, -0.5 * Math.cos(a), 1.45, 0.22, 0.65)));
-  }
-  const mesh = new Mesh(fuse(...parts), rubber);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** The same islet in La Cocina: a chopping board, half a lemon on it and mint standing where the palm was. */
-function cuttingBoard(rubber: MeshStandardMaterial, slab: (w: number, from: number, to: number, depth: number, bevel: number) => ExtrudeGeometry): Mesh {
-  const parts = [
-    tinted(slab(1.55, 0, 10.5, 0.35, 0.18), 0xb8763a, place(0, -0.1, 0)),
-    tinted(slab(1.2, 1.2, 9.9, 0.1, 0.06), 0xe0a860, place(0, 0.38, 0)),
-    tinted(new TorusGeometry(0.34, 0.11, 8, 20), 0x6e3d18, place(0, 0.55, -9.3, Math.PI / 2)),
-  ];
-  // Half a lemon, cut face up and tipped towards whoever arrives.
-  const lemon = place(0, 1, -3.4, 0.35);
-  const piece = (g: Parameters<typeof tinted>[0], color: number, y = 0) => parts.push(tinted(g, color, lemon.clone().multiply(place(0, y, 0))));
-  piece(new SphereGeometry(1.15, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xffd21a);
-  piece(new CylinderGeometry(1.15, 1.15, 0.1, 32), 0xffd21a);
-  piece(new CylinderGeometry(0.99, 0.99, 0.12, 32), 0xfffbe8, 0.02);
-  for (let i = 0; i < 8; i++) piece(new CylinderGeometry(0.87, 0.87, 0.14, 6, 1, false, i * (Math.PI / 4) + 0.07, Math.PI / 4 - 0.14), 0xffe866, 0.04);
-  parts.push(tinted(new CylinderGeometry(0.09, 0.15, 3.6, 8), 0x3c9a4e, place(0, 2.2, -6.6, 0, 0, -0.08)));
-  // Pairs of leaves, each pair turned across the one below and smaller, and a bud of three on top.
-  const leaf = (x: number, y: number, turn: number, lift: number, size: number, color: number) => {
-    const out = place(x, y, -6.6, 0, turn).multiply(place(0, 0, 0, 0, 0, lift)).multiply(place(size * 0.75, 0, 0));
-    parts.push(tinted(new SphereGeometry(1, 14, 10), color, out.multiply(new Matrix4().makeScale(size * 0.8, size * 0.14, size * 0.5))));
-  };
-  [[1.4, 1.25], [2.4, 1.05], [3.3, 0.85]].forEach(([y, size], i) => {
-    for (const side of [0, Math.PI]) leaf(y! * 0.04 - 0.1, y!, side + 0.5 + i * 1.57, 0.35, size!, i % 2 ? 0x4cc56a : 0x37ab58);
-  });
-  for (let i = 0; i < 3; i++) leaf(0.15, 3.95, i * 2.1, 0.9, 0.55, 0x6fdc84);
-  const mesh = new Mesh(fuse(...parts), rubber);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
 /** In a blackout the boards are neon: how far ahead they strike up, and the tint of one that is off. */
 const STRIKE = 55, UNLIT = new Color().setRGB(0.022, 0.042, 0.17), WHITE = new Color(1, 1, 1);
 
@@ -171,71 +113,103 @@ function glow(width: number, depth: number, color: Color): Mesh<PlaneGeometry, S
   return mesh;
 }
 
-interface Neon { face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[] }
+/** A board with its light: one halo behind it and one spilt on the water under it. */
+interface Board { group: Group; face: Mesh<PlaneGeometry, MeshBasicMaterial>; glows: Mesh<PlaneGeometry, ShaderMaterial>[]; stick: Mesh }
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);
-/** With three ways: how far apart the boards hang, how much smaller, and how much narrower each islet. */
-const APART3 = 3.25, BOARD3 = 0.68, ISLE3 = 0.5;
+/** With three ways: how far apart the boards hang and how much smaller. */
+const APART3 = 3.25, BOARD3 = 0.68;
 
 /** Where the board of way `side` hangs, and where it drifts off to with its stretch of channel. */
 const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(side - 1) * APART3, (side - 1) * BRANCH3] : [side ? 3 : -3, side ? 3 + BRANCH : -3 - BRANCH]);
 
-interface Built { fork: ForkItem; boards: Group[]; posts?: InstancedMesh; neon: Neon[]; chosen: number; since: number; lit: number }
+interface Built { fork: ForkItem; boards: Board[]; posts?: InstancedMesh; chosen: number; since: number; lit: number }
+
+/** Things that are put back instead of thrown away: remaking them, and their shaders, is what a level start would wait for. */
+class Store<T> {
+  private readonly all = new Map<unknown, T[]>();
+  private readonly out = new Map<unknown, number>();
+  take(key: unknown, make: () => T): T {
+    const made = this.all.get(key) ?? [], n = this.out.get(key) ?? 0;
+    this.all.set(key, made);
+    this.out.set(key, n + 1);
+    return (made[n] ??= make());
+  }
+  /** Everything is back, to be taken again. */
+  reset(): void { this.out.clear(); }
+}
 
 export class Forks {
   readonly group = new Group();
   private built: Built[] = [];
-  private readonly textures: CanvasTexture[] = [];
+  private readonly stick = fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45)));
+  private readonly hanging = new Store<Board>();
+  private readonly isles = new Store<Mesh>();
+  private readonly shapes = new Map<string, BufferGeometry>();
+  private readonly posts = new Store<InstancedMesh>();
 
-  constructor(private readonly rubber: MeshStandardMaterial) {}
+  constructor(private readonly rubber: MeshStandardMaterial) {
+    // One from the start, out of sight, so that the shaders of all of them are built with the rest.
+    this.take({ icons: ['gate'], tone: 'good' }).group.visible = false;
+  }
 
-  /** `own` is the islet of a world that has its own. */
-  load(forks: readonly ForkItem[], kitchen = false, own?: () => BufferGeometry): void {
-    this.group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== this.rubber) (o.material as MeshBasicMaterial).dispose(); } });
-    for (const t of this.textures.splice(0)) t.dispose();
-    this.group.clear();
-    this.built = forks.map((fork) => {
-      // Two islets are one mesh, and cast no shadow: the channels round them already cost enough.
-      const three = fork.paths.length === 3;
-      const isle = own ? new Mesh(own(), this.rubber) : islet(this.rubber, kitchen);
-      if (own) isle.castShadow = isle.receiveShadow = true;
-      if (three) {
-        const one = isle.geometry;
-        isle.geometry = fuse(...[-ISLETS3, ISLETS3].map((x) => one.clone().applyMatrix4(new Matrix4().makeScale(ISLE3, 0.8, 0.85).setPosition(x, 0, 0))));
-        one.dispose();
-        isle.castShadow = false;
-      }
-      isle.position.set(0, 0, -fork.s);
+  private take(sign: Sign): Board {
+    return this.hanging.take(`${sign.tone} ${sign.icons.join()}`, () => {
+      const face = new Mesh(new PlaneGeometry(BOARD, BOARD), new MeshBasicMaterial({ map: board(sign), transparent: true, alphaTest: 0.3, side: DoubleSide, forceSinglePass: true, toneMapped: false }));
+      face.position.y = 4;
+      face.rotation.x = -0.45;
+      const tone = new Color(TONE[sign.tone][0]), halo = glow(BOARD * 2, BOARD * 2, tone), spill = glow(7, 9, tone);
+      halo.position.set(0, 4, -0.6);
+      halo.rotation.x = face.rotation.x;
+      spill.position.set(0, 0.12, 1.5);
+      spill.rotation.x = -Math.PI / 2;
+      const stick = new Mesh(this.stick, this.rubber), group = new Group();
+      group.add(stick, face, halo, spill);
+      this.group.add(group);
+      return { group, face, glows: [halo, spill], stick };
+    });
+  }
+
+  /** Has the islets of a world sculpted ahead of its first fork. */
+  order(forge: Forge, kind: IsletKind): void {
+    for (const two of [false, true]) {
+      forge.order(['islet', kind, two], (g) => { const key = `${kind} ${two}`; if (!this.shapes.has(key)) this.shapes.set(key, g); }, false);
+    }
+  }
+
+  /** Two islets are one mesh, and cast no shadow: the channels round them already cost enough. */
+  private isle(kind: IsletKind, two: boolean): Mesh {
+    const key = `${kind} ${two}`;
+    return this.isles.take(key, () => {
+      const shape = this.shapes.get(key) ?? build(['islet', kind, two]), isle = new Mesh(shape, this.rubber);
+      this.shapes.set(key, shape);
+      isle.castShadow = !two;
+      isle.receiveShadow = true;
       this.group.add(isle);
-      const neon: Neon[] = [];
-      const stick = () => fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45)));
+      return isle;
+    });
+  }
+
+  load(forks: readonly ForkItem[], kind: IsletKind): void {
+    for (const o of this.group.children) o.visible = false;
+    for (const store of [this.hanging, this.isles, this.posts]) store.reset();
+    this.built = forks.map((fork) => {
+      const three = fork.paths.length === 3, isle = this.isle(kind, three);
+      isle.position.set(0, 0, -fork.s);
+      isle.visible = true;
       // Three posts are drawn at once; each follows its board.
-      const posts = three ? new InstancedMesh(stick(), this.rubber, 3) : undefined;
-      if (posts) {
-        posts.frustumCulled = false;
-        this.group.add(posts);
-      }
+      const posts = three ? this.posts.take(0, () => {
+        const mesh = new InstancedMesh(this.stick, this.rubber, 3);
+        mesh.frustumCulled = false;
+        this.group.add(mesh);
+        return mesh;
+      }) : undefined;
       const boards = fork.signs.map((sign, side) => {
-        const map = board(sign);
-        this.textures.push(map);
-        const face = new Mesh(new PlaneGeometry(BOARD, BOARD), new MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, side: DoubleSide, forceSinglePass: true, toneMapped: false }));
-        face.position.y = 4;
-        face.rotation.x = -0.45;
-        const g = new Group();
-        // One halo behind the board and one spilt on the water under it.
-        const tone = new Color(TONE[sign.tone][0]);
-        const halo = glow(BOARD * 2, BOARD * 2, tone), spill = glow(7, 9, tone);
-        halo.position.set(0, 4, -0.6);
-        halo.rotation.x = face.rotation.x;
-        spill.position.set(0, 0.12, 1.5);
-        spill.rotation.x = -Math.PI / 2;
-        neon.push({ face, glows: [halo, spill] });
-        if (!posts) g.add(new Mesh(stick(), this.rubber));
-        g.add(face, halo, spill);
-        g.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
-        this.group.add(g);
-        return g;
+        const b = this.take(sign);
+        b.stick.visible = !posts;
+        b.group.position.set(hung(side, fork.paths.length)[0], 0, -fork.s + 0.5);
+        return b;
       });
-      return { fork, boards, posts, neon, chosen: -1, since: 0, lit: 0 };
+      return { fork, boards, posts, chosen: -1, since: 0, lit: 0 };
     });
   }
 
@@ -243,7 +217,7 @@ export class Forks {
   private readonly spots: Vector3[] = [];
   boards(): readonly Vector3[] {
     this.spots.length = 0;
-    for (const b of this.built) for (const g of b.boards) if (g.visible && g.scale.x > 0.4) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
+    for (const b of this.built) for (const { group: g } of b.boards) if (g.visible && g.scale.x > 0.4) this.spots.push(this.pool[this.spots.length]!.set(g.position.x, g.position.y + 4, g.position.z));
     return this.spots;
   }
   private readonly pool = Array.from({ length: 12 }, () => new Vector3());
@@ -268,7 +242,7 @@ export class Forks {
   update(s: number, time: number, dt: number, y: (s: number) => number, night = false, calm = false): void {
     for (const b of this.built) {
       const near = b.fork.s - s < 75 && s - b.fork.s < 40;
-      for (const child of b.boards) child.visible = near;
+      for (const { group } of b.boards) group.visible = near;
       if (b.posts) b.posts.visible = near;
       if (!near) continue;
       const height = y(b.fork.s);
@@ -276,14 +250,14 @@ export class Forks {
       if (night && b.fork.s - s < STRIKE) b.lit += dt;
       // Both go dark as the flock passes, whichever it took.
       const on = night && b.lit > 0 ? strike(b.lit, calm) * (b.chosen < 0 ? 1 : Math.max(0, 1 - b.since / 0.4)) : 0;
-      for (const { face, glows } of b.neon) {
+      for (const { face, glows } of b.boards) {
         // Above the sheet of darkness, so that the board gives light of its own.
         face.renderOrder = night ? 11.5 : 0;
         if (night) face.material.color.lerpColors(UNLIT, WHITE, on);
         else face.material.color.copy(WHITE);
         for (const m of glows) { m.visible = on > 0; m.material.uniforms.uOn!.value = on * 0.75; }
       }
-      b.boards.forEach((g, side) => {
+      b.boards.forEach(({ group: g }, side) => {
         const taken = b.chosen === side, ways = b.fork.paths.length, [from, to] = hung(side, ways), small = ways === 3 ? BOARD3 : 1;
         // The board flown under pops away; the other drifts off with its side of the channel.
         const drift = b.chosen >= 0 && !taken ? Math.min(1, b.since / 2) : 0;

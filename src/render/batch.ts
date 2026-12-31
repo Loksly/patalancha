@@ -16,6 +16,8 @@ export class Batch {
     this.mesh = new BatchedMesh(capacity, total((g) => g.getAttribute('position').count), total((g) => g.index!.count), material);
     this.shapes = shapes.map((g) => this.mesh.addGeometry(g));
     for (let i = 0; i < capacity; i++) this.mesh.setVisibleAt(this.mesh.addInstance(this.shapes[0]!), false);
+    // From the start, or the first colour would have its shader built all over again in the middle of play.
+    if (capacity > 0) this.mesh.setColorAt(0, this.color.setRGB(1, 1, 1));
     this.mesh.frustumCulled = false;
     this.mesh.perObjectFrustumCulled = false;
     this.mesh.sortObjects = false;

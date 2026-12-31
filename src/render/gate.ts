@@ -99,6 +99,7 @@ export interface GateDraw {
 }
 
 const LABELS = 24;
+type Label = InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
 const tint = new Color();
 const ORDER: readonly GateTone[] = ['good', 'bad', 'power', 'weapon'];
 /** The shape of the bar among those of the frames: after one pair of poles per tone. */
@@ -113,7 +114,9 @@ export class GateSet {
   private readonly deep: InstancedBufferAttribute;
   private sheets = 0;
   private readonly count: Record<GateTone, number> = { good: 0, bad: 0, power: 0, weapon: 0 };
-  private readonly labels = new Map<string, { mesh: InstancedMesh; n: number; used: number }>();
+  private readonly labels = new Map<string, { mesh: Label; n: number; used: number }>();
+  /** Labels out of use, waiting for another text. Never thrown away: the last one would take its shader with it. */
+  private readonly spare: Label[] = [];
   private readonly dummy = new Object3D();
   private readonly tilt = new Matrix4().makeRotationX(-0.16);
   private readonly frames: Batch;
@@ -134,6 +137,13 @@ export class GateSet {
     this.sheet.renderOrder = 2;
     this.sheet.frustumCulled = false;
     this.group.add(this.sheet);
+    // One from the start, so that its shader is built with the rest.
+    this.spare.push(this.label(labelTexture('', '#000', '#fff', 4, 4)));
+  }
+  private label(map: CanvasTexture): Label {
+    const mesh = new InstancedMesh(new PlaneGeometry(2.6, 1.3), labelMaterial(map), LABELS);
+    mesh.count = 0; mesh.renderOrder = 3; mesh.frustumCulled = false; this.group.add(mesh);
+    return mesh;
   }
   begin(): void {
     this.frame++;
@@ -166,9 +176,9 @@ export class GateSet {
     this.count[o.tone]++;
     let l = this.labels.get(o.key);
     if (!l) {
-      const mesh = new InstancedMesh(new PlaneGeometry(2.6, 1.3), labelMaterial(o.paint()), LABELS);
-      mesh.renderOrder = 3; mesh.frustumCulled = false; this.group.add(mesh);
-      this.labels.set(o.key, (l = { mesh, n: 0, used: 0 }));
+      const mesh = this.spare.pop(), map = o.paint();
+      if (mesh) mesh.material.map = map;
+      this.labels.set(o.key, (l = { mesh: mesh ?? this.label(map), n: 0, used: 0 }));
     }
     if (l.n >= LABELS) return;
     const scale = Math.min(1.12, o.width / 2.8) * (o.labelScale ?? 1);
@@ -187,9 +197,8 @@ export class GateSet {
   }
   private drop(key: string): void {
     const l = this.labels.get(key)!;
-    this.group.remove(l.mesh);
-    const m = l.mesh.material as MeshBasicMaterial;
-    m.map?.dispose(); m.dispose(); l.mesh.geometry.dispose(); l.mesh.dispose();
+    l.mesh.material.map?.dispose(); l.mesh.count = 0; l.mesh.visible = false;
+    this.spare.push(l.mesh);
     this.labels.delete(key);
   }
   clear(): void { for (const key of [...this.labels.keys()]) this.drop(key); this.begin(); this.commit(); }

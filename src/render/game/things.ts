@@ -7,6 +7,8 @@ import type { HordeItem } from '../../sim/types';
 import { t } from '../../i18n';
 import { decorGeometry } from '../decor';
 import { POWDER } from '../fx';
+import type { Forge } from '../forge';
+import type { Recipe } from '../recipes';
 import { GateSet, iconTexture, labelTexture, TONES, type GateDraw, type GateIcon, type GateTone } from '../gate';
 import { Herd } from '../materials';
 import { bathBombGeometry } from '../models';
@@ -20,6 +22,7 @@ import type { Offset } from './track';
 export const bombPalette = (s: number): [number, number] => POWDER[Math.floor(s) % POWDER.length]!;
 
 export type Place = (s: number) => Offset;
+const SOAP = 0xff9ccf;
 /** How many blocks, brushes and drains may be on screen at once. */
 const LOOSE = 128, DRAINS = 24;
 /** A stock that is only there to be seen, and where to put it. */
@@ -37,6 +40,8 @@ export class Things {
   private batches: Batch[] = [];
   private shapes: BufferGeometry[] = [];
   private finish?: Group;
+  /** Arches already made, by what they say. */
+  private readonly arches = new Map<string, Group>();
   private readonly props = new Group();
   /** Seconds since a gate was used or a block was hit. */
   private readonly collapsed = new Map<Gate, number>();
@@ -72,7 +77,17 @@ export class Things {
     });
   }
 
+  /** Has everything a level may hold sculpted ahead of the first that does. */
+  order(forge: Forge): void {
+    const later = (key: string, recipe: Recipe) => forge.order(recipe, (g) => { if (this.geometry.has(key)) g.dispose(); else this.geometry.set(key, g); }, false);
+    later('box', ['toybox']);
+    later('brush', ['brush']);
+    later('soap', ['decor', 'soap', SOAP]);
+    for (const palette of POWDER) later(`bomb${palette[0]}`, ['bathbomb', ...palette]);
+  }
+
   load(game: Game, ghosts: readonly Stock[]): void {
+    if (this.finish) this.props.remove(this.finish);
     this.release(this.props);
     this.props.clear();
     this.nodes.clear();
@@ -87,8 +102,12 @@ export class Things {
       for (const b of stock.blocks) wanted.add(this.shapeOf(b));
       for (const h of stock.hazards) wanted.add(h.type === 'drain' ? this.drain.ring : this.shape('brush', brushGeometry));
     }
-    this.batch([...wanted]);
-    this.finish = finishGroup(this.rubber, t('finish'));
+    // The same again needs nothing new.
+    if (wanted.size !== this.shapes.length || this.shapes.some((g) => !wanted.has(g))) this.batch([...wanted]);
+    const text = t('finish');
+    this.finish = this.arches.get(text) ?? finishGroup(this.rubber, text);
+    this.finish.visible = true;
+    this.arches.set(text, this.finish);
     this.props.add(this.finish);
   }
 
@@ -132,7 +151,7 @@ export class Things {
 
   private shapeOf(b: Block): BufferGeometry {
     if (b.type === 'box') return this.shape('box', toyBoxGeometry);
-    if (b.type === 'soap') return this.shape('soap', () => decorGeometry('soap', 0xff9ccf));
+    if (b.type === 'soap') return this.shape('soap', () => decorGeometry('soap', SOAP));
     const palette = bombPalette(b.s);
     return this.shape(`bomb${palette[0]}`, () => bathBombGeometry(...palette, 'game'));
   }

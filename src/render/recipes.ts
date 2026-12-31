@@ -7,10 +7,11 @@ import type { BossId, PlugPiece } from './bosses';
 import type { GreasePiece } from './greaseModels';
 import { decorGeometry, type DecorKind } from './decor';
 import type { KitchenKind } from './kitchenDecor';
+import type { IsletKind } from './islets';
 import type { JourneyModel } from './journeyModels';
 import type { KrakenPiece } from './krakenModels';
 import type { ClogPiece } from './clogModels';
-import { eggShellGeometry, toyBoxGeometry } from './props';
+import { brushGeometry, eggShellGeometry, toyBoxGeometry } from './props';
 import { shapes } from './shapes';
 import { bathBombGeometry, crownGeometry, duckGeometry, grimeGeometry, patosaurioGeometry, roleGeometry, type GrimeKind, type Lod, type RoleModel, type SkinId } from './models';
 import { dishRimGeometry, tubGlassGeometry, tubRimGeometry } from './tub';
@@ -25,6 +26,7 @@ export type Recipe =
   | ['role', RoleModel]
   | ['decor', DecorKind, number]
   | ['kitchen', KitchenKind, number]
+  | ['islet', IsletKind, boolean]
   | ['tubGlass']
   | ['tubRim']
   | ['dishRim']
@@ -34,7 +36,8 @@ export type Recipe =
   | ['grease', GreasePiece]
   | ['crown']
   | ['toybox']
-  | ['bathbomb']
+  | ['bathbomb', number, number]
+  | ['brush']
   | ['shell']
   | ['journey', JourneyModel]
   | ['kraken', KrakenPiece]
@@ -51,6 +54,7 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'role': return roleGeometry(recipe[1]);
     case 'decor': return decorGeometry(recipe[1], recipe[2]);
     case 'kitchen': return shapes.kitchen!.kitchenGeometry(recipe[1], recipe[2]);
+    case 'islet': return shapes.islets!.isletGeometry(recipe[1], recipe[2]);
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();
     case 'dishRim': return dishRimGeometry();
@@ -59,7 +63,8 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'grease': return shapes.boss!.greasePiece(recipe[1], shapes.boss!.OIL);
     case 'crown': return crownGeometry();
     case 'toybox': return toyBoxGeometry();
-    case 'bathbomb': return bathBombGeometry(0x12c8ff, 0xffffff, 'game');
+    case 'bathbomb': return bathBombGeometry(recipe[1], recipe[2], 'game');
+    case 'brush': return brushGeometry();
     case 'shell': return eggShellGeometry();
     case 'journey': return shapes.journey!.journeyGeometry(recipe[1]);
     case 'kraken': return shapes.kraken!.krakenPiece(recipe[1]);

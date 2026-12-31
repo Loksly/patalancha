@@ -1,6 +1,6 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
 import { Ahead } from '../ahead';
-import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Color, Vector3, BufferGeometry, type Group, type Object3D, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
@@ -16,9 +16,10 @@ import { t } from '../../i18n';
 import { Fx } from '../fx';
 import { clock, Herd, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
+import type { IsletKind } from '../islets';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
-import { BATHROOM, KITCHEN, Stage, type LeapShot, type Quality } from '../stage';
+import { BATHROOM, KITCHEN, Stage, type Dressed, type LeapShot, type Quality } from '../stage';
 import { WAVE_HEIGHT, waveMesh } from '../wave';
 import { Cascade } from './cascade';
 import { Telegraph } from './telegraph';
@@ -89,6 +90,10 @@ export interface Aside {
 /** Lime, turquoise and pearl: how El Gran Atasco goes out. Nothing here may pass for blood. */
 const CLOG_OUT: readonly [number, number][] = [[0xa6f23a, 0xeaffc8], [0x22d8d0, 0xd6fffb], [0xfff2fb, 0xcfe8ff]];
 
+/** What a world put on the stage. */
+interface Staged { boss?: BossStage; scenery?: WorldScenery }
+const isletOf = (world: World, scenery?: WorldScenery): IsletKind => scenery?.islet ?? (world === 2 ? 'board' : 'sand');
+
 export class GameView {
   readonly stage: Stage;
   /** While there is one, a finished stretch is not celebrated with the bathtub: it has an end of its own. */
@@ -127,7 +132,7 @@ export class GameView {
   private readonly wave = waveMesh(9.6);
   private readonly scenery: Scenery;
   /** The worlds whose part is on stage, and the ones being put there. */
-  private readonly worlds = new Map<World, { boss?: BossStage; scenery?: WorldScenery }>();
+  private readonly worlds = new Map<World, Staged>();
   private readonly mounting = new Map<World, Promise<void>>();
   private readonly summoning = new Map<World, Promise<void>>();
   private readonly sculpted = new Set<World>();
@@ -214,6 +219,7 @@ export class GameView {
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
     this.things = new Things(this.rubber);
+    this.things.order(this.forge);
     this.weapons = new Weapons(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
     this.forks = new Forks(this.rubber);
@@ -266,7 +272,7 @@ export class GameView {
   prepare(): Promise<void> {
     return this.stage.compile().then(() => this.stage.reveal()).then(() => {
       this.ready = true;
-      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently()).then(done)));
+      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently([], this.busy)).then(done)));
     });
   }
   /** Whether a level of this world can be played: one with its boss also needs him sculpted. */
@@ -293,8 +299,21 @@ export class GameView {
     scenery?.show(false);
     this.stage.scene.add(...(scenery?.groups ?? []), ...(boss ? [boss.group] : []));
     await this.forge.settled();
-    await this.stage.compile();
+    this.forks.order(this.forge, isletOf(world, scenery));
+    this.stage.readyWorld(scenery?.look ?? (world === 2 ? KITCHEN : BATHROOM));
+    const wardrobe = this.wardrobe(scenery);
+    await this.stage.compile(wardrobe);
     this.worlds.set(world, { boss, scenery });
+    void this.stage.warmGently(wardrobe, this.busy);
+  }
+
+  /** Set by whoever knows when a frame can be spared for getting ready what comes later. */
+  busy = (): boolean => false;
+
+  /** The usual Grime in what it wears in a world. */
+  private wardrobe(scenery?: WorldScenery): Dressed[] {
+    const { grime } = scenery ?? {};
+    return grime ? [...this.near, ...this.far, this.brutes].map(({ mesh }) => ({ mesh, material: grime })) : [];
   }
 
   setAside(aside: Aside | undefined): void {
@@ -345,7 +364,7 @@ export class GameView {
     }
     this.ghosts = ghosts(game, this.track.forks);
     this.things.load(game, this.ghosts.map((g) => g.stock));
-    this.forks.load(this.track.forks, kitchen, this.scenes?.islet);
+    this.forks.load(this.track.forks, isletOf(game.level.world as World, this.scenes));
     this.cascade.load(game);
     this.boss?.load(game);
     // A boss may have left the big ducks half seen through.
@@ -365,8 +384,18 @@ export class GameView {
     this.fx.trauma = 0;
     this.stage.field.clear(this.stage.gl);
     // Gate textures and buffers reach the GPU now, not on the first frame of play.
-    if (this.warmUp) this.stage.warm();
+    if (this.warmUp) this.stage.warm(this.elsewhere(world));
     this.warmUp = true;
+  }
+
+  /** What stands on the stage and has no part in the level of `here`. */
+  private elsewhere(here: Staged | undefined): Set<Object3D> {
+    const gone = new Set<Object3D>();
+    for (const w of this.worlds.values()) {
+      if (w !== here) for (const g of w.scenery?.groups ?? []) gone.add(g);
+      if (w.boss && !w.boss.group.visible) gone.add(w.boss.group);
+    }
+    return gone;
   }
 
   /** Where the lane is at `s`, on the route taken. The result is only good until the next call. */

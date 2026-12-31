@@ -2,10 +2,10 @@
 import { BufferGeometry, Color } from 'three';
 import { K_MOLD } from '../sim/pools';
 import { Herd } from '../render/materials';
+import '../render/shapes/islets';
 import '../render/shapes/clog';
 import { ClogShow } from '../render/game/clogShow';
 import { SEWER, Sewer } from '../render/game/sewer';
-import { stoneIslet } from '../render/sewerDecor';
 import type { WorldPart } from '../render/game/worlds';
 
 export const part: WorldPart = {
@@ -23,7 +23,7 @@ export const part: WorldPart = {
       kinds: { [K_MOLD]: { near, far, splat: new Color(0xc24bff) } },
       bath: sewer.bath,
       soakLift: sewer.lift,
-      islet: stoneIslet,
+      islet: 'stone',
       show: (on) => { sewer.group.visible = on; },
       lips: (lips, at) => sewer.pipework.set(lips, at),
       update: (game, time, seaY, at, arriving, fx, { s, portrait, calm, endless }) =>
