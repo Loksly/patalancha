@@ -281,7 +281,7 @@ export class Sewer {
   constructor(private readonly rubber: MeshStandardMaterial, forge: Forge) {
     const brick = (): MeshStandardMaterial => dimmed(toyMaterial({ roughness: 0.75, rim: 0.4, bleed: 0.05 }), this.centre);
     const matte = brick(), lit = lamp();
-    const herd = (g: BufferGeometry, capacity: number, material = matte) => new Herd(g, material, capacity, false);
+    const herd = (g: BufferGeometry, capacity: number, material = matte) => Object.assign(new Herd(g, material, capacity, false), { culled: true });
     // What shares a material is drawn at once.
     const bricks = new Batch([pier(), stems(), ledge()], matte, 48);
     [this.piers, this.stems, this.ledges] = [bricks.part(0), bricks.part(1), bricks.part(2)];
@@ -300,6 +300,8 @@ export class Sewer {
     // Drawn after the water: a faded arch still writes depth, and would punch a hole in whatever came later.
     this.arches.mesh.renderOrder = 4;
     this.all = [bricks, pipework, lamps, toys, this.arches, this.jets, this.lost, this.halos];
+    for (const batch of [bricks, pipework, lamps, toys]) batch.mesh.perObjectFrustumCulled = true;
+    this.lost.culled = true;
     this.shaft = shaft();
     this.water = new Mesh(new PlaneGeometry(520, 1).rotateX(-Math.PI / 2), lake(this.time, this.centre));
     const rising = column(this.time), shape = froth();

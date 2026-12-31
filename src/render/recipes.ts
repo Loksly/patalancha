@@ -23,7 +23,7 @@ export type Recipe =
   | ['sledder', SkinId]
   | ['patosaurio', SkinId]
   | ['role', RoleModel]
-  | ['decor', DecorKind, number]
+  | ['decor', DecorKind, number, 'far'?]
   | ['kitchen', KitchenKind, number]
   | ['tubGlass']
   | ['tubRim']
@@ -49,7 +49,7 @@ export function build(recipe: Recipe): BufferGeometry {
     case 'sledder': return duckGeometry(recipe[1], 'mid', false, true);
     case 'patosaurio': return patosaurioGeometry(recipe[1]);
     case 'role': return roleGeometry(recipe[1]);
-    case 'decor': return decorGeometry(recipe[1], recipe[2]);
+    case 'decor': return decorGeometry(recipe[1], recipe[2], !!recipe[3]);
     case 'kitchen': return shapes.kitchen!.kitchenGeometry(recipe[1], recipe[2]);
     case 'tubGlass': return tubGlassGeometry();
     case 'tubRim': return tubRimGeometry();

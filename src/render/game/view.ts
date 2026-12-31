@@ -1,6 +1,6 @@
 /** Draws the sim. Reads its state and events; never decides anything. */
 import { Ahead } from '../ahead';
-import { Color, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
+import { Color, Matrix4, Vector3, BufferGeometry, type Group, type PerspectiveCamera, type ShaderMaterial } from 'three';
 import { bruteScale } from '../../sim/combat';
 import { AVALANCHE_REACH, AVALANCHE_SPEED, WHISTLE_REACH } from '../../sim/constants';
 import { Cause, Ev, type GameEvent } from '../../sim/events';
@@ -14,7 +14,7 @@ import type { World } from '../../parts';
 import type { Game } from '../../sim/state';
 import { t } from '../../i18n';
 import { Fx } from '../fx';
-import { clock, Herd, toneOf, toyMaterial } from '../materials';
+import { clock, Herd, sight, toneOf, toyMaterial } from '../materials';
 import { bathBombGeometry, duckGeometry, type SkinId } from '../models';
 import type { Recipe } from '../recipes';
 import { Crown } from '../splash';
@@ -178,6 +178,7 @@ export class GameView {
   private splats = 0;
   private readonly blast = { x: 0, z: 0, radius: 0, age: 9 };
   private readonly look = new Vector3();
+  private readonly seen = new Matrix4();
   private width = 1;
   private height = 1;
   /** Seconds of hit-stop requested by what just happened. */
@@ -860,6 +861,8 @@ export class GameView {
     else this.clear();
     camera.updateMatrixWorld();
     if (this.cascade.active) this.cascade.aim(camera);
+    camera.updateMatrixWorld();
+    sight.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
     this.things.group.visible = !(this.cascade.active && this.cascade.time > 0.7);
     if (game.level.id === 0) this.things.group.visible = false;
