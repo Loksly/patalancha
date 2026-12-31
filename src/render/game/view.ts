@@ -246,7 +246,7 @@ export class GameView {
     });
     this.wave.visible = false;
     this.scenery = new Scenery(this.rubber, this.forge);
-    this.things = new Things(this.rubber);
+    this.things = new Things(this.rubber, (map) => this.stage.gl.initTexture(map));
     this.things.order(this.forge);
     this.weapons = new Weapons(this.rubber);
     this.cascade = new Cascade(this.rubber, this.forge);
@@ -302,7 +302,7 @@ export class GameView {
   prepare(): Promise<void> {
     return this.stage.compile().then(() => this.stage.reveal()).then(() => {
       this.ready = true;
-      return new Promise((done) => this.forge.work(() => void this.stage.compile().then(() => this.stage.warmGently([], this.busy)).then(done)));
+      return new Promise((done) => this.forge.work(() => { this.things.prepare(); void this.stage.compile().then(() => this.stage.warmGently([], this.busy)).then(done); }));
     });
   }
   /** Whether a level of this world can be played: one with its boss also needs him sculpted. */
@@ -316,9 +316,11 @@ export class GameView {
     let fit = this.summoning.get(world);
     if (!fit) this.summoning.set(world, fit = done.then(async () => {
       if (this.sculpted.has(world)) return;
+      this.worlds.get(world)?.boss?.summon?.();
       await this.forge.settled(true);
       await this.stage.compile();
       this.sculpted.add(world);
+      void this.stage.warmGently([], this.busy);
     }));
     return fit;
   }
@@ -427,7 +429,7 @@ export class GameView {
     const gone = new Set<Object3D>();
     for (const w of this.worlds.values()) {
       if (w !== here) for (const g of w.scenery?.groups ?? []) gone.add(g);
-      if (w.boss && !w.boss.group.visible) gone.add(w.boss.group);
+      if (w.boss && (w !== here || !this.game?.boss)) gone.add(w.boss.group);
     }
     return gone;
   }

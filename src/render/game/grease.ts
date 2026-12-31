@@ -197,7 +197,8 @@ export class GreaseShow {
   }
 
   /** Sculpted the first time he is needed: no other level has to wait for him. */
-  private build(): void {
+  summon(): void {
+    if (this.ordered) return;
     this.ordered = true;
     const face = fuse(...greaseFace(false)), pupils = greasePupils(), brows = [greaseBrow(-1), greaseBrow(1)];
     this.drops = [0, 1].map(() => new Drop(face, pupils, brows, this.plain));
@@ -220,7 +221,7 @@ export class GreaseShow {
   }
 
   load(game: Game): void {
-    if (game.level.boss === 'grease' && !this.ordered) this.build();
+    if (game.level.boss === 'grease') this.summon();
     this.leaving = this.burst = this.dip = this.shown = 0;
     this.corn.count = 0;
     this.group.visible = false;

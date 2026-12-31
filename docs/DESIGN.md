@@ -546,6 +546,7 @@ Dirección: **juguete brillante a la luz de la mañana.** Goma pulida, agua con 
 - **Solo lo que hay:** las partículas se dibujan hasta la última viva, cada tramo del canal lo que mide, y el decorado lo que entra en cámara.
 - **Efectos a su tamaño:** el brillo se calcula a un cuarto de resolución, el mapa de sombras tiene la forma del terreno que cubre y las explosiones iluminan por vértice, sin luces de verdad.
 - **Nada se compila al empezar un nivel:** carteles, islotes, etiquetas y bloques se guardan y se vuelven a usar, y lo que estrena cada mundo se esculpe en el *worker* y se dibuja una vez, a trozos y sin que se vea, mientras se está en el menú.
+- **Nada se fabrica en plena partida:** compuertas, jacuzzis y jefes están montados antes de empezar; los dibujos de las puertas se pintan de uno en uno mucho antes de que asomen, y los números se componen con cifras ya pintadas (`numbers.ts`), porque una puerta que sube a disparos cambia de número en cada fotograma.
 
 ## 8. Sonido
 
