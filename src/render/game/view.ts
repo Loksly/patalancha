@@ -453,6 +453,7 @@ export class GameView {
   /** `home`: the one after the last boss, which climbs. */
   slide(run: Slide, home = false): SlideShow {
     this.labels.clear();
+    this.fx.dark();
     const show = this.orderSlide(home);
     // The slide borrows the reflections of whatever was last played: not the copper of the kitchen.
     this.stage.setWorld(BATHROOM);
@@ -492,6 +493,7 @@ export class GameView {
   }
   finale(Scene: typeof Finale): Finale {
     this.labels.clear();
+    this.fx.dark();
     const show = this.orderFinale(Scene);
     this.forge.finish();
     this.stage.setWorld(BATHROOM);

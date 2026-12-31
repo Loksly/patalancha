@@ -12,7 +12,7 @@ import { greaseBrow, greaseFace, greasePupils } from '../bosses';
 import type { Forge } from '../forge';
 import type { Fx } from '../fx';
 import { dentedLid, GREASE, greaseBase, greaseFork, PAN_RADIUS, type GreasePiece } from '../greaseModels';
-import { clock, toyMaterial } from '../materials';
+import { clock, flare, toyMaterial } from '../materials';
 import { fuse } from '../sculpt';
 import type { WaterField } from '../water';
 import { smooth, type Offset } from './track';
@@ -58,6 +58,7 @@ function oil(): { material: MeshStandardMaterial; glow: { value: number } } {
         float big = dot(n, normalize(vec3(-.48, .6, .64))), small = dot(n, normalize(vec3(-.14, .5, .85)));
         outgoingLight = mix(outgoingLight, vec3(2.4), max(smoothstep(.956, .968, big), smoothstep(.99, .993, small)));
         #include <opaque_fragment>`);
+    flare(s);
   };
   material.customProgramCacheKey = () => 'oil';
   return { material, glow };

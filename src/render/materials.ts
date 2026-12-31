@@ -1,7 +1,47 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, type IUniform } from 'three';
+import { InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, BufferGeometry, DynamicDrawUsage, Color, Vector3, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 
 export const clock: IUniform<number> = { value: 0 };
+
+/** The two latest explosions: where, and their colour times what is left of their strength. */
+export const blasts = { at: { value: [new Vector3(), new Vector3()] }, light: { value: [new Color(0), new Color(0)] } };
+
+// A point light's diffuse part and nothing else, with its reach of 26 and decay of 1.6. It costs nothing between blasts.
+const BLAST_GLSL = `
+  uniform vec3 uBlastAt[2], uBlastLight[2];
+  vec3 blastLight(vec3 p, vec3 n) {
+    vec3 sum = vec3(0.);
+    if (dot(uBlastLight[0] + uBlastLight[1], vec3(1.)) < .01) return sum;
+    for (int i = 0; i < 2; i++) {
+      vec3 l = (viewMatrix * vec4(uBlastAt[i], 1.)).xyz - p; float d = max(length(l), .05), w = saturate(1. - pow(d / 26., 4.));
+      sum += uBlastLight[i] * (w * w / pow(d, 1.6) * saturate(dot(n, l / d)));
+    }
+    return sum * RECIPROCAL_PI;
+  }`;
+
+/**
+ * Lets a lit material glow with the explosions near it. By vertex, unless its mesh is too coarse for
+ * that (the water, a tablecloth). Call it after any other change to the end of the fragment shader.
+ */
+export function flare(s: WebGLProgramParametersWithUniforms, perPixel = false): void {
+  s.uniforms.uBlastAt = blasts.at;
+  s.uniforms.uBlastLight = blasts.light;
+  let glow = 'blastLight(-vViewPosition, normal)';
+  if (!perPixel) {
+    glow = 'vBlast';
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBlast;${BLAST_GLSL}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBlast = blastLight(mvPosition.xyz, normalize(transformedNormal));');
+  }
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${perPixel ? BLAST_GLSL : 'varying vec3 vBlast;'}`)
+    .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * ${glow};\n#include <opaque_fragment>`);
+}
+
+/** `flare` for a material with no shader changes of its own. */
+export function flared<M extends Material>(m: M): M {
+  m.onBeforeCompile = (s) => flare(s);
+  m.customProgramCacheKey = () => 'flared';
+  return m;
+}
 
 /**
  * How the Grime is dressed for its toughness, by the life each one is born with: the violet of always,
@@ -14,6 +54,7 @@ export function toyMaterial(o: { roughness?: number; rim?: number; bleed?: numbe
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: o.roughness ?? 0.26, metalness: o.metalness ?? 0 });
   const rim = (o.rim ?? 0.6).toFixed(3), bleed = (o.bleed ?? 0.26).toFixed(3);
   m.onBeforeCompile = (s) => {
+    flare(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef USE_INSTANCING

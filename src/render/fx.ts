@@ -1,9 +1,9 @@
 /** Stateless GPU effects: every particle is written once when it is born and the vertex shader does the rest. */
 import {
   AddEquation, Color, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, type BufferGeometry,
+  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type BufferGeometry,
 } from 'three';
-import { clock } from './materials';
+import { blasts, clock } from './materials';
 import type { WaterField } from './water';
 
 const MOTION = `
@@ -126,9 +126,11 @@ export class Fx {
   calm = false;
   private readonly puffs = new Pool(new IcosahedronGeometry(1, 3), puffMaterial(), 420);
   private readonly bits = new Pool(new PlaneGeometry(1, 1), bitMaterial(), 5000, ['iKind', 1]);
-  private readonly lights = [0, 1].map(() => new PointLight(0xffffff, 0, 26, 1.6)); private nextLight = 0;
+  private nextBlast = 0;
   private readonly white = new Color(1, 1, 1); private readonly water = new Color(0x9be8ff);
-  constructor(private readonly field: WaterField, private readonly density = 1) { this.puffs.mesh.renderOrder = 1; this.bits.mesh.renderOrder = 5; this.group.add(this.puffs.mesh, this.bits.mesh, ...this.lights); }
+  constructor(private readonly field: WaterField, private readonly density = 1) { this.puffs.mesh.renderOrder = 1; this.bits.mesh.renderOrder = 5; this.group.add(this.puffs.mesh, this.bits.mesh); this.dark(); }
+  /** Puts out what is left of the flashes: they live in uniforms every scene shares. */
+  dark(): void { for (const c of blasts.light.value) c.setScalar(0); }
 
   private bit(kind: number, p: number[], v: number[], c: Color, life: number, size: number, drag: number, g: number, delay = 0) { this.bits.add(p, v, c, life, size, drag, g, delay, [kind]); }
 
@@ -157,7 +159,8 @@ export class Fx {
     this.field.dye(x, z, radius * 1.25, a, 0.95); this.field.dye(x + rnd(-1, 1), z + rnd(-1, 1), radius * 0.6, b, 0.6);
     for (let i = 0; i < 7; i++) { const t = rnd(0, 6.28); this.field.dye(x + Math.cos(t) * radius, z + Math.sin(t) * radius, radius * rnd(0.2, 0.45), a, 0.8); }
     this.field.foam(x, z, radius * 1.5, 1, 1);
-    const l = this.lights[this.nextLight++ % 2]!; l.color.copy(b).lerp(this.white, 0.3); l.position.set(x, 3 + this.lift_, z); l.intensity = this.calm ? 0 : 240 * k;
+    const i = this.nextBlast++ % 2;
+    blasts.at.value[i]!.set(x, 3 + this.lift_, z); blasts.light.value[i]!.copy(b).lerp(this.white, 0.3).multiplyScalar(this.calm ? 0 : 240 * k);
     this.trauma = Math.min(1, this.trauma + 0.45 * k);
   }
   /** A soft cloud of spray. */
@@ -175,5 +178,5 @@ export class Fx {
     this.bit(0, [x, y, z], [rnd(-2, 2), rnd(2, 7), vz * rnd(0.5, 1.1)], Math.random() < 0.7 ? this.white : this.water, rnd(0.3, 0.6), rnd(0.12, 0.34), 1.2, 18);
   }
   sparkle(x: number, y: number, z: number, c: Color): void { for (let i = 0; i < 5; i++) { const t = rnd(0, 6.28); this.bit(1, [x, y, z], [Math.cos(t) * 5, rnd(1, 6), Math.sin(t) * 5], c, 0.28, 0.2, 2, 5); } }
-  update(dt: number): void { this.trauma = Math.max(0, this.trauma - dt * 1.5); for (const l of this.lights) l.intensity *= Math.exp(-dt * 9); this.puffs.flush(); this.bits.flush(); }
+  update(dt: number): void { this.trauma = Math.max(0, this.trauma - dt * 1.5); for (const c of blasts.light.value) c.multiplyScalar(Math.exp(-dt * 9)); this.puffs.flush(); this.bits.flush(); }
 }
