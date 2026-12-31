@@ -1,6 +1,6 @@
 /** Stateless GPU effects: every particle is written once when it is born and the vertex shader does the rest. */
 import {
-  AddEquation, Color, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
+  AddEquation, BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type BufferGeometry,
 } from 'three';
 import { blasts, clock } from './materials';
@@ -114,6 +114,22 @@ const bitMaterial = () => new ShaderMaterial({
       gl_FragColor.a = o.a; }`,
   transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
 });
+
+/**
+ * A shot drop: there are hundreds and each is a few pixels wide, so a ball of 80 triangles with the
+ * size, the swirl of two whites and the shade of a little bath bomb.
+ */
+export function dropGeometry(): BufferGeometry {
+  const g = new IcosahedronGeometry(0.82, 1).translate(0, 0.85, 0), at = g.getAttribute('position'), color = new BufferAttribute(new Float32Array(at.count * 3), 3);
+  const white = new Color(0xffffff), pale = new Color(0xbff4ff), c = new Color();
+  for (let i = 0; i < at.count; i++) {
+    const swirl = Math.sin(Math.atan2(at.getZ(i), at.getX(i)) * 3 + at.getY(i) * 5.5);
+    c.copy(swirl > 0 ? pale : white).multiplyScalar(0.9);
+    color.setXYZ(i, c.r, c.g, c.b);
+  }
+  g.setAttribute('color', color);
+  return g;
+}
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const POWDER: [number, number][] = [[0xff2f92, 0xffb3dc], [0x12c8ff, 0xb8f4ff], [0xff8a00, 0xffe14d], [0x8a3dff, 0xe0b8ff], [0x19d977, 0xd6ff7a]];
