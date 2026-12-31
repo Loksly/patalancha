@@ -124,7 +124,7 @@ export class Fx {
   trauma = 0;
   /** With less motion nothing flashes: a blast keeps its powder, its water and its bubbles. */
   calm = false;
-  private readonly puffs = new Pool(new IcosahedronGeometry(1, 3), puffMaterial(), 420);
+  private readonly puffs = new Pool(new IcosahedronGeometry(1, 2), puffMaterial(), 420);
   private readonly bits = new Pool(new PlaneGeometry(1, 1), bitMaterial(), 5000, ['iKind', 1]);
   private nextBlast = 0;
   private readonly white = new Color(1, 1, 1); private readonly water = new Color(0x9be8ff);
