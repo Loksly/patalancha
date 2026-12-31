@@ -1,20 +1,20 @@
 /** Gates, blocks, hazards, doors, pearls and the finish arch, read from the sim state each frame. */
-import { Group, InstancedMesh, Matrix4, Mesh, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Texture } from 'three';
 import { Batch } from '../batch';
 import type { Stock } from '../../sim';
 import type { Block, Game, Gate } from '../../sim/state';
-import type { HordeItem } from '../../sim/types';
-import { t } from '../../i18n';
+import type { HordeItem, JacuzziItem } from '../../sim/types';
+import { lang, t } from '../../i18n';
 import { decorGeometry } from '../decor';
 import { POWDER } from '../fx';
 import type { Forge } from '../forge';
 import type { Recipe } from '../recipes';
-import { GateSet, iconTexture, labelTexture, TONES, type GateDraw, type GateIcon, type GateTone } from '../gate';
+import { GateSet, iconTexture, TONES, type GateDraw, type GateIcon, type GateTone, type Picture } from '../gate';
 import { Herd } from '../materials';
 import { bathBombGeometry } from '../models';
 import { brushGeometry, doorGeometry, drainParts, finishGroup, pearlGeometry, toyBoxGeometry } from '../props';
 import { poolGroup } from '../pool';
-import type { Bath } from '../../sim/jacuzzi';
+import { Shelf } from '../shelf';
 import type { Labels } from './labels';
 import type { Offset } from './track';
 
@@ -22,6 +22,7 @@ import type { Offset } from './track';
 export const bombPalette = (s: number): [number, number] => POWDER[Math.floor(s) % POWDER.length]!;
 
 export type Place = (s: number) => Offset;
+const HERE: Offset = { x: 0, y: 0 };
 const SOAP = 0xff9ccf;
 /** How many blocks, brushes and drains may be on screen at once. */
 const LOOSE = 128, DRAINS = 24;
@@ -32,7 +33,13 @@ export class Things {
   readonly group = new Group();
   private readonly gates: GateSet;
   private readonly pearls: Herd;
-  private readonly nodes = new Map<HordeItem | Bath, Object3D>();
+  /** The doors and jacuzzis of the level, by item: a path shares them with its preview. */
+  private readonly nodes = new Map<HordeItem | JacuzziItem, Object3D>();
+  private readonly doors = new Shelf<Mesh>();
+  private readonly pools = new Shelf<Group>();
+  /** Every gate of the level, in order, and the first whose picture may not be painted yet. */
+  private coming: Gate[] = [];
+  private next = 0;
   private readonly drain = drainParts();
   private readonly swirls = loose(...this.drain.swirl);
   private readonly arrows = loose(...this.drain.arrows);
@@ -47,14 +54,14 @@ export class Things {
   private readonly collapsed = new Map<Gate, number>();
   private readonly hit = new Map<Block, number>();
   private readonly geometry = new Map<string, BufferGeometry>();
-  private readonly seen = new Set<Object3D>();
   /** Set where the lane is not flat: where something `x` across it at `s` really sits. */
   wrap?: (s: number, x: number) => { x: number; y: number } | null;
   /** The world's own pool, if it has one. */
   bath?: (w: number, length: number) => Group;
 
-  constructor(private readonly rubber: MeshStandardMaterial) {
-    this.gates = new GateSet(rubber);
+  /** `upload` sends a texture to the GPU at once. */
+  constructor(private readonly rubber: MeshStandardMaterial, upload: (t: Texture) => void) {
+    this.gates = new GateSet(rubber, upload);
     this.pearls = new Herd(pearlGeometry(), rubber, 160, false);
     this.swirls.renderOrder = 1;
     this.group.add(this.gates.group, this.pearls.mesh, this.swirls, this.arrows, this.props);
@@ -66,17 +73,6 @@ export class Things {
     return g;
   }
 
-  /** Frees from the GPU what was made for `gone` alone; the shapes kept for reuse stay. */
-  private release(gone: Object3D): void {
-    const kept = new Set(this.geometry.values());
-    gone.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
-      if (!kept.has(o.geometry)) o.geometry.dispose();
-      if (o instanceof InstancedMesh) o.dispose();
-      (o.material as Partial<MeshBasicMaterial>).map?.dispose();
-    });
-  }
-
   /** Has everything a level may hold sculpted ahead of the first that does. */
   order(forge: Forge): void {
     const later = (key: string, recipe: Recipe) => forge.order(recipe, (g) => { if (this.geometry.has(key)) g.dispose(); else this.geometry.set(key, g); }, false);
@@ -86,22 +82,30 @@ export class Things {
     for (const palette of POWDER) later(`bomb${palette[0]}`, ['bathbomb', ...palette]);
   }
 
+  /** One jacuzzi put by: all share its shaders, so the first level with one does not build them. */
+  prepare(): void { this.dig({ t: 'jacuzzi', s: 0, x: 0, w: 4.6, length: 12 }).visible = false; }
+
   load(game: Game, ghosts: readonly Stock[]): void {
-    if (this.finish) this.props.remove(this.finish);
-    this.release(this.props);
-    this.props.clear();
+    // What stands in a level is put away, not thrown away.
+    for (const o of this.props.children) o.visible = false;
+    this.doors.reset();
+    this.pools.reset();
     this.nodes.clear();
     this.gates.clear();
     this.collapsed.clear();
     this.hit.clear();
     this.charged.clear();
-    this.kitchen = game.level.world === 2;
+    this.world = game.level.world;
     // Built now, so nothing is sculpted in the middle of play.
     const wanted = new Set<BufferGeometry>();
     for (const stock of [game, ...ghosts]) {
       for (const b of stock.blocks) wanted.add(this.shapeOf(b));
       for (const h of stock.hazards) wanted.add(h.type === 'drain' ? this.drain.ring : this.shape('brush', brushGeometry));
+      for (const item of stock.pending) if (item.t === 'horde' && item.door) this.hang(item).visible = false;
+      for (const { item } of stock.baths) this.dig(item).visible = false;
     }
+    this.coming = [game, ...ghosts].flatMap((stock) => stock.gates).sort((a, b) => a.s - b.s);
+    this.next = 0;
     // The same again needs nothing new.
     if (wanted.size !== this.shapes.length || this.shapes.some((g) => !wanted.has(g))) this.batch([...wanted]);
     const text = t('finish');
@@ -128,7 +132,7 @@ export class Things {
     this.batches[real ? 0 : 1]!.part(i).put(x, y, z, yaw, 0, roll, s, sy);
   }
 
-  private kitchen = false;
+  private world = 1;
   /** Last value seen on each charge gate, and how long ago it went up. */
   private readonly charged = new Map<Gate, { value: number; since: number }>();
 
@@ -156,49 +160,36 @@ export class Things {
     return this.shape(`bomb${palette[0]}`, () => bathBombGeometry(...palette, 'game'));
   }
 
-  private node<K extends HordeItem | Bath>(key: K, make: () => Object3D): Object3D {
-    let node = this.nodes.get(key);
-    if (!node) {
-      this.nodes.set(key, (node = make()));
-      this.props.add(node);
-    }
-    this.seen.add(node);
-    return node;
-  }
-
   private gateDraw(gate: Gate, grow: number, at: Offset): GateDraw {
     const op = gate.item.op;
-    let tone: GateTone = 'good', key = '', paint: (() => ReturnType<typeof labelTexture>) | undefined;
+    let tone: GateTone = 'good', label: string | Picture;
     if (op.k === 'upgrade' || op.k === 'role') {
       tone = 'power';
       const icon: GateIcon = op.k === 'upgrade' ? op.up : op.role;
       const word = t(op.k === 'upgrade' ? `up_${op.up}` : `role_${op.role}`);
-      key = `icon:${icon}`;
-      paint = () => iconTexture(icon, word, TONES.power[2]);
+      label = { key: `${lang}:${icon}`, paint: () => iconTexture(icon, word, TONES.power[2]) };
     } else if (op.k === 'weapon') {
       tone = 'weapon';
       const icon = op.weapon, word = t(`weapon_${op.weapon}`);
-      key = `icon:${icon}`;
-      paint = () => iconTexture(icon, word, TONES.weapon[2]);
+      label = { key: `${lang}:${icon}`, paint: () => iconTexture(icon, word, TONES.weapon[2]) };
     } else {
       const value = op.k === 'add' ? gate.value : op.v;
-      const text = op.k === 'mul' ? `×${value}` : op.k === 'div' ? `÷${value}` : value < 0 ? `−${-value}` : `+${value}`;
+      label = op.k === 'mul' ? `×${value}` : op.k === 'div' ? `÷${value}` : value < 0 ? `−${-value}` : `+${value}`;
       if (op.k === 'div' || (op.k === 'add' && value < 0)) tone = 'bad';
-      key = `${tone}:${text}`;
-      paint = () => labelTexture(text, TONES[tone][2]);
     }
-    return { x: gate.x + at.x, y: at.y, z: -gate.s, width: gate.item.w - 0.18, tone, grow, key, paint: paint!, labelScale: tone === 'power' || tone === 'weapon' ? 1.65 : 1 };
+    return { x: gate.x + at.x, y: at.y, z: -gate.s, width: gate.item.w - 0.18, tone, grow, label };
   }
 
   /** `at` places what exists in the sim; `ghosts` are the paths shown but not (or not yet) taken. */
   draw(game: Game, s: number, time: number, dt: number, labels: Labels, camera: PerspectiveCamera, at: Place, ghosts: readonly Shown[]): void {
     this.gates.begin();
     this.pearls.begin();
-    this.seen.clear();
+    for (const node of this.nodes.values()) node.visible = false;
     for (const b of this.batches) b.begin();
     this.swirls.count = this.arrows.count = 0;
     this.stock(game, at, s, time, dt, labels, camera, game);
     for (const g of ghosts) this.stock(g.stock, g.at, s, time, dt, labels, camera);
+    this.paintAhead(s);
     this.gates.commit();
     for (const b of this.batches) b.commit();
     for (const m of [this.swirls, this.arrows]) {
@@ -215,7 +206,6 @@ export class Things {
     for (const g of ghosts) {
       for (const item of g.stock.pending) if (item.t === 'horde' && item.door) this.door(item, g.at, 0).visible = item.s - s < 70 && item.s - s > -10;
     }
-    for (const [key, node] of this.nodes) if (!this.seen.has(node)) { this.release(node); this.props.remove(node); this.nodes.delete(key); }
 
     this.pearls.commit();
     this.pearls.mesh.visible = this.pearls.mesh.count > 0;
@@ -226,21 +216,47 @@ export class Things {
     }
   }
 
-  /** Sinks under the water once `sinking`. */
-  private door(item: HordeItem, at: Place, sinking: number): Object3D {
-    let fresh = false;
-    const mesh = this.node(item, () => {
+  /** The door of a horde, made at load. */
+  private hang(item: HordeItem): Object3D {
+    const door = this.doors.take(0, () => {
       const m = new Mesh(this.shape('door', doorGeometry), this.rubber);
-      m.scale.set(Math.min(item.w + 0.6, 9), 1.15, 1.2);
       m.castShadow = true;
-      fresh = true;
+      this.props.add(m);
       return m;
     });
-    const o = at(item.s - 0.8);
-    const depth = fresh ? 0 : Math.min(0, mesh.userData.depth as number);
-    mesh.userData.depth = Math.max(-2.2, depth - sinking * 5);
+    door.scale.set(Math.min(item.w + 0.6, 9), 1.15, 1.2);
+    door.userData.depth = 0;
+    this.nodes.set(item, door);
+    return door;
+  }
+
+  /** The jacuzzi of an item, made at load: it has shaders of its own. */
+  private dig(item: JacuzziItem): Object3D {
+    const { w, length } = item, pool = this.pools.take(`${this.world} ${w} ${length}`, () => {
+      const g = this.bath?.(w, length) ?? poolGroup(w, length, this.rubber, this.world === 2);
+      this.props.add(g);
+      return g;
+    });
+    this.nodes.set(item, pool);
+    return pool;
+  }
+
+  /** Sinks under the water once `sinking`. */
+  private door(item: HordeItem, at: Place, sinking: number): Object3D {
+    const mesh = this.nodes.get(item) ?? this.hang(item), o = at(item.s - 0.8);
+    mesh.userData.depth = Math.max(-2.2, (mesh.userData.depth as number) - sinking * 5);
     mesh.position.set(item.x + o.x, o.y + (mesh.userData.depth as number), -(item.s - 0.8));
     return mesh;
+  }
+
+  /** Paints the pictures of the gates on their way, one a frame, before they are seen. */
+  private paintAhead(s: number): void {
+    for (; this.next < this.coming.length; this.next++) {
+      const gate = this.coming[this.next]!;
+      if (gate.s > s + 130) return;
+      const { label } = this.gateDraw(gate, 1, HERE);
+      if (typeof label !== 'string' && this.gates.ready(label)) { this.next++; return; }
+    }
   }
 
   /** `game` is given for the real stock only: it alone is used up, hit and labelled. */
@@ -284,9 +300,10 @@ export class Things {
     }
 
     for (const bath of stock.baths) {
-      const { w, length } = bath.item, mid = bath.s + length / 2;
+      const { length } = bath.item, mid = bath.s + length / 2;
       if (mid - s < -length - 6 || bath.s - s > 70) continue;
-      const node = this.node(bath, () => this.bath?.(w, length) ?? poolGroup(w, length, this.rubber, this.kitchen)), o = at(mid);
+      const node = this.nodes.get(bath.item) ?? this.dig(bath.item), o = at(mid);
+      node.visible = true;
       node.position.set(bath.x + o.x, o.y, -mid);
     }
 

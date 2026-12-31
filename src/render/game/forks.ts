@@ -10,6 +10,7 @@ import type { Forge } from '../forge';
 import type { IsletKind } from '../islets';
 import { build } from '../recipes';
 import { fuse, tinted } from '../sculpt';
+import { Shelf } from '../shelf';
 
 export const BOARD = 4.5;
 const TONE: Record<Sign['tone'], [string, string]> = { good: ['#1894ff', '#0b3f9e'], brave: ['#ff5a2c', '#8a1f06'], secret: ['#9b4dff', '#3d0f86'] };
@@ -124,28 +125,14 @@ const hung = (side: number, ways: number): [number, number] => (ways === 3 ? [(s
 
 interface Built { fork: ForkItem; boards: Board[]; posts?: InstancedMesh; chosen: number; since: number; lit: number }
 
-/** Things that are put back instead of thrown away: remaking them, and their shaders, is what a level start would wait for. */
-class Store<T> {
-  private readonly all = new Map<unknown, T[]>();
-  private readonly out = new Map<unknown, number>();
-  take(key: unknown, make: () => T): T {
-    const made = this.all.get(key) ?? [], n = this.out.get(key) ?? 0;
-    this.all.set(key, made);
-    this.out.set(key, n + 1);
-    return (made[n] ??= make());
-  }
-  /** Everything is back, to be taken again. */
-  reset(): void { this.out.clear(); }
-}
-
 export class Forks {
   readonly group = new Group();
   private built: Built[] = [];
   private readonly stick = fuse(tinted(new CylinderGeometry(0.16, 0.16, 2.4, 10), 0xffffff, place(0, 1.1, -0.45)));
-  private readonly hanging = new Store<Board>();
-  private readonly isles = new Store<Mesh>();
+  private readonly hanging = new Shelf<Board>();
+  private readonly isles = new Shelf<Mesh>();
   private readonly shapes = new Map<string, BufferGeometry>();
-  private readonly posts = new Store<InstancedMesh>();
+  private readonly posts = new Shelf<InstancedMesh>();
 
   constructor(private readonly rubber: MeshStandardMaterial) {
     // One from the start, out of sight, so that the shaders of all of them are built with the rest.

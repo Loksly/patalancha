@@ -4,6 +4,7 @@ import { Batch } from './batch';
 import { clock } from './materials';
 import { fuse, tinted } from './sculpt';
 import { place } from './models';
+import { Numbers } from './numbers';
 import { drawWeaponIcon } from './weapon-icons';
 import { WEAPONS, type WeaponId } from '../sim';
 
@@ -89,13 +90,13 @@ export function iconTexture(icon: GateIcon, text: string, stroke: string): Canva
   return t;
 }
 
+export interface Picture { key: string; paint: () => CanvasTexture }
 export interface GateDraw {
   x: number; y: number; z: number; width: number; tone: GateTone;
   /** 1 standing, 0 collapsed. */
   grow: number;
-  /** Labels are shared by `key`; `paint` makes the texture the first time. */
-  key: string; paint: () => CanvasTexture;
-  labelScale?: number;
+  /** A number, or a picture shared by `key` that `paint` makes the first time. */
+  label: string | Picture;
 }
 
 const LABELS = 24;
@@ -105,7 +106,7 @@ const ORDER: readonly GateTone[] = ['good', 'bad', 'power', 'weapon'];
 /** The shape of the bar among those of the frames: after one pair of poles per tone. */
 const BAR = ORDER.length;
 
-/** Every gate of a level in a handful of draw calls: all poles and bars at once, all films at once, labels per text. */
+/** Every gate of a level in a handful of draw calls: all poles and bars at once, all films at once, all numbers at once, and each picture. */
 export class GateSet {
   readonly group = new Group();
   private readonly sheet: InstancedMesh;
@@ -114,14 +115,13 @@ export class GateSet {
   private readonly deep: InstancedBufferAttribute;
   private sheets = 0;
   private readonly count: Record<GateTone, number> = { good: 0, bad: 0, power: 0, weapon: 0 };
-  private readonly labels = new Map<string, { mesh: Label; n: number; used: number }>();
-  /** Labels out of use, waiting for another text. Never thrown away: the last one would take its shader with it. */
-  private readonly spare: Label[] = [];
+  private readonly numbers = new Numbers();
+  /** The pictures painted so far. There are few, one per thing a gate may give, and they stay. */
+  private readonly labels = new Map<string, Label>();
   private readonly dummy = new Object3D();
   private readonly tilt = new Matrix4().makeRotationX(-0.16);
   private readonly frames: Batch;
-  private frame = 0;
-  constructor(rubber: MeshStandardMaterial, private readonly capacity = 40) {
+  constructor(rubber: MeshStandardMaterial, private readonly upload: (t: CanvasTexture) => void = () => {}, private readonly capacity = 40) {
     const frames = [...ORDER.map((tone) => fuse(...pole(tone, HEIGHT, 0))), fuse(tinted(new CylinderGeometry(0.07, 0.07, 1, 8), 0xffffff, place(0, HEIGHT + 0.12, 0, 0, 0, Math.PI / 2)))];
     this.frames = new Batch(frames, rubber, capacity * 6, true);
     this.frames.mesh.receiveShadow = false;
@@ -137,8 +137,9 @@ export class GateSet {
     this.sheet.renderOrder = 2;
     this.sheet.frustumCulled = false;
     this.group.add(this.sheet);
+    this.group.add(this.numbers.mesh);
     // One from the start, so that its shader is built with the rest.
-    this.spare.push(this.label(labelTexture('', '#000', '#fff', 4, 4)));
+    this.label(labelTexture('', '#000', '#fff', 4, 4));
   }
   private label(map: CanvasTexture): Label {
     const mesh = new InstancedMesh(new PlaneGeometry(2.6, 1.3), labelMaterial(map), LABELS);
@@ -146,11 +147,11 @@ export class GateSet {
     return mesh;
   }
   begin(): void {
-    this.frame++;
     this.frames.begin();
+    this.numbers.begin();
     this.sheets = 0;
     for (const tone of ORDER) this.count[tone] = 0;
-    for (const l of this.labels.values()) l.n = 0;
+    for (const l of this.labels.values()) l.count = 0;
   }
   private set(o: GateDraw, x: number, y: number, z: number, sx: number, sy: number): Matrix4 {
     const d = this.dummy;
@@ -174,32 +175,32 @@ export class GateSet {
     }
     this.sheets++;
     this.count[o.tone]++;
-    let l = this.labels.get(o.key);
-    if (!l) {
-      const mesh = this.spare.pop(), map = o.paint();
-      if (mesh) mesh.material.map = map;
-      this.labels.set(o.key, (l = { mesh: mesh ?? this.label(map), n: 0, used: 0 }));
-    }
-    if (l.n >= LABELS) return;
-    const scale = Math.min(1.12, o.width / 2.8) * (o.labelScale ?? 1);
-    l.mesh.setMatrixAt(l.n++, this.set(o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h));
-    l.used = this.frame;
+    const picture = typeof o.label !== 'string', scale = Math.min(1.12, o.width / 2.8) * (picture ? 1.65 : 1);
+    const at = this.set(o, 0, (HEIGHT / 2 + 0.14) * h, 0.18, scale, scale * h);
+    if (typeof o.label === 'string') { this.numbers.put(o.label, TONES[o.tone][2], at); return; }
+    const l = this.labels.get(o.label.key) ?? this.paint(o.label);
+    if (l.count < LABELS) l.setMatrixAt(l.count++, at);
+  }
+  /** Paints a picture before its gate is seen. True if it was not there yet. */
+  ready(picture: Picture): boolean {
+    if (this.labels.has(picture.key)) return false;
+    this.paint(picture);
+    return true;
+  }
+  private paint({ key, paint }: Picture): Label {
+    const map = paint(), l = this.label(map);
+    this.upload(map);
+    this.labels.set(key, l);
+    return l;
   }
   commit(): void {
     this.frames.commit();
     this.sheet.count = this.sheets;
     this.sheet.visible = this.sheets > 0;
     for (const a of [this.sheet.instanceMatrix, this.size, this.light, this.deep]) a.needsUpdate = true;
-    for (const [key, l] of this.labels) {
-      l.mesh.count = l.n; l.mesh.visible = l.n > 0; l.mesh.instanceMatrix.needsUpdate = true;
-      if (this.frame - l.used > 600) this.drop(key);
-    }
+    this.numbers.commit();
+    for (const l of this.labels.values()) { l.visible = l.count > 0; if (l.count) l.instanceMatrix.needsUpdate = true; }
   }
-  private drop(key: string): void {
-    const l = this.labels.get(key)!;
-    l.mesh.material.map?.dispose(); l.mesh.count = 0; l.mesh.visible = false;
-    this.spare.push(l.mesh);
-    this.labels.delete(key);
-  }
-  clear(): void { for (const key of [...this.labels.keys()]) this.drop(key); this.begin(); this.commit(); }
+  /** Nothing standing. The pictures stay: the next level has much the same ones. */
+  clear(): void { this.begin(); this.commit(); }
 }

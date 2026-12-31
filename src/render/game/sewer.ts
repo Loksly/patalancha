@@ -229,7 +229,7 @@ function shaft(): Mesh {
 }
 
 /** Aqua and froth, so it is not mistaken for the channel it sits in. */
-const GEYSER: BathDress = { brew: { middle: '.66, 1., .86', edge: '.05, .55, .62', pace: 1.5 }, rim: geyserRim };
+const GEYSER: BathDress = { brew: { middle: [0.66, 1, 0.86], edge: [0.05, 0.55, 0.62], pace: 1.5 }, rim: geyserRim };
 /** How long in the water before the geyser takes the flock up, how long it takes, and how high. */
 const WAIT = 1, RISE = 0.5, HEIGHT = 3;
 
